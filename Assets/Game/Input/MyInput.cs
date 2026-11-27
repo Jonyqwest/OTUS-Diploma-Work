@@ -118,6 +118,15 @@ public partial class @MyInput: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""PlayerMove"",
+                    ""type"": ""Value"",
+                    ""id"": ""71e20e79-0500-481a-8814-f1c0fff58cd8"",
+                    ""expectedControlType"": ""Vector2"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": true
                 }
             ],
             ""bindings"": [
@@ -153,6 +162,61 @@ public partial class @MyInput: IInputActionCollection2, IDisposable
                     ""action"": ""SpawnBullet"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""2D Vector"",
+                    ""id"": ""dc907d16-01e9-4ad5-9a0a-8734f5913341"",
+                    ""path"": ""2DVector"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""PlayerMove"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""up"",
+                    ""id"": ""7300585c-3ccc-4001-a845-9045b656016d"",
+                    ""path"": ""<Keyboard>/w"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""PlayerMove"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""down"",
+                    ""id"": ""c0ed2da3-d279-4958-90fa-832fab53913f"",
+                    ""path"": ""<Keyboard>/s"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""PlayerMove"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""left"",
+                    ""id"": ""bc040cb7-8ebd-4f68-b1da-f05cb5fd7208"",
+                    ""path"": ""<Keyboard>/a"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""PlayerMove"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""right"",
+                    ""id"": ""81148d71-46d4-45b3-adf5-5b430d78de2d"",
+                    ""path"": ""<Keyboard>/d"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""PlayerMove"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
                 }
             ]
         }
@@ -164,6 +228,7 @@ public partial class @MyInput: IInputActionCollection2, IDisposable
         m_Multiplayer_Client = m_Multiplayer.FindAction("Client", throwIfNotFound: true);
         m_Multiplayer_Host = m_Multiplayer.FindAction("Host", throwIfNotFound: true);
         m_Multiplayer_SpawnBullet = m_Multiplayer.FindAction("SpawnBullet", throwIfNotFound: true);
+        m_Multiplayer_PlayerMove = m_Multiplayer.FindAction("PlayerMove", throwIfNotFound: true);
     }
 
     ~@MyInput()
@@ -247,6 +312,7 @@ public partial class @MyInput: IInputActionCollection2, IDisposable
     private readonly InputAction m_Multiplayer_Client;
     private readonly InputAction m_Multiplayer_Host;
     private readonly InputAction m_Multiplayer_SpawnBullet;
+    private readonly InputAction m_Multiplayer_PlayerMove;
     /// <summary>
     /// Provides access to input actions defined in input action map "Multiplayer".
     /// </summary>
@@ -270,6 +336,10 @@ public partial class @MyInput: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Multiplayer/SpawnBullet".
         /// </summary>
         public InputAction @SpawnBullet => m_Wrapper.m_Multiplayer_SpawnBullet;
+        /// <summary>
+        /// Provides access to the underlying input action "Multiplayer/PlayerMove".
+        /// </summary>
+        public InputAction @PlayerMove => m_Wrapper.m_Multiplayer_PlayerMove;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -305,6 +375,9 @@ public partial class @MyInput: IInputActionCollection2, IDisposable
             @SpawnBullet.started += instance.OnSpawnBullet;
             @SpawnBullet.performed += instance.OnSpawnBullet;
             @SpawnBullet.canceled += instance.OnSpawnBullet;
+            @PlayerMove.started += instance.OnPlayerMove;
+            @PlayerMove.performed += instance.OnPlayerMove;
+            @PlayerMove.canceled += instance.OnPlayerMove;
         }
 
         /// <summary>
@@ -325,6 +398,9 @@ public partial class @MyInput: IInputActionCollection2, IDisposable
             @SpawnBullet.started -= instance.OnSpawnBullet;
             @SpawnBullet.performed -= instance.OnSpawnBullet;
             @SpawnBullet.canceled -= instance.OnSpawnBullet;
+            @PlayerMove.started -= instance.OnPlayerMove;
+            @PlayerMove.performed -= instance.OnPlayerMove;
+            @PlayerMove.canceled -= instance.OnPlayerMove;
         }
 
         /// <summary>
@@ -386,5 +462,12 @@ public partial class @MyInput: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnSpawnBullet(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "PlayerMove" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnPlayerMove(InputAction.CallbackContext context);
     }
 }
