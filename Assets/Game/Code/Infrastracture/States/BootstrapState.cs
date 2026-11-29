@@ -1,4 +1,4 @@
-using Code.Data;
+using Services.CameraService;
 using Code.Infrastracture.AssetManagment;
 using Code.Infrastracture.Factory;
 using Code.Infrastracture.Services;
@@ -36,16 +36,41 @@ namespace Code.Infrastracture.States
         public void Exit()
         {
         }
-        
-        
+         
         private void RegisterServices(VariableJoystick joystick)
         {
             AllServices.Container.RegisterSingle<IPersistentProgressService>(new PersistentProgressService());
             AllServices.Container.RegisterSingle<IAssets>(new AssetProvider());
-            AllServices.Container.RegisterSingle<IGameFactory>(new GameFactory(AllServices.Container.Single<IAssets>() ));
+            AllServices.Container.RegisterSingle<IGameFactory>(new GameFactory(AllServices.Container.Single<IAssets>()));
             AllServices.Container.RegisterSingle<IInputService>(RegisterInputServices(joystick));
-            // Game.InputService = RegisterInputServices(joystick);
+
+            // Регистрируем глобальную службу вечной камеры
+            RegisterCameraService();
+
             Game.InputService = AllServices.Container.Single<IInputService>();
+        }
+
+        private void RegisterCameraService()
+        {
+            GlobalCameraService cameraService = Object.FindAnyObjectByType<GlobalCameraService>();
+            if (cameraService == null)
+            {
+                // Пробуем загрузить настроенный префаб из Resources
+                var prefab = Resources.Load<GlobalCameraService>("Camera/GlobalCameraService");
+                if (prefab != null)
+                {
+                    cameraService = Object.Instantiate(prefab);
+                    cameraService.name = "[GLOBAL_CAMERA_SERVICE]";
+                }
+                else
+                {
+                    // Fallback: создаем пустой объект
+                    GameObject camGo = new GameObject("[GLOBAL_CAMERA_SERVICE]");
+                    cameraService = camGo.AddComponent<GlobalCameraService>();
+                }
+            }
+
+            AllServices.Container.RegisterSingle<ICameraService>(cameraService);
         }
 
         private IInputService RegisterInputServices(VariableJoystick joystick)

@@ -1,7 +1,7 @@
 using System.Collections;
+using Services.CameraService;
 using Core.Camera;
 using Core.Character.Capsule;
-using Core.Character.Observer;
 using UnityEngine;
 
 public class CameraFasade : MonoBehaviour
@@ -48,7 +48,22 @@ public class CameraFasade : MonoBehaviour
 
         cam = new CameraSystem(rig);
 
-        // ШАГ 1: Создаем и регистрируем устройство ввода (Desktop или VR)
+        // ШАГ 1: Подключаем вечную глобальную камеру к нашей оптической точке rig.Arm!
+        var globalCamera = GlobalCameraService.Instance ?? FindAnyObjectByType<GlobalCameraService>();
+        if (globalCamera != null && rig.Arm != null)
+        {
+            globalCamera.AttachTo(rig.Arm, resetLocalTransform: true);
+
+            // Передаем ссылку на активную камеру в CameraRig
+            if (globalCamera.DisplayMode == ActiveDisplayMode.VirtualReality)
+                rig.CameraVR = globalCamera.ActiveCamera;
+            else
+                rig.CameraMono = globalCamera.ActiveCamera;
+
+            Debug.Log("[CameraFasade] 🎥 Глобальная камера успешно подключена к контроллереру!");
+        }
+        
+        // ШАГ 2: Создаем и регистрируем устройство ввода (Desktop или VR)
         if (DeviceDetectUtility.VrIsAvailable())
         {
             _cameraType = CameraType.Vr;
@@ -76,10 +91,10 @@ public class CameraFasade : MonoBehaviour
             rig.MovementPivot.GetComponent<MovementPivotController>().SetDevice(desktop);
         }
 
-        // ШАГ 2: Передаем конфигурацию настроек
+        // ШАГ 3: Передаем конфигурацию настроек
         cam.InitConfig(camConfigurator);
 
-        // ШАГ 3: Теперь включаем режим камеры (все настройки и девайсы уже готовы!)
+        // ШАГ 4: Теперь включаем режим камеры (все настройки и девайсы уже готовы!)
         if (_cameraType == CameraType.Vr)
         {
             SetViewMode(CameraViewMode.FirstPerson);
@@ -191,5 +206,16 @@ public class CameraFasade : MonoBehaviour
             if (rig.CameraStereoR != null) rig.CameraStereoR.gameObject.SetActive(false);
         }
         rig.Arm.gameObject.SetActive(true);
+    }
+    private void OnDestroy()
+    {
+        // При выгрузке сцены или уничтожении контроллера бережно открепляем вечную камеру в корень
+        if (GlobalCameraService.Instance != null && rig != null && rig.Arm != null)
+        {
+            if (GlobalCameraService.Instance.transform.parent == rig.Arm)
+            {
+                GlobalCameraService.Instance.Detach();
+            }
+        }
     }
 }
