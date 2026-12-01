@@ -24,6 +24,8 @@ namespace Services.CameraService
         [SerializeField] private Camera _cameraStereoL;
         [SerializeField] private Camera _cameraStereoR;
 
+        private CameraType _cameraType;
+            
         private ActiveDisplayMode _displayMode;
         private Camera _activeCamera;
 
@@ -148,5 +150,25 @@ namespace Services.CameraService
         {
             transform.SetPositionAndRotation(position, rotation);
         }
+        
+        
+        private void GreateVrCamera(){
+            // ШАГ 1: Создаем и регистрируем устройство ввода (Desktop или VR)
+            if (DeviceDetectUtility.VrIsAvailable())
+            {
+                _cameraType = CameraType.Vr;
+
+                if (_cameraVR != null)
+                {
+                    vrDevice = new OpenXRCameraDevice(rig.CameraVR.transform);
+                    cam.SetDevice(vrDevice);
+                    rig.MovementPivot.GetComponent<MovementPivotController>().SetDevice(vrDevice);
+                    
+                }
+            }
+        }
+        
+        
+        
     }
 }
