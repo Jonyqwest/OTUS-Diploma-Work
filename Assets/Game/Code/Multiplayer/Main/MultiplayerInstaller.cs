@@ -16,6 +16,7 @@ namespace Multiplayer
             Container.Bind<NetworkObject>().WithId(KnownValues.ZenjectIds.Player).FromInstance(_playerPrefab).AsSingle();
 
             Container.Bind<IMultiplayerFacade>().To<MultiplayerFacade>().AsSingle();
+            Container.Bind<IUnityServicesInitializer>().To<UnityServicesInitializer>().AsSingle();
 
             Container.BindInterfacesAndSelfTo<MultiplayerConnectService>().AsSingle();
             Container.BindInterfacesAndSelfTo<InputService>().AsSingle();

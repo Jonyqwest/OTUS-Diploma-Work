@@ -1,8 +1,16 @@
-﻿namespace Multiplayer
+﻿
+using Cysharp.Threading.Tasks;
+
+namespace Multiplayer
 {
     public interface IMultiplayerFacade
     {
-        void StartHost();
-        void StartClient();
+        string SessionCode { get; }
+
+        bool IsInSession { get; }
+
+        UniTask StartHostAsync();
+        UniTask StartClientAsync(string sessionCode);
+        UniTask LeaveAsync();
     }
 }

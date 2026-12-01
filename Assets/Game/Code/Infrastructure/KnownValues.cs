@@ -6,5 +6,10 @@ namespace Multiplayer
         {
             public const string Player = "Player";
         }
+
+        public static class Multiplayer
+        {
+            public const int MaxPlayerCount = 4;
+        }
     }
 }

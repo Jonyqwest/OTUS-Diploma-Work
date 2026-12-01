@@ -1,4 +1,6 @@
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using Zenject;
 
 namespace Multiplayer
@@ -6,28 +8,26 @@ namespace Multiplayer
     public class SimpleBootstrap : MonoBehaviour
     {
         [Inject] private IMultiplayerFacade _facade;
-        [Inject] private IInputService _inputService;
+        [SerializeField] private Button _startHost;
+        [SerializeField] private Button _startClient;
+        [SerializeField] private TMP_InputField _sessionCode;
 
         private void Start()
         {
-            _inputService.HostConnectClicked += StartHost;
-            _inputService.ClientConnectClicked += StartClient;
+            _startHost.onClick.AddListener(StartHost);
+            _startClient.onClick.AddListener(StartClient);
         }
 
-        private void StartHost()
-        {
-            _facade.StartHost();
-        }
+        private void StartHost() => _facade.StartHostAsync();
 
-        private void StartClient()
-        {
-            _facade.StartClient();
-        }
+        private void StartClient() => _facade.StartClientAsync(_sessionCode.text);
 
-        private void OnDestroy()
+        private void Update()
         {
-            _inputService.HostConnectClicked -= StartHost;
-            _inputService.ClientConnectClicked -= StartClient;
+            if(_sessionCode.text == string.Empty)
+            {
+                _sessionCode.text = _facade.SessionCode;
+            }    
         }
     }
 }
