@@ -68,18 +68,16 @@ public class CameraFasade : MonoBehaviour
         {
             _cameraType = CameraType.Vr;
 
-            // Если VR-риг еще не заспавнен и есть префаб — инстанциируем его под HeadPivot/Arm!
-            if (rig.CameraVR == null && _vrRigPrefab != null)
-            {
-                var vrRigInstance = Instantiate(_vrRigPrefab, rig.headPivot);
-                rig.CameraVR = vrRigInstance.GetComponentInChildren<Camera>();
-            }
-
             if (rig.CameraVR != null)
             {
                 vrDevice = new OpenXRCameraDevice(rig.CameraVR.transform);
                 cam.SetDevice(vrDevice);
                 rig.MovementPivot.GetComponent<MovementPivotController>().SetDevice(vrDevice);
+                Debug.Log("[CameraFasade] Using VR Camera Device: " + rig.CameraVR.name);
+            }
+            else
+            {
+                Debug.LogWarning("[CameraFasade] VR доступен, но rig.CameraVR не назначен в GlobalCameraService!");
             }
         }
         else
@@ -189,23 +187,28 @@ public class CameraFasade : MonoBehaviour
 
     private void CheckCamerasEnabled(CameraType type)
     {
+        // Если подключена глобальная служба, она сама уже включила нужную камеру
+        if (GlobalCameraService.Instance != null)
+        {
+            if (rig.Arm != null) rig.Arm.gameObject.SetActive(true);
+            return;
+        }
+
         if (type == CameraType.Desktop)
         {
             if (rig.CameraMono != null) rig.CameraMono.gameObject.SetActive(true);
-            if (rig.CameraVR != null && rig.CameraVR.transform.parent != null && rig.CameraVR.transform.parent.parent != null)
-                rig.CameraVR.transform.parent.parent.gameObject.SetActive(false);
+            if (rig.CameraVR != null) rig.CameraVR.gameObject.SetActive(false);
             if (rig.CameraStereoL != null) rig.CameraStereoL.gameObject.SetActive(false);
             if (rig.CameraStereoR != null) rig.CameraStereoR.gameObject.SetActive(false);
         }
         if (type == CameraType.Vr)
         {
             if (rig.CameraMono != null) rig.CameraMono.gameObject.SetActive(false);
-            if (rig.CameraVR != null && rig.CameraVR.transform.parent != null && rig.CameraVR.transform.parent.parent != null)
-                rig.CameraVR.transform.parent.parent.gameObject.SetActive(true);
+            if (rig.CameraVR != null) rig.CameraVR.gameObject.SetActive(true);
             if (rig.CameraStereoL != null) rig.CameraStereoL.gameObject.SetActive(false);
             if (rig.CameraStereoR != null) rig.CameraStereoR.gameObject.SetActive(false);
         }
-        rig.Arm.gameObject.SetActive(true);
+        if (rig.Arm != null) rig.Arm.gameObject.SetActive(true);
     }
     private void OnDestroy()
     {

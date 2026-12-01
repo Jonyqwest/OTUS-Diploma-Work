@@ -6,10 +6,14 @@ Texture2D<float4> Input2;
 Texture2D<float4> Input3;
 RWTexture2D<float4> Result;
 
+SamplerState samplerlinear;
+
 [numthreads(8,8,1)]
 void CSMain(uint3 id : SV_DispatchThreadID)
 {
-    int size = Result.GetDimensions().x;
+    uint2 texDimensions;
+    Result.GetDimensions(texDimensions.x, texDimensions.y);
+    int size = (int)texDimensions.x;
     int half = size / 2;
 
     int2 uv = id.xy;

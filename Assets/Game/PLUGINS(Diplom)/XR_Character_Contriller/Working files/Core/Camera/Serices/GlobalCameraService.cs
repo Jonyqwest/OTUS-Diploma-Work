@@ -14,7 +14,10 @@ namespace Services.CameraService
         [Tooltip("Основная моно-камера для ПК и мобильных устройств.")]
         [SerializeField] private Camera _cameraMono;
 
-        [Tooltip("Камера для VR (OpenXR).")]
+        [Tooltip("Корневой объект VR-рига (XR_Interaction_Rig / XR Origin). Включает в себя камеру и контроллеры рук.")]
+        [SerializeField] private GameObject _xrRigRoot;
+
+        [Tooltip("Камера для VR (OpenXR CenterEye).")]
         [SerializeField] private Camera _cameraVR;
 
         [Tooltip("Стерео-камеры (для 3D-дисплеев).")]
@@ -33,11 +36,46 @@ namespace Services.CameraService
             {
                 Instance = this;
                 DontDestroyOnLoad(gameObject);
+                ResolveReferences();
                 InitializeDisplay();
             }
             else
             {
                 Destroy(gameObject);
+            }
+        }
+
+        private void ResolveReferences()
+        {
+            // Автопоиск CameraMono если не назначена
+            if (_cameraMono == null)
+            {
+                foreach (var cam in GetComponentsInChildren<Camera>(true))
+                {
+                    if (cam.name.Contains("Mono"))
+                    {
+                        _cameraMono = cam;
+                        break;
+                    }
+                }
+            }
+
+            // Автопоиск XR Rig и VR Camera
+            if (_xrRigRoot == null)
+            {
+                foreach (var t in GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name.Contains("XR") || t.name.Contains("Origin"))
+                    {
+                        _xrRigRoot = t.gameObject;
+                        break;
+                    }
+                }
+            }
+
+            if (_cameraVR == null && _xrRigRoot != null)
+            {
+                _cameraVR = _xrRigRoot.GetComponentInChildren<Camera>(true);
             }
         }
 
@@ -62,8 +100,20 @@ namespace Services.CameraService
         {
             _activeCamera = targetCamera;
 
-            if (_cameraMono != null) _cameraMono.gameObject.SetActive(_cameraMono == targetCamera);
-            if (_cameraVR != null) _cameraVR.gameObject.SetActive(_cameraVR == targetCamera);
+            bool isVR = (_displayMode == ActiveDisplayMode.VirtualReality);
+
+            if (_cameraMono != null) _cameraMono.gameObject.SetActive(!isVR);
+            
+            // Включаем/выключаем весь XR Rig целиком (включая руки и интеракторы)
+            if (_xrRigRoot != null)
+            {
+                _xrRigRoot.SetActive(isVR);
+            }
+            else if (_cameraVR != null)
+            {
+                _cameraVR.gameObject.SetActive(isVR);
+            }
+
             if (_cameraStereoL != null) _cameraStereoL.gameObject.SetActive(_cameraStereoL == targetCamera);
             if (_cameraStereoR != null) _cameraStereoR.gameObject.SetActive(_cameraStereoR == targetCamera);
 
