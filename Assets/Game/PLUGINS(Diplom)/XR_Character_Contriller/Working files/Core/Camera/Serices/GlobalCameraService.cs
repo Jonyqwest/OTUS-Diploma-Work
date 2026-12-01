@@ -24,6 +24,7 @@ namespace Services.CameraService
         [SerializeField] private Camera _cameraStereoL;
         [SerializeField] private Camera _cameraStereoR;
 
+        [SerializeField] private GameObject _vrRigPrefab;
         private CameraType _cameraType;
             
         private ActiveDisplayMode _displayMode;
@@ -87,6 +88,7 @@ namespace Services.CameraService
             if (DeviceDetectUtility.VrIsAvailable())
             {
                 _displayMode = ActiveDisplayMode.VirtualReality;
+                CreateVrCamera();
                 EnableOnlyCamera(_cameraVR);
                 Debug.Log("[GlobalCameraService] 🥽 Инициализирован VR режим.");
             }
@@ -152,23 +154,20 @@ namespace Services.CameraService
         }
         
         
-        private void GreateVrCamera(){
-            // ШАГ 1: Создаем и регистрируем устройство ввода (Desktop или VR)
+        private void CreateVrCamera(){
+            // ШАГ 2: Создаем и регистрируем устройство ввода (Desktop или VR)
             if (DeviceDetectUtility.VrIsAvailable())
             {
                 _cameraType = CameraType.Vr;
 
-                if (_cameraVR != null)
+                // Если VR-риг еще не заспавнен и есть префаб — инстанциируем его под HeadPivot/Arm!
+                if (_cameraVR == null && _vrRigPrefab != null)
                 {
-                    vrDevice = new OpenXRCameraDevice(rig.CameraVR.transform);
-                    cam.SetDevice(vrDevice);
-                    rig.MovementPivot.GetComponent<MovementPivotController>().SetDevice(vrDevice);
-                    
+                    Debug.Log("начинаем делать  vr камеру!");
+                    var vrRigInstance = Instantiate(_vrRigPrefab);
+                    _cameraVR = vrRigInstance.GetComponentInChildren<Camera>();
                 }
             }
         }
-        
-        
-        
     }
 }

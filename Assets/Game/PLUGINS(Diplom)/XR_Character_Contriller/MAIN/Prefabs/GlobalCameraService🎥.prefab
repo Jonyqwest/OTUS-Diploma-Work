@@ -491,6 +491,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Services.CameraService.GlobalCameraService
   _cameraMono: {fileID: 71986610552262851}
+  _xrRigRoot: {fileID: 0}
   _cameraVR: {fileID: 0}
   _cameraStereoL: {fileID: 8560827105416546763}
   _cameraStereoR: {fileID: 9180205499488844363}
+  _vrRigPrefab: {fileID: 7999011594680795190, guid: fdbf73546eb3f42e89af9f981836dafa, type: 3}
