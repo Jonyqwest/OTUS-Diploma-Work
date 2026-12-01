@@ -33,7 +33,16 @@ namespace Multiplayer
 
         private async UniTask Init()
         {
-            await EnsureInitializedAsync();
+            try
+            {
+                await EnsureInitializedAsync();
+            }
+            catch (Exception e)
+            {
+                _loggerView.SetMessage(e.Message);
+                return;
+            }
+
             OnInit?.Invoke();
         }
 
