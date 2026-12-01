@@ -2,12 +2,26 @@ using Cysharp.Threading.Tasks;
 using System;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
+using Zenject;
 
 namespace Multiplayer
 {
-    public class UnityServicesInitializer : IUnityServicesInitializer
+    public class UnityServicesInitializer : IUnityServicesInitializer, IInitializable
     {
+        public event Action OnInit;
         private UniTask? _initializeTask;
+        private LoggerView _loggerView;
+
+        public UnityServicesInitializer(LoggerView loggerView)
+        {
+            _loggerView = loggerView;
+        }
+
+        public void Initialize()
+        {
+            _loggerView.SetMessage("Инициализация сервисов юнити");
+            Init().Forget();
+        }
 
         public bool IsReady()
         {
@@ -17,7 +31,13 @@ namespace Multiplayer
             return AuthenticationService.Instance.IsSignedIn;
         }
 
-        public UniTask EnsureInitializedAsync()
+        private async UniTask Init()
+        {
+            await EnsureInitializedAsync();
+            OnInit?.Invoke();
+        }
+
+        private UniTask EnsureInitializedAsync()
         {
             if (IsReady())
             {

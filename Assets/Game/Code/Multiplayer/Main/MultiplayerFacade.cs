@@ -21,7 +21,7 @@ namespace Multiplayer
         {
             if (IsInSession) return;
 
-            await _unityServicesInitializer.EnsureInitializedAsync();
+            await UniTask.WaitUntil(_unityServicesInitializer.IsReady);
 
             _multiplayerService ??= MultiplayerService.Instance;
 
@@ -36,7 +36,7 @@ namespace Multiplayer
         {
             if (IsInSession) return;
 
-            await _unityServicesInitializer.EnsureInitializedAsync();
+            await UniTask.WaitUntil(_unityServicesInitializer.IsReady);
 
             _multiplayerService ??= MultiplayerService.Instance;
 

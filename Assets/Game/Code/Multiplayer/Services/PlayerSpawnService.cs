@@ -5,22 +5,24 @@ using Zenject;
 
 namespace Multiplayer
 {
-    public class MultiplayerConnectService : IInitializable, IDisposable
+    public class PlayerSpawnService : IInitializable, IDisposable
     {
         private NetworkObject _playerPrefab;
         private NetworkManager _manager;
         private DiContainer _container;
+        private LoggerView _loggerView;
 
-        public MultiplayerConnectService(NetworkManager manager, [Inject(Id = KnownValues.ZenjectIds.Player)] NetworkObject playerPrefab, DiContainer container)
+        public PlayerSpawnService(NetworkManager manager, [Inject(Id = KnownValues.ZenjectIds.Player)] NetworkObject playerPrefab, DiContainer container, LoggerView loggerView)
         {
             _manager = manager;
             _playerPrefab = playerPrefab;
             _container = container;
+            _loggerView = loggerView;
         }
 
         public void Initialize()
         {
-            _manager.PrefabHandler.AddHandler(_playerPrefab, new InstantiateDIPrefabService(_container, _playerPrefab));
+            _manager.PrefabHandler.AddHandler(_playerPrefab, new ZenjectNetworkPrefabHandler(_container, _playerPrefab));
             _manager.OnClientConnectedCallback += ClientConnect;
         }
 
@@ -33,12 +35,12 @@ namespace Multiplayer
         {
             if (!_manager.IsServer) return;
 
-            var clone = GameObject.Instantiate(_playerPrefab);
+            NetworkObject clone = GameObject.Instantiate(_playerPrefab);
             clone.SpawnAsPlayerObject(clientID);
 
             _container.InjectGameObject(clone.gameObject);
 
-            Debug.Log("ИГРОК СОЗДАН");
+            _loggerView.SetMessage("Игрок создан");
         }
 
         public void Dispose()

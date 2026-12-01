@@ -4,12 +4,12 @@ using Zenject;
 
 namespace Multiplayer
 {
-    public class InstantiateDIPrefabService : INetworkPrefabInstanceHandler
+    public class ZenjectNetworkPrefabHandler : INetworkPrefabInstanceHandler
     {
         private DiContainer _container;
         private NetworkObject _prefab;
 
-        public InstantiateDIPrefabService(DiContainer container, NetworkObject prefab)
+        public ZenjectNetworkPrefabHandler(DiContainer container, NetworkObject prefab)
         {
             _container = container;
             _prefab = prefab;
