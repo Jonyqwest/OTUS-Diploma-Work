@@ -11,7 +11,7 @@ public static class DeviceDetectUtility
     public static bool VrIsAvailable()
     {
         // 0. Заглушка, внимание, если не закоментирована сразу возвращает "этоVRустройство!"
-        return true;
+        //return true;
         
         // 1. Проверяем наличие активного XR дисплея
         List<XRDisplaySubsystem> displaySubsystems = new List<XRDisplaySubsystem>();

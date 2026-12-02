@@ -163,8 +163,9 @@ namespace Services.CameraService
                 // Если VR-риг еще не заспавнен и есть префаб — инстанциируем его под HeadPivot/Arm!
                 if (_cameraVR == null && _vrRigPrefab != null)
                 {
-                    Debug.Log("начинаем делать  vr камеру!");
                     var vrRigInstance = Instantiate(_vrRigPrefab);
+                    vrRigInstance.transform.SetParent(transform);
+                    vrRigInstance.SetActive(true);
                     _cameraVR = vrRigInstance.GetComponentInChildren<Camera>();
                 }
             }
