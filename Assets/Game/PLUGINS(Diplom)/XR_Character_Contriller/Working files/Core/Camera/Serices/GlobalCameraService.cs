@@ -88,7 +88,7 @@ namespace Services.CameraService
             if (DeviceDetectUtility.VrIsAvailable())
             {
                 _displayMode = ActiveDisplayMode.VirtualReality;
-                CreateVrCamera();
+                InstantiateVrCamera();
                 EnableOnlyCamera(_cameraVR);
                 Debug.Log("[GlobalCameraService] 🥽 Инициализирован VR режим.");
             }
@@ -102,30 +102,31 @@ namespace Services.CameraService
 
         private void EnableOnlyCamera(Camera targetCamera)
         {
-            _activeCamera = targetCamera;
-
-            bool isVR = (_displayMode == ActiveDisplayMode.VirtualReality);
-
-            if (_cameraMono != null) _cameraMono.gameObject.SetActive(!isVR);
+            targetCamera.gameObject.SetActive(true);
             
-            // Включаем/выключаем весь XR Rig целиком (включая руки и интеракторы)
-            if (_xrRigRoot != null)
-            {
-                _xrRigRoot.SetActive(isVR);
-            }
-            else if (_cameraVR != null)
-            {
-                _cameraVR.gameObject.SetActive(isVR);
-            }
-
-            if (_cameraStereoL != null) _cameraStereoL.gameObject.SetActive(_cameraStereoL == targetCamera);
-            if (_cameraStereoR != null) _cameraStereoR.gameObject.SetActive(_cameraStereoR == targetCamera);
-
-            // Гарантируем тег MainCamera на активной камере для совместимости с Unity API
-            if (_activeCamera != null)
-            {
-                _activeCamera.tag = "MainCamera";
-            }
+             _activeCamera = targetCamera;
+             if (_activeCamera)
+                 _activeCamera.tag = "MainCamera";
+            
+            // bool isVR = (_displayMode == ActiveDisplayMode.VirtualReality);
+            //
+            // if (_cameraMono != null) _cameraMono.gameObject.SetActive(!isVR);
+            //
+            // // Включаем/выключаем весь XR Rig целиком (включая руки и интеракторы)
+            // if (_xrRigRoot != null)
+            // {
+            //     _xrRigRoot.SetActive(isVR);
+            // }
+            // else if (_cameraVR != null)
+            // {
+            //     _cameraVR.gameObject.SetActive(isVR);
+            // }
+            //
+            // if (_cameraStereoL != null) _cameraStereoL.gameObject.SetActive(_cameraStereoL == targetCamera);
+            // if (_cameraStereoR != null) _cameraStereoR.gameObject.SetActive(_cameraStereoR == targetCamera);
+            //
+            // // Гарантируем тег MainCamera на активной камере для совместимости с Unity API
+            
         }
 
         public void AttachTo(Transform parent, bool resetLocalTransform = true)
@@ -154,13 +155,10 @@ namespace Services.CameraService
         }
         
         
-        private void CreateVrCamera(){
-            // ШАГ 2: Создаем и регистрируем устройство ввода (Desktop или VR)
+        private void InstantiateVrCamera(){
             if (DeviceDetectUtility.VrIsAvailable())
             {
                 _cameraType = CameraType.Vr;
-
-                // Если VR-риг еще не заспавнен и есть префаб — инстанциируем его под HeadPivot/Arm!
                 if (_cameraVR == null && _vrRigPrefab != null)
                 {
                     var vrRigInstance = Instantiate(_vrRigPrefab);
