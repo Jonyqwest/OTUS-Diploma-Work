@@ -27,6 +27,10 @@ public class RunTimeConfigurator : MonoBehaviour
 
         SetRunMode();
 
+        // Физика тикает в FixedUpdate, а камера/модель — каждый кадр.
+        // Без интерполяции шар двигается "ступеньками" → дёрганье.
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+
         RigidbodyConstraints constraints = RigidbodyConstraints.None;
         rb.constraints = constraints;
     }

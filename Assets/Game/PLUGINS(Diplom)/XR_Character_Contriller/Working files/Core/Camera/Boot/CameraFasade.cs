@@ -171,12 +171,19 @@ public class CameraFasade : MonoBehaviour
         cam.SetMode(nextMode, playerHead);
     }
 
+    // Камера тикает в LateUpdate: к этому моменту шар (интерполированный Rigidbody)
+    // и капсула/модель (Update) уже стоят на своих местах в этом кадре.
+    void LateUpdate()
+    {
+        if (cam == null) return;
+
+        cam.Tick(Time.deltaTime);
+    }
+
     void Update()
     {
         if (cam == null) return;
 
-        cam.Tick(Time.deltaTime); 
-        
         // Переключение вида по клавише V
         if (Input.GetKeyDown(KeyCode.V))
         {

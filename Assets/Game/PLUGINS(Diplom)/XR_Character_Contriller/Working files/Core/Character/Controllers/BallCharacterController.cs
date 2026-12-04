@@ -93,8 +93,8 @@ namespace Core.Character.Controllers
             _rb.centerOfMass = Vector3.zero; // Центр масс строго в центре сферы!
             
 
-            _lastPosition = _context.Ball.position;
-            
+            _lastPosition = _rb.position;
+
             if (!_sphereCollider) _sphereCollider = GetComponent<SphereCollider>();
 
             if (!runtime) runtime = GetComponent<RunTimeConfigurator>();
@@ -184,34 +184,42 @@ namespace Core.Character.Controllers
 
         public void RunMovement(MovementIntent intent, float dt)
         {
-            //ограничиваем по скорости
-            if(_speed.SpeedHorMagnitude > runtime.characterConfig.maxRunSpeed)
-                _rb.linearVelocity = _rb.linearVelocity.normalized * (runtime.characterConfig.maxRunSpeed);
+            //ограничиваем по скорости (только горизонталь, вертикаль не трогаем — иначе подскоки/зависания)
+            if (_speed.SpeedHorMagnitude > runtime.characterConfig.maxRunSpeed)
+            {
+                Vector3 clampedHor = _speed.speedHorVector.normalized * runtime.characterConfig.maxRunSpeed;
+                _rb.linearVelocity = new Vector3(clampedHor.x, _rb.linearVelocity.y, clampedHor.z);
+            }
 
-            
+
             //─── СЛОЙ 1: Позиционирование(низкие скорости) ───
             if (intent.moveWalk.magnitude > 0.01f)
             {
                 runtime.SetWalkMode();
                 Vector3 worldMoveDir = Quaternion.LookRotation(Orientation) * intent.moveWalk;
                 float blendForceSpeed;
-                
+
                 if (intent.walkMode)
                     blendForceSpeed = 1;
                 else
                     blendForceSpeed = 1 - Mathf.Clamp01(_speed.SpeedHorMagnitude / runtime.characterConfig.moveWalke);
-                
-                Vector3 deltaWW = worldMoveDir * (runtime.characterConfig.maxWalkSpeed * dt * blendForceSpeed);
-                //смещаем тело
-                _rb.MovePosition(_rb.position + deltaWW);
-                
+
+                // Двигаем тело через скорость, а не MovePosition:
+                // MovePosition у динамического Rigidbody — телепорт, который спорит с физикой и интерполяцией.
+                Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);
+                Vector3 walkVelocity = worldMoveDir * runtime.characterConfig.maxWalkSpeed;
+                Vector3 newHor = Vector3.Lerp(currentHor, walkVelocity, blendForceSpeed);
+                _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
+
+                Vector3 deltaWW = newHor * dt;
+
                 //для VR смещаем голову
                 if (DeviceDetectUtility.VrIsAvailable()  & !intent.walkMode)
                 {
                     bool isRun = intent.moveRun.sqrMagnitude > 0.0001f || _speed.SpeedHorSqrMagnitude > runtime.characterConfig.maxWalkSpeed;
                     //если не бежим голова главная
                     if(!isRun)
-                        deltaWW = _context.Ball.position - _lastPosition;
+                        deltaWW = _rb.position - _lastPosition;
                     // иначе голова следует за телом
                     deltaWW.y = 0;
                     _context.GetHead().parent.position += -deltaWW;
@@ -262,7 +270,8 @@ namespace Core.Character.Controllers
                                 + worldForceDir_LefrRight * runtime.characterConfig.acceleration * forceMultiplierX;
                 _rb.AddForce(force, ForceMode.Acceleration);
             }
-            _lastPosition = _context.Ball.position;
+            // физическая позиция, а не transform (при интерполяции transform — сглаженная, «кадровая»)
+            _lastPosition = _rb.position;
         }
 
         private void CalculateSpeed()
@@ -297,7 +306,7 @@ namespace Core.Character.Controllers
                 }
                 _jumpMod.TryStartJump(intent, runtime.characterConfig.jumpForce, _currentJumpProfile);
             }
-            _jumpMod.Tick(intent, dt);
+            _jumpMod.Tick(intent, dt, Orientation, runtime.characterConfig.maxWalkSpeed);
 
         }
         

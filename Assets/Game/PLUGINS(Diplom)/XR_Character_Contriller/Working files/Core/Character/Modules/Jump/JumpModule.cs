@@ -23,10 +23,17 @@ public class JumpModule
     // PUBLIC API
     // ----------------------------------
 
-    public void Tick(MovementIntent intent, float dt)
+    private Vector3 _orientation = Vector3.forward;
+    private float _minAirSpeed;
+
+    /// <param name="orientation">Ориентация персонажа (ввод в воздухе поворачивается по ней).</param>
+    /// <param name="minAirSpeed">Минимальная горизонтальная скорость доруливания (для прыжка с места).</param>
+    public void Tick(MovementIntent intent, float dt, Vector3 orientation, float minAirSpeed)
     {
         if (state.phase == JumpPhase.Grounded)
             return;
+        _orientation = orientation;
+        _minAirSpeed = minAirSpeed;
         ApplyJumpForce(intent, dt);
     }
 
@@ -130,13 +137,27 @@ public class JumpModule
 
     void ApplyHorizontalDirection(MovementIntent intent, float dt)
     {
-        //вектор намерения
-        Vector3 desired = new Vector3( intent.moveRun.x, 0f, intent.moveRun.y
-        );
-        
+        Vector3 lockedHor = new Vector3(state.lockedDirection.x, 0f, state.lockedDirection.z);
+
+        //вектор намерения: ввод XZ (вперёд = Z), повернутый по ориентации персонажа, в мировых координатах
+        Vector3 input = new Vector3(intent.moveRun.x, 0f, intent.moveRun.z);
+        Vector3 desired;
+        if (input.sqrMagnitude > 0.0001f && _orientation.sqrMagnitude > 0.0001f)
+        {
+            Vector3 orient = new Vector3(_orientation.x, 0f, _orientation.z);
+            Vector3 worldDir = Quaternion.LookRotation(orient.sqrMagnitude > 0.0001f ? orient : Vector3.forward) * Vector3.ClampMagnitude(input, 1f);
+            // сохраняем скорость прыжка, меняем только направление
+            float speed = Mathf.Max(lockedHor.magnitude, _minAirSpeed);
+            desired = worldDir * speed;
+        }
+        else
+        {
+            // нет ввода — летим по инерции
+            desired = lockedHor;
+        }
+
         //вектор c учетом доруливания
-        Vector3 velocity = Vector3.Lerp( state.lockedDirection, desired, currentProfile.airControl
-        );
+        Vector3 velocity = Vector3.Lerp(lockedHor, desired, currentProfile.airControl);
 
        
         //применяем как смещение
