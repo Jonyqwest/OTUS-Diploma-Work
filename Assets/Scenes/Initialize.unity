@@ -588,6 +588,38 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1718553428
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1718553429}
+  m_Layer: 0
+  m_Name: "GroundDebugView(\u043E\u0442\u043B\u0438\u0434\u043E\u0447\u043D\u044B\u0439
+    \u043C\u043E\u043D\u043E\u0431\u0435\u0445)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1718553429
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1718553428}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 67.79082, y: -0, z: -57.01578}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &1848562740 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5775483601430944836, guid: fb5626d578b934a87be9a36d2422360c, type: 3}
@@ -861,3 +893,4 @@ SceneRoots:
   - {fileID: 1875932965}
   - {fileID: 81167087}
   - {fileID: 196902869375012002}
+  - {fileID: 1718553429}

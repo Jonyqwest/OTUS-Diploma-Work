@@ -1,10 +1,12 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 public class BumpSensor : MonoBehaviour
 {
     public enum SensorType { Front, Left, Right }
     public SensorType sensorType;
     public GroundModule ground;
+    private readonly HashSet<Collider> _groundContacts = new();
 
     bool isTouchingGround;
 
@@ -13,8 +15,9 @@ public class BumpSensor : MonoBehaviour
     {
         if (IsGround(other))
         {
-            isTouchingGround = true;
-            NotifyGround();
+            _groundContacts.Add(other);
+            isTouchingGround = _groundContacts.Count > 0;
+            SetGroundDetecteded();
         }
     }
 
@@ -23,51 +26,31 @@ public class BumpSensor : MonoBehaviour
         if (IsGround(other))
         {
             Debug.Log($"[BumpSensor-{sensorType}] OnTriggerExit: {other.name}");
-            isTouchingGround = false;
-            NotifyGround();
+            _groundContacts.Remove(other);
+            isTouchingGround = _groundContacts.Count > 0;
+            SetGroundDetecteded();
         }
     }
 
     void OnTriggerStay(Collider other)
     {
-        if (IsGround(other) && !isTouchingGround)
+        if (IsGround(other) && _groundContacts.Add(other))
         {
             Debug.Log($"[BumpSensor-{sensorType}] OnTriggerStay: {other.name}");
             isTouchingGround = true;
-            NotifyGround();
+            SetGroundDetecteded();
         }
     }
 
-bool IsGround(Collider other)
+    bool IsGround(Collider other)
     {
-        // Игнорируем персонажа - у него есть Rigidbody
-        if (other.GetComponent<Rigidbody>() != null)
-        {
+        if (other.attachedRigidbody != null)
             return false;
-        }
-        // Проверяем слой Default (слой 2)
-        bool isDefault = other.gameObject.layer == 2; // Default = 2
-        Debug.Log($"[BumpSensor-{sensorType}] layer Default check: {isDefault}");
-        
-        if (!isDefault)
-        {
-            Debug.Log($"[BumpSensor-{sensorType}] REJECTED: wrong layer");
-            return false;
-        }
-        
-        Debug.Log($"[BumpSensor-{sensorType}] ACCEPTED!");
-       
-   
-        Debug.Log("555555555");
-        // Проверяем слой Default
-        bool isDefaults = other.gameObject.layer == LayerMask.NameToLayer("Default");
-        Debug.Log($"[BumpSensor-{sensorType}] layer Default check: {isDefaults}");
-        
-        return isDefaults;
-        return true;
+
+        return other.gameObject.layer == LayerMask.NameToLayer("Default");
     }
 
-    void NotifyGround()
+    void SetGroundDetecteded()
     {
         if (ground == null) 
         {
