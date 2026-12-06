@@ -10,8 +10,11 @@ namespace Core.Character.Capsule
     /// </summary>
     public interface IControllable
     {
+        bool isUnderControl { get; }
         IPossessable Driver { get; }
         Transform CameraTarget { get; }
         CameraViewMode CurrentViewMode { get; set; }
+
+        void MarkAsUnderControl(bool value);
     }
 }

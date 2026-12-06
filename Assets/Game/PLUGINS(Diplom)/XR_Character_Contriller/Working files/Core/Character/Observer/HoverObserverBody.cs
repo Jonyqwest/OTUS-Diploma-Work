@@ -11,6 +11,10 @@ namespace Core.Character.Observer
     [RequireComponent(typeof(InputRouter))]
     public class HoverObserverBody : MonoBehaviour, IControllable, IPossessable
     {
+        public bool isUnderControl   => _isUnderControl;
+        public void MarkAsUnderControl(bool value) => _isUnderControl =  value;
+        private bool _isUnderControl;
+        
         [Header("Camera & Target")]
         [SerializeField] private Transform _cameraAnchor;
         public IPossessable Driver => this;
@@ -19,6 +23,7 @@ namespace Core.Character.Observer
             get => Core.Camera.CameraViewMode.FirstPerson;
             set { /* Режим обзора всегда FirstPerson */ }
         }
+
         public Transform CameraTarget => _cameraAnchor != null ? _cameraAnchor : transform;
 
         [Header("Movement Speed")]

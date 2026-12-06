@@ -7,8 +7,7 @@ public class RotateBallCapsule : MonoBehaviour
     private BallCharacterController _ballController;
 
     [Tooltip("Скорость поворота в градусах в секунду")]
-    [SerializeField] 
-    private float _rotateSpeed = 720f;
+    private float _rotateSpeed = 60f;
 
     private void Awake()
     {

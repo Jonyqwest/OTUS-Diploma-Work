@@ -19,14 +19,27 @@ namespace Core.Character.Capsule
         public AvatarVisuals(
             GameObject driverObject,
             bool showDriverCapsule,
-            List<Renderer> hideInFirstPerson,
+            List<GameObject> hideInFirstPerson,
             List<GameObject> hideInThirdPerson)
         {
             _driverObject = driverObject;
-            _hideInFirstPerson = hideInFirstPerson ?? new List<Renderer>();
+
+            _hideInFirstPerson = new List<Renderer>();
+            if (hideInFirstPerson != null)
+            {
+                for (int i = 0; i < hideInFirstPerson.Count; i++)
+                {
+                    GameObject go = hideInFirstPerson[i];
+                    if (go == null) continue;
+
+                    _hideInFirstPerson.AddRange(go.GetComponentsInChildren<Renderer>(true));
+                }
+            }
+
             _hideInThirdPerson = hideInThirdPerson ?? new List<GameObject>();
 
             SetDriverCapsuleVisible(showDriverCapsule);
+
         }
 
         /// <summary>

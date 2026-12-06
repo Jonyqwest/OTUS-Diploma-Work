@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Core.Character.Animation;
 using Core.Character.Capsule;
 using Core.Character.Controllers;
 using Core.Input.Interfaces;
@@ -9,10 +10,13 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
 {
     // public Transform Model3D => model3D;
     // [SerializeField] private Transform model3D;
-    
+    public bool isUnderControl   => _isUnderControl;
+    public void MarkAsUnderControl(bool value) => _isUnderControl =  value;
+    private bool _isUnderControl;
+
     [Header("Camera Mode Preference")]
     [Tooltip("Текущий сохраненный режим камеры (1-е или 3-е лицо). Запоминается при переключениях на клавишу V.")]
-    [SerializeField] private CameraViewMode _currentViewMode = CameraViewMode.ThirdPerson;
+    [SerializeField] private CameraViewMode _currentViewMode = CameraViewMode.FirstPerson;
     public CameraViewMode CurrentViewMode
     {
         get => _currentViewMode;
@@ -41,7 +45,7 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
     [SerializeField] private bool _showDriverCapsule = false;
 
     [Tooltip("Рендереры/меши, которые скрываются при виде от 1-го лица (например: голова, шлем, тело)")]
-    [SerializeField] private List<Renderer> _hideInFirstPerson = new List<Renderer>();
+    [SerializeField] private List<GameObject> _hideInFirstPerson = new List<GameObject>();
 
     [Tooltip("Объекты, которые скрываются при виде от 3-го лица (например: руки или оружие 1-го лица)")]
     [SerializeField] private List<GameObject> _hideInThirdPerson = new List<GameObject>();
@@ -58,6 +62,8 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
         var ballController = _avatarConstructor.CreateDriver();
         _driver = ballController;
         _cameraTarget = _driver.CameraTarget;
+
+        BindAnimationBridge(ballController);
 
         if (_characterConfig != null && ballController != null)
         {
@@ -77,6 +83,18 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
 
     public void SetFirstPersonView() => _visuals?.SetFirstPersonView();
     public void SetThirdPersonView() => _visuals?.SetThirdPersonView();
+
+    private void BindAnimationBridge(BallCharacterController ballController)
+    {
+        AvatarAnimationBridge bridge = GetComponent<AvatarAnimationBridge>();
+        if (bridge == null)
+            bridge = gameObject.AddComponent<AvatarAnimationBridge>();
+
+        bridge.BindAnimatorFromChildren();
+
+        if (ballController != null)
+            bridge.SetStateSource(ballController);
+    }
 
     
     public void SetDriverCapsuleVisible(bool isVisible)

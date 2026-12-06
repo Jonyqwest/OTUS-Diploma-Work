@@ -1,3 +1,4 @@
+using Core.Character.Animation;
 using Core.Character.States;
 using Core.Input.Interfaces;
 using UnityEngine;
@@ -5,7 +6,7 @@ using UnityEngine;
 namespace Core.Character.Controllers
 {
     [RequireComponent(typeof(Rigidbody))]
-    public class BallCharacterController : MonoBehaviour, IPossessable
+    public class BallCharacterController : MonoBehaviour, IPossessable, IAnimationStateSource
     {
         //[Header("runtime.characterConfig")]
         public RunTimeConfigurator runtime;
@@ -44,6 +45,22 @@ namespace Core.Character.Controllers
         public CharacterState CurrentState = CharacterState.Grounded;
 
         public Vector3 Orientation = Vector3.forward;   // ← ТЕКУЩАЯ ОРИЕНТАЦИЯ ПЕРСОНАЖА
+
+        public bool IsGrounded => _groundMod != null && _groundMod.IsGrounded;
+        public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
+
+        public bool TryGetGrounded(out bool grounded)
+        {
+            grounded = IsGrounded;
+            return true;
+        }
+
+        public bool TryGetFlying(out bool flying)
+        {
+            flying = IsFlying;
+            return true;
+        }
+
         private SpeedStruct _speed;                     // ← СКОРОСТЬ
         private struct SpeedStruct
         {

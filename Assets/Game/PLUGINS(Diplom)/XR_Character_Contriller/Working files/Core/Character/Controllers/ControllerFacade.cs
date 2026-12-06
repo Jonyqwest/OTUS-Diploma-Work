@@ -90,6 +90,8 @@ namespace Core.Character.Controllers
 
             if (cameraFasade != null)
                 cameraFasade.SwitchUnitTarget(unit);
+
+            unit.MarkAsUnderControl(true);
         }
 
         /// <summary>
@@ -102,6 +104,9 @@ namespace Core.Character.Controllers
                 _router.SetTarget(null);
                 _router = null;
             }
+
+            if (_unit != null)
+                _unit.MarkAsUnderControl(false);
 
             _unit = null;
         }
