@@ -98,7 +98,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         if (_header)
             lastHeadLocalPosition = _header.localPosition;
         
-        if (_inputActionAsset && DeviceDetectUtility.VrIsAvailable())
+        //if (_inputActionAsset && DeviceDetectUtility.VrIsAvailable())
         {
             // Найти Move action (Left thumbstick)
             _moveAction = _inputActionAsset.FindAction("Move");

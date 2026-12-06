@@ -1,5 +1,6 @@
 {
-    "name": "XRI Default Input Actions",
+    "version": 1,
+    "name": "XRCamController Default Input Actions",
     "maps": [
         {
             "name": "XRI Head",

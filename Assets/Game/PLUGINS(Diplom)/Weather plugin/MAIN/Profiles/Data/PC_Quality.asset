@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c748131af20412e478461c6445c739a1, type: 3}
+  m_Name: PC_Quality
+  m_EditorClassIdentifier: 
+  resolutionScale: 1
+  upscaleMode: 0
+  overrideSteps: 1
+  numPrimarySteps: 100
+  numLightSteps: 3
+  maxCloudDistance: 150000
+  horizonFadeRange: 5000
+  depthFadeRange: 200
+  depthFadeMidpoint: 0.66
+  distanceAdaptiveFade: 1
+  distanceAdaptiveFactor: 0.05
+  edgeBlur: 1
+  blurRadius: 0.5
+  edgeOverlap: 1
+  edgeFalloff: 0
+  cullGeometryInPass0: 1

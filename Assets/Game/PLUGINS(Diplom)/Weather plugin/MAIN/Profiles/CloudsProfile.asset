@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c748131af20412e478461c6445c739a2, type: 3}
+  m_Name: CloudsProfile
+  m_EditorClassIdentifier: 
+  PC: {fileID: 11400000, guid: b148131af20412e478461c6445c73901, type: 2}
+  mobile: {fileID: 11400000, guid: 42e36f652ede049ff88bb7da216c8de7, type: 2}
+  web: {fileID: 11400000, guid: 42e36f652ede049ff88bb7da216c8de7, type: 2}
+  VR: {fileID: 11400000, guid: 42e36f652ede049ff88bb7da216c8de7, type: 2}
+  fogFade: 1
+  syncWithSkybox: 1
+  useCustomFogColor: 0
+  customFogColor: {r: 0.6430778, g: 0.5921569, b: 0.68235296, a: 1}
+  fogDistanceScale: 2.3
+  fogIntensity: 0.896
+  fogInfill: 0.378
