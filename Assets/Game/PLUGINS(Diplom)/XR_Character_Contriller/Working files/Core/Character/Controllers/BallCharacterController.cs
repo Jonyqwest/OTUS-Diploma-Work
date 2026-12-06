@@ -221,14 +221,23 @@ namespace Core.Character.Controllers
                 else
                     blendForceSpeed = 1 - Mathf.Clamp01(_speed.SpeedHorMagnitude / runtime.characterConfig.moveWalke);
 
-                // Двигаем тело через скорость, а не MovePosition:
-                // MovePosition у динамического Rigidbody — телепорт, который спорит с физикой и интерполяцией.
-                Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);
-                Vector3 walkVelocity = worldMoveDir * runtime.characterConfig.maxWalkSpeed;
-                Vector3 newHor = Vector3.Lerp(currentHor, walkVelocity, blendForceSpeed);
-                _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
+                
+                bool hasRunInput = intent.moveRun.sqrMagnitude > 0.0001f;
+                Vector3 deltaWW;
 
-                Vector3 deltaWW = newHor * dt;
+                if (hasRunInput)
+                {
+                    deltaWW = worldMoveDir * (runtime.characterConfig.maxWalkSpeed * dt * blendForceSpeed);
+                    _rb.MovePosition(_rb.position + deltaWW);
+                }
+                else
+                {
+                    Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+                    Vector3 walkVelocity = worldMoveDir * runtime.characterConfig.maxWalkSpeed;
+                    Vector3 newHor = Vector3.Lerp(currentHor, walkVelocity, blendForceSpeed);
+                    _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
+                    deltaWW = newHor * dt;
+                }
 
                 //для VR смещаем голову
                 if (DeviceDetectUtility.VrIsAvailable()  & !intent.walkMode)
