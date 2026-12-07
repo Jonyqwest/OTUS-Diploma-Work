@@ -61,6 +61,12 @@ namespace Core.Character.Controllers
             return true;
         }
 
+        public bool TryGetLocomotionDirection(out Vector3 worldDirection)
+        {
+            worldDirection = _locomotionWorldDirection;
+            return worldDirection.sqrMagnitude > 0.0001f;
+        }
+
         private SpeedStruct _speed;                     // ← СКОРОСТЬ
         private struct SpeedStruct
         {
@@ -94,6 +100,7 @@ namespace Core.Character.Controllers
 
         private Vector3 _lockedMoveDirection = Vector3.forward;  
         private bool _isDirectionLocked = false;
+        private Vector3 _locomotionWorldDirection;
         private float _walkSpeed => runtime.characterConfig.maxWalkSpeed;
 
         
@@ -163,6 +170,13 @@ namespace Core.Character.Controllers
 
             // 1. Ориентация
             UpdateOrientation(intent, dt);
+
+            Vector3 runMove = intent.moveRun;
+            runMove.y = 0f;
+            _locomotionWorldDirection = runMove.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(Orientation) * runMove
+                : Vector3.zero;
+            _locomotionWorldDirection.y = 0f;
 
             // 2. Перемещение
             RunMovement(intent, dt);

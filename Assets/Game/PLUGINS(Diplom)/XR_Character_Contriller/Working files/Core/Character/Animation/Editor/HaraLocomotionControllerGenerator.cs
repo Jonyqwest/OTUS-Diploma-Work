@@ -19,6 +19,8 @@ namespace Core.Character.Animation.EditorTools
         private const float RunThreshold = 4f;
         private const float FlyNormalThreshold = 2f;
         private const float FlySpeedupThreshold = 5f;
+        private const float WalkRadius = 2f;
+        private const float RunRadius = 6f;
 
         [MenuItem("Tools/Animation/Generate Hara Locomotion Controller")]
         public static void Generate()
@@ -26,12 +28,19 @@ namespace Core.Character.Animation.EditorTools
             AnimationClip idle = LoadClip("Anim@Idle_A_wing", "Idle_A_wing");
             AnimationClip walk = LoadClip("Anim@Walk_wing", "Walk_wing");
             AnimationClip run = LoadClip("Anim@RunA_wing", "RunA_wing");
+            AnimationClip walkBack = LoadClip("Anim@Walk_back_wing", "Walk_back_wing");
+            AnimationClip walkLeft = LoadClip("Anim@Walk_L_wing", "Walk_L_wing");
+            AnimationClip walkRight = LoadClip("Anim@Walk_R_wing", "Walk_R_wing");
+            AnimationClip runLeft = LoadClip("Anim@RunA_L_wing", "RunA_L_wing");
+            AnimationClip runRight = LoadClip("Anim@RunA_R_wing", "RunA_R_wing");
             AnimationClip jumpClip = LoadClip("Anim@Jump_wing", "Jump_wing");
             AnimationClip flyIdle = LoadClip("Anim@Fly_idle_wing", "Fly_idle_wing");
             AnimationClip flyNormal = LoadClip("Anim@Fly_narmalA_wing", "Fly_narmalA_wing");
             AnimationClip flySpeedup = LoadClip("Anim@Fly_speedup_wing", "Fly_speedup_wing");
 
-            if (idle == null || walk == null || run == null || jumpClip == null ||
+            if (idle == null || walk == null || run == null ||
+                walkBack == null || walkLeft == null || walkRight == null ||
+                runLeft == null || runRight == null || jumpClip == null ||
                 flyIdle == null || flyNormal == null || flySpeedup == null)
             {
                 Debug.LogError("[HaraLocomotion] Не удалось найти один или несколько клипов. Проверьте пути.");
@@ -48,7 +57,8 @@ namespace Core.Character.Animation.EditorTools
             AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
 
             AnimatorState locomotion = stateMachine.AddState("Locomotion");
-            locomotion.motion = CreateBlendTree(controller, "LocomotionBlend", idle, walk, run, false);
+            locomotion.motion = CreateLocomotionBlendTree(
+                controller, idle, walk, run, walkBack, walkLeft, walkRight, runLeft, runRight);
 
             AnimatorState flight = stateMachine.AddState("Flight");
             flight.motion = CreateBlendTree(controller, "FlightBlend", flyIdle, flyNormal, flySpeedup, true);
@@ -92,6 +102,45 @@ namespace Core.Character.Animation.EditorTools
             controller.AddParameter("Land", AnimatorControllerParameterType.Trigger);
             controller.AddParameter("ActionId", AnimatorControllerParameterType.Int);
             controller.AddParameter("Action", AnimatorControllerParameterType.Trigger);
+        }
+
+        private static BlendTree CreateLocomotionBlendTree(
+            EditorAnimatorController controller,
+            AnimationClip idle,
+            AnimationClip walk,
+            AnimationClip run,
+            AnimationClip walkBack,
+            AnimationClip walkLeft,
+            AnimationClip walkRight,
+            AnimationClip runLeft,
+            AnimationClip runRight)
+        {
+            BlendTree tree = new BlendTree
+            {
+                name = "LocomotionBlend",
+                blendType = BlendTreeType.FreeformDirectional2D,
+                blendParameter = "MoveX",
+                blendParameterY = "MoveZ",
+                useAutomaticThresholds = false
+            };
+
+            AssetDatabase.AddObjectToAsset(tree, controller);
+
+            tree.AddChild(idle, new Vector2(0f, 0f));
+            tree.AddChild(walk, new Vector2(0f, WalkRadius));
+            tree.AddChild(run, new Vector2(0f, RunRadius));
+            tree.AddChild(walkBack, new Vector2(0f, -WalkRadius));
+            tree.AddChild(walkBack, new Vector2(0f, -RunRadius));
+            tree.AddChild(walkLeft, new Vector2(-WalkRadius, 0f));
+            tree.AddChild(walkRight, new Vector2(WalkRadius, 0f));
+            tree.AddChild(runLeft, new Vector2(-RunRadius, 0f));
+            tree.AddChild(runRight, new Vector2(RunRadius, 0f));
+
+            ChildMotion[] children = tree.children;
+            children[4].timeScale = 2f;
+            tree.children = children;
+
+            return tree;
         }
 
         private static BlendTree CreateBlendTree(

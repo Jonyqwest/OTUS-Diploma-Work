@@ -11,6 +11,9 @@ namespace Core.Character.Animation
         [Header("State Source")]
         [SerializeField] private MonoBehaviour _stateSourceBehaviour;
 
+        [Header("Locomotion Blend")]
+        [SerializeField] private float _runAnimRadius = 6f;
+
         [Header("Motion")]
         [SerializeField] private bool _autoDetectJumpLand = true;
         [SerializeField] private float _jumpVerticalThreshold = 0.5f;
@@ -38,6 +41,8 @@ namespace Core.Character.Animation
 
         private IAnimationStateSource _stateSource;
         private Vector3 _lastPosition;
+        private float _moveX;
+        private float _moveZ;
         private bool _initialized;
         private bool _prevGrounded = true;
         private bool? _externalGrounded;
@@ -200,7 +205,7 @@ namespace Core.Character.Animation
             _prevGrounded = grounded;
             IsGrounded = grounded;
 
-            ApplyAnimator(localVelocity);
+            ApplyAnimator(localVelocity, dt);
         }
 
         private bool ResolveGrounded()
@@ -218,17 +223,33 @@ namespace Core.Character.Animation
             return Physics.Raycast(origin, Vector3.down, _groundCheckDistance, _groundMask, QueryTriggerInteraction.Ignore);
         }
 
-        private void ApplyAnimator(Vector3 localVelocity)
+        private void ApplyAnimator(Vector3 localVelocity, float dt)
         {
             if (_animator == null)
                 return;
 
+            Vector3 targetMove = localVelocity;
+            if (_stateSource != null && _stateSource.TryGetLocomotionDirection(out Vector3 worldDir))
+            {
+                Vector3 localDir = transform.InverseTransformDirection(worldDir);
+                localDir.y = 0f;
+                if (localDir.sqrMagnitude > 0.0001f)
+                {
+                    float magnitude = Mathf.Clamp(Speed, 0f, _runAnimRadius);
+                    targetMove = localDir.normalized * magnitude;
+                }
+            }
+
+            float smooth = 1f - Mathf.Exp(-_speedSmooth * dt);
+            _moveX = Mathf.Lerp(_moveX, targetMove.x, smooth);
+            _moveZ = Mathf.Lerp(_moveZ, targetMove.z, smooth);
+
             if (_hasSpeed)
                 _animator.SetFloat(SpeedHash, Speed);
             if (_hasMoveX)
-                _animator.SetFloat(MoveXHash, localVelocity.x);
+                _animator.SetFloat(MoveXHash, _moveX);
             if (_hasMoveZ)
-                _animator.SetFloat(MoveZHash, localVelocity.z);
+                _animator.SetFloat(MoveZHash, _moveZ);
             if (_hasVerticalSpeed)
                 _animator.SetFloat(VerticalSpeedHash, VerticalSpeed);
             if (_hasGrounded)
