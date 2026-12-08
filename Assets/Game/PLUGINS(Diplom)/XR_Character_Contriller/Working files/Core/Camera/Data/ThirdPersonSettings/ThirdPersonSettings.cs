@@ -8,7 +8,7 @@ public class ThirdPersonSettings : ScriptableObject
     public float Distance = 7f;
     [Header("Как высако камера")]
     public float Height = 2f;
-    [Header("Клавность камеры")]
+    [Header("Плавность камеры")]
     public float SmoothTime = 1.02f;
 
     // [Header("Задержка мыши")]
@@ -16,7 +16,7 @@ public class ThirdPersonSettings : ScriptableObject
     [Header("Скорость восстановления")]
     public float ReturnSpeed = .8f;
 
-    [Header("Показать визуально ориентацию")]
+    [Header("Показать визуально ориентацию камеры")]
     public bool debugShowOrientationTargetShow = false;
 
 

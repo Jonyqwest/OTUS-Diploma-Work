@@ -33,7 +33,7 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
 
         Vector3 move = new Vector3(h, 0f, v).normalized;
         
-        intent.walkMode = Input.GetKey(KeyCode.LeftShift);
+        intent.walkMode = Input.GetKey(KeyCode.C);
         if (intent.walkMode)
             intent.moveWalk = move;
         else
@@ -53,7 +53,7 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
         intent.jumpHeld = Input.GetKey(KeyCode.Space);
 
         intent.slide = Input.GetKey(KeyCode.LeftControl);
-        //intent.boostPressed = Input.GetKey(KeyCode.LeftShift);
+        intent.boostPressed = Input.GetKey(KeyCode.LeftShift);
 
         return intent;
     }

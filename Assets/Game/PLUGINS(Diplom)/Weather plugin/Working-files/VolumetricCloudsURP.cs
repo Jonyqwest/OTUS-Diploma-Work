@@ -1366,9 +1366,6 @@ public class VolumetricCloudsURP : ScriptableRendererFeature
                 rasterPassData.cameraColorHandle = resourceData.activeColorTexture;
                 rasterPassData.cameraDepthHandle = resourceData.cameraDepthTexture;
 
-                builder.SetGlobalTextureAfterPass(cloudsTextureHandle, volumetricCloudsColorTexture);
-                builder.SetGlobalTextureAfterPass(cloudsTextureHandle, volumetricCloudsLightingTexture); // Same as "_VolumetricCloudsColorTexture"
-
                 if (outputDepth && cloudsDepthTextureHandle.IsValid())
                 {
                     builder.SetRenderAttachment(cloudsDepthTextureHandle, 1);
@@ -1384,6 +1381,10 @@ public class VolumetricCloudsURP : ScriptableRendererFeature
                 builder.UseTexture(rasterPassData.cameraDepthHandle, AccessFlags.Read);
 
                 builder.SetRenderAttachment(cloudsTextureHandle, 0);
+
+                // Must be called AFTER SetRenderAttachment: RenderGraph forbids attaching a texture that is already bound as a global.
+                builder.SetGlobalTextureAfterPass(cloudsTextureHandle, volumetricCloudsColorTexture);
+                builder.SetGlobalTextureAfterPass(cloudsTextureHandle, volumetricCloudsLightingTexture); // Same as "_VolumetricCloudsColorTexture"
 
                 // Sets the render function.
                 builder.SetRenderFunc((RasterPassData rasterPassData, RasterGraphContext rgContext) => ExecuteRasterPass(rasterPassData, rgContext));

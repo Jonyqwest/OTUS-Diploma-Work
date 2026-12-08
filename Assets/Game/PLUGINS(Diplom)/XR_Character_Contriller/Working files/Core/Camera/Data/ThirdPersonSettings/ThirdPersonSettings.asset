@@ -13,12 +13,11 @@ MonoBehaviour:
   m_Name: ThirdPersonSettings
   m_EditorClassIdentifier: 
   Distance: 8
-  Height: 2
-  SmoothTime: 1.02
-  IdleMouseTimeout: 3
+  Height: 1
+  SmoothTime: 0.4
   ReturnSpeed: 0.8
   debugShowOrientationTargetShow: 1
-  followHeadSpeed: 100
-  followAutoLookSpeed: 1.8
+  followHeadSpeed: 500
+  followAutoLookSpeed: 1.4
   MinAngleToRotate: 0.2
   MinDistanceToUseTarget: 0.25

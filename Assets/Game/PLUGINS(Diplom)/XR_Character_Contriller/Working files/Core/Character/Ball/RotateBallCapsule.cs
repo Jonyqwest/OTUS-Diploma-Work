@@ -7,7 +7,7 @@ public class RotateBallCapsule : MonoBehaviour
     private BallCharacterController _ballController;
 
     [Tooltip("Скорость поворота в градусах в секунду")]
-    private float _rotateSpeed = 60f;
+    private float _rotateSpeed = KnownVar.CamController.SpeedRotationCapsulFromOrientation;
 
     private void Awake()
     {
