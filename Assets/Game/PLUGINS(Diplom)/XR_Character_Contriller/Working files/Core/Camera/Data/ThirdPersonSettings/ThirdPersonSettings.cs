@@ -22,8 +22,8 @@ public class ThirdPersonSettings : ScriptableObject
 
     [Header("Скорость поворота ориентации за мышкой")]
     public float followHeadSpeed = 150f;
-    [Header("Скорость поворота ориентации автослежения")]
-    public float followAutoLookSpeed = 1.8f;
+    [Header("Время поворота ориентации автослежения")]
+    public float followAutoLookSpeed = 1.5f;
 
     [Header("Stability")]
     public float MinAngleToRotate = 0.2f; //чтобы не дрожало
