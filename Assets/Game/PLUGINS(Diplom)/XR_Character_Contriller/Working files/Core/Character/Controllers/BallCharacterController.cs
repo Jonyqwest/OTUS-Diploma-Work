@@ -67,15 +67,9 @@ namespace Core.Character.Controllers
             return worldDirection.sqrMagnitude > 0.0001f;
         }
 
-        private SpeedStruct _speed;                     // ← СКОРОСТЬ
-        private struct SpeedStruct
-        {
-            public Vector3 speedVector;                                 
-            public Vector3 speedHorVector;                               
-            public float SpeedMagnitude => speedVector.magnitude;  
-            public float SpeedHorSqrMagnitude => speedHorVector.sqrMagnitude;  
-            public float SpeedHorMagnitude => speedHorVector.magnitude;  
-        }
+        public SpeedStructure SpeedDriver => _speed; 
+        private SpeedStructure _speed; // ← СКОРОСТЬ     
+        
 
         [Header("Physics")] 
         // private Transform _rig;

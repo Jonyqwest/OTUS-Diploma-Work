@@ -24,9 +24,31 @@ public class RotateBallCapsule : MonoBehaviour
         if (_ballController == null) 
             return;
 
-        // 1. Получаем АКТУАЛЬНУЮ ориентацию шара в каждом кадре
-        Vector3 targetDirection = _ballController.Orientation;
+        // 0. Получаем ориентацию движка по направлению движения
+        var SpeedDriver = _ballController.SpeedDriver;
 
+// 1. Получаем АКТУАЛЬНУЮ ориентацию шара в каждом кадре
+        Vector3 OrientalDirection = _ballController.Orientation;
+        Vector3 SpeedDirection = SpeedDriver.speedHorVector;
+
+// 2. Определяем коэффициент смешивания на основе скорости
+        float speedMagnitude = SpeedDriver.SpeedHorMagnitude;
+        float walkSpeed = _ballController.runtime.characterConfig.maxWalkSpeed;
+
+// Нормализуем скорость относительно скорости шага (0 = стоим, 1 = скорость шага, >1 = бежим)
+        float speedRatio = Mathf.Clamp01(speedMagnitude / walkSpeed);
+
+// 3. Плавный переход: при низкой скорости используем Orientation, при высокой - направление скорости
+// speedRatio = 0 → полностью OrientalDirection
+// speedRatio = 1 → полностью SpeedDirection.normalized
+        Vector3 targetDirection = Vector3.Lerp(
+            OrientalDirection, 
+            SpeedDirection.normalized, 
+            speedRatio
+        ).normalized;
+
+        ///TTTTTTEST time
+        //targetDirection = OrientalDirection;
         // 2. Обнуляем наклон по вертикали, чтобы капсула крутилась только вокруг оси Y
         targetDirection.y = 0f;
 

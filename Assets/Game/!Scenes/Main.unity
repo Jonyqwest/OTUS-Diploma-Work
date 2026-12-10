@@ -3016,7 +3016,7 @@ PrefabInstance:
       objectReference: {fileID: 11400000, guid: f8e5abe6d979c4a849c39268288c2134, type: 2}
     - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
       propertyPath: _currentViewMode
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
       propertyPath: _showDriverCapsule
