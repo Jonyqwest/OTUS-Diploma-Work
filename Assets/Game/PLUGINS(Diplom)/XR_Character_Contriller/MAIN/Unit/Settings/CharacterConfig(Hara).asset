@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CharacterConfig(Hara)
   m_EditorClassIdentifier: 
   maxWalkSpeed: 2.6
-  maxRunSpeed: 10
+  maxRunSpeed: 12
   maxFlySpeed: 40
   acceleration: 30
   moveWalke: 3

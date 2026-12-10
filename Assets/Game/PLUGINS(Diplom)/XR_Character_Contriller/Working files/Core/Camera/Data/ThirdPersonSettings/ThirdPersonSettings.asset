@@ -15,9 +15,9 @@ MonoBehaviour:
   Distance: 8
   Height: 1
   SmoothTime: 0.4
-  ReturnSpeed: 0.8
+  ReturnSpeed: 2.2
   debugShowOrientationTargetShow: 1
-  followHeadSpeed: 550
-  followAutoLookSpeed: 1.4
+  followHeadSpeed: 1000
+  followAutoLookSpeed: 3.5
   MinAngleToRotate: 0.2
   MinDistanceToUseTarget: 0.25
