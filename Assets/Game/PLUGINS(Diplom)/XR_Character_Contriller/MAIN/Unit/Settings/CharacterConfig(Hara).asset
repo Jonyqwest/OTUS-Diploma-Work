@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4f232f1bc7c3f48d28a923bbe6008599, type: 3}
   m_Name: CharacterConfig(Hara)
   m_EditorClassIdentifier: 
-  maxWalkSpeed: 2.6
-  maxRunSpeed: 12
+  maxWalkSpeed: 4.4
+  maxRunSpeed: 40
   maxFlySpeed: 40
   acceleration: 30
   moveWalke: 3

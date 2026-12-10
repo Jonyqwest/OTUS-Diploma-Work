@@ -30,7 +30,7 @@ public class RotateBallCapsule : MonoBehaviour
 
 // 2. Определяем коэффициент смешивания на основе скорости
         float speedMagnitude = _ballController.SpeedDriver.SpeedHorMagnitude;
-        float walkSpeed = _ballController.runtime.characterConfig.maxWalkSpeed;
+        float walkSpeed = _ballController.Runtime.characterConfig.maxWalkSpeed;
 
 // Нормализуем скорость в диапазоне [walkSpeed, 2*walkSpeed] → [0, 1]
         float speedRatio = Mathf.Clamp01((speedMagnitude - walkSpeed) / walkSpeed);
