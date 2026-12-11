@@ -32,18 +32,26 @@ public class RotateBallCapsule : MonoBehaviour
         float speedMagnitude = _ballController.SpeedDriver.SpeedHorMagnitude;
         float walkSpeed = _ballController.Runtime.characterConfig.maxWalkSpeed;
 
-// Нормализуем скорость в диапазоне [walkSpeed, 2*walkSpeed] → [0, 1]
-        float speedRatio = Mathf.Clamp01((speedMagnitude - walkSpeed) / walkSpeed);
-
-// 3. Плавный переход: при скорости <= walkSpeed используем Orientation, 
-//    при скорости >= 2*walkSpeed используем направление скорости
-        Vector3 speedDirNormalized = SpeedDirection.sqrMagnitude > 0.0001f 
-            ? SpeedDirection.normalized 
+        Vector3 speedDirNormalized = SpeedDirection.sqrMagnitude > 0.0001f
+            ? SpeedDirection.normalized
             : OrientalDirection;
 
+        // При обратном ходе сразу начинаем плавный поворот по взгляду,
+        // даже если прежняя скорость ещё направлена вперёд или в сторону.
+        bool isMovingBackwards = _ballController.IsBackwardInputActive ||
+                                 Vector3.Dot(OrientalDirection, speedDirNormalized) < 0f;
+
+        // Нормализуем скорость в диапазоне [walkSpeed, 2*walkSpeed] → [0, 1].
+        // Для обратного хода коэффициент оставляем нулевым, чтобы сохранить Orientation.
+        float speedRatio = isMovingBackwards
+            ? 0f
+            : Mathf.Clamp01((speedMagnitude - walkSpeed) / walkSpeed);
+
+        // При ходьбе и обратном ходе используем Orientation,
+        // при обычном беге плавно поворачиваемся по направлению скорости.
         Vector3 targetDirection = Vector3.Lerp(
-            OrientalDirection, 
-            speedDirNormalized, 
+            OrientalDirection,
+            speedDirNormalized,
             speedRatio
         ).normalized;
 

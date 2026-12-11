@@ -72,7 +72,8 @@ namespace Core.Character.Controllers
             return worldDirection.sqrMagnitude > 0.0001f;
         }
 
-        public SpeedStruct SpeedDriver => _speed; 
+        public SpeedStruct SpeedDriver => _speed;
+        public bool IsBackwardInputActive { get; private set; }
         private SpeedStruct _speed;                     // ← СКОРОСТЬ
 
         
@@ -164,7 +165,9 @@ namespace Core.Character.Controllers
 
         //// 🔑 Разруливает каждый кадр 
         public void ApplyMovement(ref MovementIntent intent, float dt)
-        { 
+        {
+            IsBackwardInputActive = intent.moveRun.z < -0.01f || intent.moveWalk.z < -0.01f;
+
             // 0. Скорость
             CalculateSpeed();
 
@@ -177,6 +180,16 @@ namespace Core.Character.Controllers
                 ? Quaternion.LookRotation(Orientation) * runMove
                 : Vector3.zero;
             _locomotionWorldDirection.y = 0f;
+
+            // Пока прежняя скорость ещё не совпала с обратным ходом, анимация
+            // следует за реальным движением и не переключается назад раньше времени.
+            if (IsBackwardInputActive && _locomotionWorldDirection.sqrMagnitude > 0.0001f)
+            {
+                Vector3 targetDirection = _locomotionWorldDirection.normalized;
+                float speedAlongTarget = Vector3.Dot(_speed.speedHorVector, targetDirection);
+                if (speedAlongTarget < _walkSpeed * 0.9f)
+                    _locomotionWorldDirection = _speed.speedHorVector;
+            }
 
             // 2. Перемещение
             RunMovement(intent, dt);
@@ -270,7 +283,23 @@ namespace Core.Character.Controllers
             }
 
             // ─── СЛОЙ 2: Физическое ускорение ───
-            if (intent.moveRun.magnitude > 0.01f)
+            if (IsBackwardInputActive && intent.moveRun.magnitude > 0.01f)
+            {
+                Runtime.SetWalkMode();
+
+                // Не обрезаем текущую скорость скачком: сначала плавно гасим
+                // прежнее направление, затем выходим на обратный ход со скоростью шага.
+                Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+                Vector3 localWalkDirection = new Vector3(intent.moveRun.x, 0f, intent.moveRun.z).normalized;
+                Vector3 backwardVelocity = Quaternion.LookRotation(Orientation) * localWalkDirection * _walkSpeed;
+                Vector3 newHor = Vector3.MoveTowards(
+                    currentHor,
+                    backwardVelocity,
+                    MovementUtil.coastDecel * dt
+                );
+                _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
+            }
+            else if (intent.moveRun.magnitude > 0.01f)
             {
                 Runtime.SetRunMode();
                 // Проекция текущей скорости НА направление силы ───
@@ -313,6 +342,7 @@ namespace Core.Character.Controllers
                                 + worldForceDir_LefrRight * Runtime.characterConfig.acceleration * forceMultiplierX;
                 _rb.AddForce(force, ForceMode.Acceleration);
             }
+
             // физическая позиция, а не transform (при интерполяции transform — сглаженная, «кадровая»)
             _lastPosition = _rb.position;
         }

@@ -13,6 +13,7 @@ public class ThirdPersonMode : ICameraMode
     private GameObject debugTargetSphere;
     private MovementPivotController movementPivotController;
     private ICameraDevice _device;
+    private BallCharacterController _characterController;
     private Vector3 lastStableForward = Vector3.forward;
 
     public void Enter(CameraContext context)
@@ -26,6 +27,9 @@ public class ThirdPersonMode : ICameraMode
         cachedHeadPivot = ctx.HeadPivot;
         cachedCameraArm = ctx.Arm;
         _device = ctx.Device;
+        _characterController = ctx.Target != null
+            ? ctx.Target.GetComponentInParent<BallCharacterController>()
+            : null;
         movementPivotController = ctx.RigRoot.GetComponentInChildren<MovementPivotController>();
 
 
@@ -122,7 +126,18 @@ public class ThirdPersonMode : ICameraMode
             else 
                 targetForward = targetForward.normalized;
             movementPivotController.SetMovementForward(targetForward);
-           
+
+            return;
+        }
+
+        // Во время обратного хода автолук не должен следовать за направлением
+        // движения: это создаёт обратную связь и заставляет персонажа идти по кругу.
+        if (_characterController != null && _characterController.IsBackwardInputActive)
+        {
+            Vector3 viewForward = _characterController.Orientation;
+            viewForward.y = 0f;
+            if (viewForward.sqrMagnitude > 0.0001f)
+                movementPivotController.SetMovementForward(viewForward.normalized);
             return;
         }
 
