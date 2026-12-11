@@ -1,4 +1,6 @@
+using System;
 using Core.Character.Animation;
+using Core.Character.Events;
 using Core.Character.States;
 using Core.Input.Interfaces;
 using UnityEngine;
@@ -6,7 +8,7 @@ using UnityEngine;
 namespace Core.Character.Controllers
 {
     [RequireComponent(typeof(Rigidbody))]
-    public class BallCharacterController : MonoBehaviour, IPossessable, IAnimationStateSource
+    public class BallCharacterController : MonoBehaviour, IPossessable, IAnimationStateSource, ICharacterEvents
     {
         //[Header("runtime.characterConfig")]
         public RunTimeConfigurator Runtime;
@@ -18,6 +20,9 @@ namespace Core.Character.Controllers
 
         public Transform CameraTarget => cameraAnchor != null ? cameraAnchor : transform;
 
+        public event Action JumpStarted;
+        public event Action JumpEnded;
+        
         public void OnPossessed()
         {
             enabled = true;
@@ -325,6 +330,7 @@ namespace Core.Character.Controllers
             if (_groundMod.State.justLanded)
             {
                 _jumpMod.OnGrounded();
+                JumpEnded?.Invoke();
             }
 
             //прыжок - используем bump detection
@@ -343,6 +349,7 @@ namespace Core.Character.Controllers
                     _currentJumpProfile = Runtime.jumpHorizontalProfile;
                 }
                 _jumpMod.TryStartJump(intent, Runtime.characterConfig.jumpForce, _currentJumpProfile);
+                JumpStarted?.Invoke();
             }
             _jumpMod.Tick(intent, dt, Orientation, Runtime.characterConfig.maxWalkSpeed);
 
@@ -535,5 +542,6 @@ namespace Core.Character.Controllers
             //wasFreeLookLastFrame = intent.freeLook;
         }
 
+        
     }
 }

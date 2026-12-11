@@ -164,7 +164,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Core.Character.Animation.AvatarAnimationBridge
   _animator: {fileID: 5512859567804796634}
   _stateSourceBehaviour: {fileID: 0}
-  _autoDetectJumpLand: 1
+  _runAnimRadius: 6
+  _autoDetectJumpLand: 0
   _jumpVerticalThreshold: 0.5
   _speedSmooth: 12
   _verticalSmooth: 12
@@ -274,9 +275,10 @@ PrefabInstance:
         'Eye1_L'\n\tTransform 'Jaw_M'\n\tTransform 'Eye1_R'\n\tTransform 'Eye1_L'\n\tTransform
         'Jaw_M'\n\tTransform 'Eye1_R'\n\tTransform 'Eye1_L'\n\tFrom animation clip
         'Idle_A_wing'\n\tFrom animation clip 'Walk_wing'\n\tFrom animation clip 'RunA_wing'\n\tFrom
-        animation clip 'Fly_idle_wing'\n\tFrom animation clip 'Fly_narmalA_wing'\n\tFrom
-        animation clip 'Fly_speedup_wing'\n\tFrom animation clip 'Jump_wing'\n\tFrom
-        animation clip 'Idle_A_wing'"
+        animation clip 'Walk_back_wing'\n\tFrom animation clip 'Walk_back_wing'\n\tFrom
+        animation clip 'Walk_L_wing'\n\tFrom animation clip 'Walk_R_wing'\n\tFrom
+        animation clip 'RunA_L_wing'\n\tFrom animation clip 'RunA_R_wing'\n\tFrom
+        animation clip 'Fly_idle_wing'\n\tand more ..."
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

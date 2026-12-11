@@ -1,4 +1,5 @@
 using System;
+using Core.Character.Events;
 using UnityEngine;
 
 namespace Core.Character.Animation
@@ -27,7 +28,7 @@ namespace Core.Character.Animation
         [SerializeField] private float _groundCheckOffset = 0.1f;
 
         public event Action<AnimationEventType> EventRaised;
-
+        
         public float Speed { get; private set; }
         public float VerticalSpeed { get; private set; }
         public bool IsGrounded { get; private set; }
@@ -38,7 +39,8 @@ namespace Core.Character.Animation
             get => _autoDetectJumpLand;
             set => _autoDetectJumpLand = value;
         }
-
+        private ICharacterEvents _events;
+        
         private IAnimationStateSource _stateSource;
         private Vector3 _lastPosition;
         private float _moveX;
@@ -290,6 +292,32 @@ namespace Core.Character.Animation
                     case "Action": _hasAction = true; break;
                 }
             }
+        }
+        
+        public void SetEventSource(ICharacterEvents source)
+        {
+            Unsubscribe();
+            _events = source;
+            Subscribe();
+        }
+        private void OnEnable()  => Subscribe();
+        private void OnDisable() => Unsubscribe();
+
+        private void Subscribe()
+        {
+            if (_events == null) return;
+            _events.JumpStarted         += HandleJumped;
+            _events.JumpEnded         += HandleLanded;
+        }
+        
+        private void HandleJumped()        => PushEvent(AnimationEventType.Jump);
+        private void HandleLanded()        => PushEvent(AnimationEventType.Land);
+
+        private void Unsubscribe()
+        {
+            if (_events == null) return;
+            _events.JumpStarted    -= HandleJumped;
+            _events.JumpEnded      -= HandleLanded;
         }
     }
 }
