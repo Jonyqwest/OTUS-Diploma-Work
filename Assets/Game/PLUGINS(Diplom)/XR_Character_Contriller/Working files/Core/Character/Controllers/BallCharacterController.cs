@@ -73,7 +73,7 @@ namespace Core.Character.Controllers
         }
 
         public SpeedStruct SpeedDriver => _speed;
-        public bool IsBackwardInputActive { get; private set; }
+        public bool IsBackwardOnlyInputActive { get; private set; }
         private SpeedStruct _speed;                     // ← СКОРОСТЬ
 
         
@@ -166,7 +166,9 @@ namespace Core.Character.Controllers
         //// 🔑 Разруливает каждый кадр 
         public void ApplyMovement(ref MovementIntent intent, float dt)
         {
-            IsBackwardInputActive = intent.moveRun.z < -0.01f || intent.moveWalk.z < -0.01f;
+            bool runBackwardOnly = intent.moveRun.z < -0.01f && Mathf.Abs(intent.moveRun.x) < 0.01f;
+            bool walkBackwardOnly = intent.moveWalk.z < -0.01f && Mathf.Abs(intent.moveWalk.x) < 0.01f;
+            IsBackwardOnlyInputActive = runBackwardOnly || walkBackwardOnly;
 
             // 0. Скорость
             CalculateSpeed();
@@ -183,7 +185,7 @@ namespace Core.Character.Controllers
 
             // Пока прежняя скорость ещё не совпала с обратным ходом, анимация
             // следует за реальным движением и не переключается назад раньше времени.
-            if (IsBackwardInputActive && _locomotionWorldDirection.sqrMagnitude > 0.0001f)
+            if (IsBackwardOnlyInputActive && _locomotionWorldDirection.sqrMagnitude > 0.0001f)
             {
                 Vector3 targetDirection = _locomotionWorldDirection.normalized;
                 float speedAlongTarget = Vector3.Dot(_speed.speedHorVector, targetDirection);
@@ -283,7 +285,7 @@ namespace Core.Character.Controllers
             }
 
             // ─── СЛОЙ 2: Физическое ускорение ───
-            if (IsBackwardInputActive && intent.moveRun.magnitude > 0.01f)
+            if (IsBackwardOnlyInputActive && intent.moveRun.magnitude > 0.01f)
             {
                 Runtime.SetWalkMode();
 

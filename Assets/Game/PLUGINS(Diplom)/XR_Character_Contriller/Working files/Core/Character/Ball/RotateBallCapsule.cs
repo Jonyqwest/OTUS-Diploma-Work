@@ -36,10 +36,8 @@ public class RotateBallCapsule : MonoBehaviour
             ? SpeedDirection.normalized
             : OrientalDirection;
 
-        // При обратном ходе сразу начинаем плавный поворот по взгляду,
-        // даже если прежняя скорость ещё направлена вперёд или в сторону.
-        bool isMovingBackwards = _ballController.IsBackwardInputActive ||
-                                 Vector3.Dot(OrientalDirection, speedDirNormalized) < 0f;
+        // При чистом движении назад сразу начинаем плавный поворот по взгляду.
+        bool isMovingBackwards = _ballController.IsBackwardOnlyInputActive;
 
         // Нормализуем скорость в диапазоне [walkSpeed, 2*walkSpeed] → [0, 1].
         // Для обратного хода коэффициент оставляем нулевым, чтобы сохранить Orientation.

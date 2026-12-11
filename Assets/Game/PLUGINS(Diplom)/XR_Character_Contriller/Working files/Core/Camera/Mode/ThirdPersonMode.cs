@@ -130,9 +130,9 @@ public class ThirdPersonMode : ICameraMode
             return;
         }
 
-        // Во время обратного хода автолук не должен следовать за направлением
-        // движения: это создаёт обратную связь и заставляет персонажа идти по кругу.
-        if (_characterController != null && _characterController.IsBackwardInputActive)
+        // Чистое движение назад не должно создавать обратную связь с автолуком.
+        // Диагонали S + A/D остаются в прежнем режиме и продолжают доруливать камеру.
+        if (_characterController != null && _characterController.IsBackwardOnlyInputActive)
         {
             Vector3 viewForward = _characterController.Orientation;
             viewForward.y = 0f;
