@@ -23,22 +23,23 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
         set => _currentViewMode = value;
     }
     public string DriverPrefabPath => _driverPrefabPath;
-    private string _driverPrefabPath = "Prefab/PhisicsDriver";
-
-    public Transform CameraTarget => _cameraTarget;
-    private Transform _cameraTarget;
+    private string _driverPrefabPath = KnownVar.CamController.PhisicsDriverPrefabPath;
     public IPossessable Driver => _driver;
     private IPossessable _driver;
+    public Transform CameraTarget => _cameraTarget;
+    private Transform _cameraTarget;
+  
 
     [Header("Layer Settings")]
     [Tooltip("Слой юнита и его драйвера (например Hero). При значении 0 (Default) используется слой самого объекта.")]
-    [Layer] [SerializeField] private int _unitLayer = 0;
     public int UnitLayer => _unitLayer;
+    [Layer] [SerializeField] private int _unitLayer = 0;
+   
 
     [Header("Physics Settings")]
     [Tooltip("Конфиг физики шара (ScriptableObject). Если не назначен — используется дефолтный конфиг из префаба драйвера.")]
-    [SerializeField] private BallCharacterConfig _characterConfig;
     public BallCharacterConfig CharacterConfig => _characterConfig;
+    [SerializeField] private BallCharacterConfig _characterConfig;
 
     [Header("Visual Settings")]
     [Tooltip("Показывать ли дебаг-капсулу физического драйвера (PhisicsDriver)")]
@@ -51,10 +52,12 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
     [SerializeField] private List<GameObject> _hideInThirdPerson = new List<GameObject>();
 
     private AvatarConstructor _avatarConstructor;
-    private AvatarVisuals _visuals;
+    public AvatarVisuals AvatarPartsVisuals => _avatarPartsVisuals;
+    private AvatarVisuals _avatarPartsVisuals;
+    
     private Transform _capsuleTransform;
 
-    public AvatarVisuals Visuals => _visuals;
+    
 
     private void Awake()
     {
@@ -66,23 +69,22 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
         BindAnimationBridge(ballController);
 
         if (_characterConfig != null && ballController != null)
-        {
             ballController.SetConfig(_characterConfig);
-        }
 
         // Применяем слой и отключаем самостолкновения внутри юнита (устраняет дерганье)
         AvatarCollisionResolver.Setup(gameObject, _avatarConstructor.BallDriver, _unitLayer);
-
-        _visuals = new AvatarVisuals(
-            _avatarConstructor.BallDriver,
-            _showDriverCapsule,
-            _hideInFirstPerson,
-            _hideInThirdPerson
-        );
+        //Создаем модуль скрывающий/показывающий необходимые части авататара в зависимости от вида;
+        _avatarPartsVisuals = new AvatarVisuals( _avatarConstructor.BallDriver, _showDriverCapsule, _hideInFirstPerson, _hideInThirdPerson);
     }
 
-    public void SetFirstPersonView() => _visuals?.SetFirstPersonView();
-    public void SetThirdPersonView() => _visuals?.SetThirdPersonView();
+    public void SetFirstPersonView() => _avatarPartsVisuals?.SetFirstPersonView();
+    public void SetThirdPersonView() => _avatarPartsVisuals?.SetThirdPersonView();
+    
+    public void SetDriverCapsuleVisible(bool isVisible)
+    {
+        _showDriverCapsule = isVisible;
+        _avatarPartsVisuals?.SetDriverCapsuleVisible(isVisible);
+    }
 
     private void BindAnimationBridge(BallCharacterController ballController)
     {
@@ -95,31 +97,24 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
         if (ballController != null)
             bridge.SetStateSource(ballController);
     }
-
     
-    public void SetDriverCapsuleVisible(bool isVisible)
-    {
-        _showDriverCapsule = isVisible;
-        _visuals?.SetDriverCapsuleVisible(isVisible);
-    }
-
-#if UNITY_EDITOR
-    private void OnValidate()
-    {
-        if (Application.isPlaying && _visuals != null)
-        {
-            _visuals.SetDriverCapsuleVisible(_showDriverCapsule);
-        }
-
-        if (Application.isPlaying && _driver is BallCharacterController controller && _characterConfig != null)
-        {
-            controller.SetConfig(_characterConfig);
-        }
-
-        if (Application.isPlaying && _avatarConstructor != null)
-        {
-            AvatarCollisionResolver.Setup(gameObject, _avatarConstructor.BallDriver, _unitLayer);
-        }
-    }
-#endif
+// #if UNITY_EDITOR
+//     private void OnValidate()
+//     {
+//         if (Application.isPlaying && _avatarPartsVisuals != null)
+//         {
+//             _avatarPartsVisuals.SetDriverCapsuleVisible(_showDriverCapsule);
+//         }
+//
+//         if (Application.isPlaying && _driver is BallCharacterController controller && _characterConfig != null)
+//         {
+//             controller.SetConfig(_characterConfig);
+//         }
+//
+//         if (Application.isPlaying && _avatarConstructor != null)
+//         {
+//             AvatarCollisionResolver.Setup(gameObject, _avatarConstructor.BallDriver, _unitLayer);
+//         }
+//     }
+// #endif
 }

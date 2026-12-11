@@ -54,7 +54,7 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
 
         intent.slide = Input.GetKey(KeyCode.LeftControl);
         intent.boostPressed = Input.GetKey(KeyCode.LeftShift);
-
+        Debug.Log("1111intent.jumpHeld = " + intent.jumpHeld);
         return intent;
     }
 }
