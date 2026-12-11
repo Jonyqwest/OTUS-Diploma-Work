@@ -6,7 +6,7 @@ public static class MovementUtil{
     public static float stopSpeed = 0.1f;
     [Header("Coasting / Braking")]
     [Tooltip("Торможение при отпущенных кнопках на высокой скорости, м/с². Меньше = дольше инерция.")]
-    public static float coastDecel = 33.3f;
+    public static float coastDecel = 16.65f;
     [Tooltip("Торможение на низкой скорости (ходьба), м/с².")]
     public static float lowSpeedDecel = 3f;
             
@@ -14,11 +14,11 @@ public static class MovementUtil{
     public static void StopMovement(ref Rigidbody rb, SpeedStruct _speed, RunTimeConfigurator runtime, MovementIntent intent, float dt)
     {
         var _walkSpeed = runtime.characterConfig.maxWalkSpeed;
-        bool hasRunInput = intent.moveRun.sqrMagnitude > 0.0001f;
-        bool hasWalkInput = intent.moveWalk.magnitude > 0.01f;
+        bool hasRunGas = intent.moveRun.z > 0.01f;
+        bool hasWalkGas = intent.moveWalk.z > 0.01f;
 
-        // Если есть любой ввод, торможение не нужно
-        if (hasRunInput || hasWalkInput) return;
+        // Боковые кнопки задают курс, но не отменяют естественное торможение.
+        if (hasRunGas || hasWalkGas) return;
 
         Vector3 hor = _speed.speedHorVector;
         float speed = hor.magnitude;

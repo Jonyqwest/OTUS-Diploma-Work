@@ -26,6 +26,16 @@ public class BallCharacterConfig : ScriptableObject
 
     [Header("VR / осмотр")]
     public float maxTurnSpeed = 30f;     // скорость поворота персонажа за взлдядом юзера
+
+    [Header("Steering")]
+    [Tooltip("Скорость поворота корпуса на месте, градусов/сек при полном отклонении стика.")]
+    public float steeringSpeed = 35f;
+    [Tooltip("Скорость поворота корпуса на максимальной скорости, градусов/сек.")]
+    public float steeringSpeedAtMaxRun = 17.5f;
+    [Tooltip("Во сколько раз растёт рулевой поворот при полностью отпущенном газе.")]
+    public float steeringBoostNoGas = 2f;
+    [Tooltip("Скорость автоматического доворота корпуса по движению, градусов/сек.")]
+    public float autoLookTurnSpeed = 45f;
     // public float minTurnSpeed = 0.1f;   // скорость поворота персонажа за взлдядом юзера на большой скорости
 
 

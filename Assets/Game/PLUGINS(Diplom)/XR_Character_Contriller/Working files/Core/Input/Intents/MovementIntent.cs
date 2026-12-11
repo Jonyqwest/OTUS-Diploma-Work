@@ -11,6 +11,8 @@ public struct MovementIntent
 
     // ─── направление ВЗГЛЯДА ─────────────────────────────────────────
     public Vector3 viewDirection;
+    // true, когда взглядом управляют напрямую (мышь/голова), а не автолук.
+    public bool directViewControl;
     // ─── направление ДВИЖЕНИЯ ─────────────────────────────────────────
     public Vector3 moveDirection;
 

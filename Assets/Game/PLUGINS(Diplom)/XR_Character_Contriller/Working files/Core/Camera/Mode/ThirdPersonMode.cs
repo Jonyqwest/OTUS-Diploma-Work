@@ -1,5 +1,4 @@
 using UnityEngine;
-using Core.Character.Controllers;
 
 public class ThirdPersonMode : ICameraMode
 {
@@ -13,7 +12,6 @@ public class ThirdPersonMode : ICameraMode
     private GameObject debugTargetSphere;
     private MovementPivotController movementPivotController;
     private ICameraDevice _device;
-    private BallCharacterController _characterController;
     private Vector3 lastStableForward = Vector3.forward;
 
     public void Enter(CameraContext context)
@@ -27,9 +25,6 @@ public class ThirdPersonMode : ICameraMode
         cachedHeadPivot = ctx.HeadPivot;
         cachedCameraArm = ctx.Arm;
         _device = ctx.Device;
-        _characterController = ctx.Target != null
-            ? ctx.Target.GetComponentInParent<BallCharacterController>()
-            : null;
         movementPivotController = ctx.RigRoot.GetComponentInChildren<MovementPivotController>();
 
 
@@ -130,16 +125,6 @@ public class ThirdPersonMode : ICameraMode
             return;
         }
 
-        // Чистое движение назад не должно создавать обратную связь с автолуком.
-        // Диагонали S + A/D остаются в прежнем режиме и продолжают доруливать камеру.
-        if (_characterController != null && _characterController.IsBackwardOnlyInputActive)
-        {
-            Vector3 viewForward = _characterController.Orientation;
-            viewForward.y = 0f;
-            if (viewForward.sqrMagnitude > 0.0001f)
-                movementPivotController.SetMovementForward(viewForward.normalized);
-            return;
-        }
 
         // 1) Берём forward направления движения (из сферы)
         Vector3 movementForward = GetForwardFromDebugSphere(

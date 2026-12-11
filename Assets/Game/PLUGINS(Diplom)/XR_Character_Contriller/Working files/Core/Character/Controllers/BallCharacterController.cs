@@ -50,6 +50,8 @@ namespace Core.Character.Controllers
         public CharacterState CurrentState = CharacterState.Grounded;
 
         public Vector3 Orientation = Vector3.forward;   // ← ТЕКУЩАЯ ОРИЕНТАЦИЯ ПЕРСОНАЖА
+        private Vector3 _lastViewDirection = Vector3.forward;
+        private bool _hasLastViewDirection;
 
         public bool IsGrounded => _groundMod != null && _groundMod.IsGrounded;
         public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
@@ -73,7 +75,6 @@ namespace Core.Character.Controllers
         }
 
         public SpeedStruct SpeedDriver => _speed;
-        public bool IsBackwardOnlyInputActive { get; private set; }
         private SpeedStruct _speed;                     // ← СКОРОСТЬ
 
         
@@ -166,32 +167,41 @@ namespace Core.Character.Controllers
         //// 🔑 Разруливает каждый кадр 
         public void ApplyMovement(ref MovementIntent intent, float dt)
         {
-            bool runBackwardOnly = intent.moveRun.z < -0.01f && Mathf.Abs(intent.moveRun.x) < 0.01f;
-            bool walkBackwardOnly = intent.moveWalk.z < -0.01f && Mathf.Abs(intent.moveWalk.x) < 0.01f;
-            IsBackwardOnlyInputActive = runBackwardOnly || walkBackwardOnly;
-
             // 0. Скорость
             CalculateSpeed();
 
             // 1. Ориентация
             UpdateOrientation(intent, dt);
 
-            Vector3 runMove = intent.moveRun;
-            runMove.y = 0f;
-            _locomotionWorldDirection = runMove.sqrMagnitude > 0.0001f
-                ? Quaternion.LookRotation(Orientation) * runMove
-                : Vector3.zero;
-            _locomotionWorldDirection.y = 0f;
+            // Диагональный ввод задаёт направление бега, а не отдельный стрейф.
+            Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
+                ? intent.moveRun
+                : intent.moveWalk;
 
-            // Пока прежняя скорость ещё не совпала с обратным ходом, анимация
-            // следует за реальным движением и не переключается назад раньше времени.
-            if (IsBackwardOnlyInputActive && _locomotionWorldDirection.sqrMagnitude > 0.0001f)
+            if (control.z > 0.01f)
             {
-                Vector3 targetDirection = _locomotionWorldDirection.normalized;
-                float speedAlongTarget = Vector3.Dot(_speed.speedHorVector, targetDirection);
+                Vector3 moveDirection = GetMoveDirection(
+                    Orientation,
+                    control,
+                    out _
+                );
+                _locomotionWorldDirection = moveDirection * _speed.SpeedHorMagnitude;
+            }
+            else if (control.z < -0.01f)
+            {
+                // Пока прежняя скорость ещё не совпала с обратным ходом, анимация
+                // следует за реальным движением и не переключается назад раньше времени.
+                _locomotionWorldDirection = -Orientation.normalized * _walkSpeed;
+                float speedAlongTarget = Vector3.Dot(_speed.speedHorVector, _locomotionWorldDirection.normalized);
                 if (speedAlongTarget < _walkSpeed * 0.9f)
                     _locomotionWorldDirection = _speed.speedHorVector;
             }
+            else
+            {
+                // Чистый A/D без газа не тянет тело: анимация идёт по остаточной инерции.
+                _locomotionWorldDirection = _speed.speedHorVector;
+            }
+            _locomotionWorldDirection.y = 0f;
 
             // 2. Перемещение
             RunMovement(intent, dt);
@@ -242,10 +252,10 @@ namespace Core.Character.Controllers
 
 
             //─── СЛОЙ 1: Позиционирование(низкие скорости) ───
-            if (intent.moveWalk.magnitude > 0.01f)
+            if (Mathf.Abs(intent.moveWalk.z) > 0.01f)
             {
                 Runtime.SetWalkMode();
-                Vector3 worldMoveDir = Quaternion.LookRotation(Orientation) * intent.moveWalk;
+                Vector3 worldMoveDir = Orientation.normalized * Mathf.Clamp(intent.moveWalk.z, -1f, 1f);
                 float blendForceSpeed;
 
                 if (intent.walkMode)
@@ -284,16 +294,19 @@ namespace Core.Character.Controllers
                 }
             }
 
-            // ─── СЛОЙ 2: Физическое ускорение ───
-            if (IsBackwardOnlyInputActive && intent.moveRun.magnitude > 0.01f)
+            // ─── СЛОЙ 2: Смешанное направление силы и рулевой поворот ───
+            Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
+                ? intent.moveRun
+                : intent.moveWalk;
+            float throttle = Mathf.Clamp(control.z, -1f, 1f);
+
+            if (throttle < -0.01f)
             {
                 Runtime.SetWalkMode();
 
-                // Не обрезаем текущую скорость скачком: сначала плавно гасим
-                // прежнее направление, затем выходим на обратный ход со скоростью шага.
+                // Реверс — шаг назад вдоль корпуса. A/D в это время только поворачивают.
                 Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-                Vector3 localWalkDirection = new Vector3(intent.moveRun.x, 0f, intent.moveRun.z).normalized;
-                Vector3 backwardVelocity = Quaternion.LookRotation(Orientation) * localWalkDirection * _walkSpeed;
+                Vector3 backwardVelocity = -Orientation.normalized * (_walkSpeed * -throttle);
                 Vector3 newHor = Vector3.MoveTowards(
                     currentHor,
                     backwardVelocity,
@@ -301,49 +314,36 @@ namespace Core.Character.Controllers
                 );
                 _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
             }
-            else if (intent.moveRun.magnitude > 0.01f)
+            else if (throttle > 0.01f)
             {
                 Runtime.SetRunMode();
-                // Проекция текущей скорости НА направление силы ───
-                // Положительная = движемся примерно туда же, куда хотим ускориться
-                // Отрицательная = движемся против направления силы (разворот/торможение)
-                float intert_Z = intent.moveRun.z;
-                
-                if (intert_Z > 0.5f &
-                    (intent.moveRun.x > 0.5f || intent.moveRun.x < -0.5f) &
-                    _speed.SpeedHorMagnitude > Runtime.characterConfig.maxWalkSpeed)
-                {
-                     intert_Z = 0.6f;
-                }
-                
-                Vector3 worldForceDir_Front = Quaternion.LookRotation(Orientation) * new Vector3(0, 0, intert_Z);
-                Vector3 worldForceDir_LefrRight = Quaternion.LookRotation(Orientation) * new Vector3(intent.moveRun.x, 0, 0);
-                float speedAlongForce_Front = Vector3.Dot(_speed.speedHorVector, worldForceDir_Front);
-                float speedAlongForce_X = Vector3.Dot(_speed.speedHorVector, worldForceDir_LefrRight);
 
-                float forceMultiplierZ = 1f;
-                float forceMultiplierX = 1f;
+                // Диагональ создаёт смешанную силу: персонаж меняет курс,
+                // не дожидаясь мгновенного разворота корпуса.
+                Vector3 forceDirection = GetMoveDirection(
+                    Orientation,
+                    control,
+                    out float inputMagnitude
+                );
+                if (forceDirection.sqrMagnitude < 0.0001f)
+                    forceDirection = Orientation.normalized;
 
-                if (speedAlongForce_Front > 0.5f) // Движемся В НАПРАВЛЕНИИ силы → разгон
+                float forceThrottle = Mathf.Clamp01(control.z);
+                float speedAlongForce = Vector3.Dot(_speed.speedHorVector, forceDirection);
+                float targetRunSpeed = Runtime.characterConfig.maxRunSpeed * forceThrottle;
+                float forceMultiplier = 1f;
+
+                if (speedAlongForce > 0.5f && targetRunSpeed > 0.01f)
                 {
-                    // Нормализуем проекцию относительно maxSpeed
-                    float normalizedProjectedSpeed = Mathf.Clamp01(speedAlongForce_Front / Runtime.characterConfig.maxRunSpeed);
-                    // Ограничиваем силу ТОЛЬКО при разгоне в направлении движения
-                    forceMultiplierZ = Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
+                    float normalizedProjectedSpeed = Mathf.Clamp01(speedAlongForce / targetRunSpeed);
+                    forceMultiplier = Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
                 }
 
-                if (speedAlongForce_X > 0.5f) // Движемся В ПЕРПЕНДИКУЛЯРНО силы
-                {
-                    // Нормализуем проекцию относительно maxSpeed
-                    float normalizedProjectedSpeed = Mathf.Clamp01(speedAlongForce_X / Runtime.characterConfig.maxRunSpeed);
-                    // Ограничиваем силу ТОЛЬКО при разгоне в направлении движения
-                    forceMultiplierX = Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
-                }
-
-                Vector3 force = worldForceDir_Front * Runtime.characterConfig.acceleration * forceMultiplierZ
-                                + worldForceDir_LefrRight * Runtime.characterConfig.acceleration * forceMultiplierX;
+                Vector3 force = forceDirection * (Runtime.characterConfig.acceleration * forceThrottle * forceMultiplier);
                 _rb.AddForce(force, ForceMode.Acceleration);
             }
+            // Чистый A/D сюда не доходит как сила: сила плавно затухает
+            // по мере отпускания газа, а остаточная скорость тормозит в StopMovement.
 
             // физическая позиция, а не transform (при интерполяции transform — сглаженная, «кадровая»)
             _lastPosition = _rb.position;
@@ -498,33 +498,116 @@ namespace Core.Character.Controllers
 
 
 
+        private static Vector3 GetMoveDirection(Vector3 viewDirection, Vector3 control, out float inputMagnitude)
+        {
+            Vector3 forward = viewDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.0001f)
+                forward = Vector3.forward;
+            forward.Normalize();
+
+            Vector3 right = Quaternion.AngleAxis(90f, Vector3.up) * forward;
+            Vector3 input = right * control.x + forward * Mathf.Clamp01(control.z);
+            input.y = 0f;
+
+            float rawMagnitude = input.magnitude;
+            inputMagnitude = Mathf.Clamp01(rawMagnitude);
+            return rawMagnitude > 0.01f ? input / rawMagnitude : Vector3.zero;
+        }
+
         private void UpdateOrientation(MovementIntent intent, float dt)
         {
-            //горизонтальная скорость
-            Vector3 horizontalVelocity = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z);//_speed.speedHorVector;
-            float horizontalSpeed = horizontalVelocity.sqrMagnitude;//_speed.SpeedHorMagnitude
-            
-            float speedRatio = Mathf.Clamp01(horizontalSpeed / Runtime.characterConfig.maxFlySpeed);//для пробы берем максимальную скорость полета
-
             //защита от нулевого вектора
             if (Orientation.sqrMagnitude < 0.0001f)
                 Orientation = Vector3.forward;
-            
+
+            Vector3 viewDirection = intent.viewDirection;
+            viewDirection.y = 0f;
+            if (viewDirection.sqrMagnitude < 0.0001f)
+                viewDirection = Orientation;
+            else
+                viewDirection.Normalize();
+
+            if (!_hasLastViewDirection)
+                Orientation = viewDirection;
+
+            // В обычном режиме MovementPivot — абсолютное направление газа.
+            // Не накапливаем дельту мыши: иначе корпус расходится со стрелкой.
+            // A/D ниже добавляет свой поворот, а во Free Look взгляд независим.
+            bool directLook = intent.directViewControl && !intent.freeLook;
+            if (_groundMod.IsGrounded && directLook)
+                Orientation = viewDirection;
+
+            _lastViewDirection = viewDirection;
+            _hasLastViewDirection = true;
+
             // ─── РЕЖИМ 1: на земле   ───
             if (_groundMod.IsGrounded)
             {
-                // Ориентация = взгляд (мгновенный поворот)
-                // ПК: мышь, VR: голова, Мобилка: свайп
-                Orientation = Vector3.RotateTowards(
-                    Orientation,
-                    intent.viewDirection,
-                    Runtime.characterConfig.maxTurnSpeed * dt, // быстро!
-                    0f
-                ).normalized;
-                //Debug.Log("мы на земле! intent.viewDirection=movementPivot: " + intent.viewDirection);
-                //Debug.Log("Orientation: " + Orientation+ " viewDirection: "+ intent.viewDirection + " runtime.characterConfig.maxTurnSpeed * dt: "+ runtime.characterConfig.maxTurnSpeed * dt);
-                //Debug.Log("мы на земле! runtime.characterConfig.maxTurnSpeed: " + runtime.characterConfig.maxTurnSpeed);
+                Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
+                    ? intent.moveRun
+                    : intent.moveWalk;
 
+                float steering = Mathf.Clamp(control.x, -1f, 1f);
+                bool isReversing = control.z < -0.01f;
+                bool hasSteeringInput = Mathf.Abs(steering) > 0.01f;
+                float runSpeedRatio = Mathf.Clamp01(_speed.SpeedHorMagnitude / Runtime.characterConfig.maxRunSpeed);
+                float steeringSpeed = Mathf.Lerp(
+                    Runtime.characterConfig.steeringSpeed,
+                    Runtime.characterConfig.steeringSpeedAtMaxRun,
+                    runSpeedRatio
+                );
+                float throttle = Mathf.Clamp01(control.z);
+                float steeringBoost = Mathf.Lerp(
+                    1f,
+                    Runtime.characterConfig.steeringBoostNoGas,
+                    1f - throttle
+                );
+
+                // Диагональная команда задаёт цель курса, а не отдельную боковую силу.
+                Vector3 moveDirection = GetMoveDirection(
+                    Orientation,
+                    control,
+                    out float inputMagnitude
+                );
+                bool hasForwardInput = control.z > 0.01f;
+
+                if (!isReversing && hasSteeringInput && hasForwardInput && inputMagnitude > 0.01f)
+                {
+                    // Газ зажат: смешанная сила ведёт персонажа по диагонали, а корпус
+                    // плавно догоняет этот курс. Чем меньше газа, тем сильнее роль поворота.
+                    Orientation = Vector3.RotateTowards(
+                        Orientation,
+                        moveDirection,
+                        steeringSpeed * steeringBoost * Mathf.Deg2Rad * dt,
+                        0f
+                    ).normalized;
+                }
+                else if (!isReversing && hasSteeringInput)
+                {
+                    // Только A/D без газа: никакой силы перемещения, только поворот.
+                    // Остаточная скорость естественно тормозит в StopMovement.
+                    Orientation = Quaternion.AngleAxis(
+                        steering * steeringSpeed * steeringBoost * dt,
+                        Vector3.up
+                    ) * Orientation;
+                }
+
+                // Без прямого взгляда и ручного поворота автолук доворачивает
+                // корпус по фактической скорости, не меняя саму скорость.
+                if (!intent.directViewControl && !hasSteeringInput && !isReversing &&
+                    _speed.SpeedHorMagnitude > _walkSpeed)
+                {
+                    Orientation = Vector3.RotateTowards(
+                        Orientation,
+                        _speed.speedHorVector.normalized,
+                        Runtime.characterConfig.autoLookTurnSpeed * Mathf.Deg2Rad * dt,
+                        0f
+                    ).normalized;
+                }
+
+                Orientation.y = 0f;
+                Orientation.Normalize();
             }
             // ─── РЕЖИМ 2: в полете   ───
             else

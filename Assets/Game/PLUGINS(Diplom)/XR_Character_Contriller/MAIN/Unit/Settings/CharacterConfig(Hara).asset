@@ -23,6 +23,10 @@ MonoBehaviour:
   boostCooldown: 1
   boostDuration: 0.5
   maxTurnSpeed: 30
+  steeringSpeed: 35
+  steeringSpeedAtMaxRun: 17.5
+  steeringBoostNoGas: 2
+  autoLookTurnSpeed: 45
   flightLift: 2
   flightForwardForce: 4
   mass: 30

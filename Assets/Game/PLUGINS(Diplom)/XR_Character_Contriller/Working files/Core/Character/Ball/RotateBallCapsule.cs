@@ -28,40 +28,24 @@ public class RotateBallCapsule : MonoBehaviour
         Vector3 OrientalDirection = _ballController.Orientation;
         Vector3 SpeedDirection = _ballController.SpeedDriver.speedHorVector;
 
-// 2. Определяем коэффициент смешивания на основе скорости
+        // 2. Определяем коэффициент смешивания на основе скорости
         float speedMagnitude = _ballController.SpeedDriver.SpeedHorMagnitude;
         float walkSpeed = _ballController.Runtime.characterConfig.maxWalkSpeed;
+
+        // Нормализуем скорость в диапазоне [walkSpeed, 2*walkSpeed] → [0, 1]
+        float speedRatio = Mathf.Clamp01((speedMagnitude - walkSpeed) / walkSpeed);
 
         Vector3 speedDirNormalized = SpeedDirection.sqrMagnitude > 0.0001f
             ? SpeedDirection.normalized
             : OrientalDirection;
 
-        // При чистом движении назад сразу начинаем плавный поворот по взгляду.
-        bool isMovingBackwards = _ballController.IsBackwardOnlyInputActive;
-
-        // Нормализуем скорость в диапазоне [walkSpeed, 2*walkSpeed] → [0, 1].
-        // Для обратного хода коэффициент оставляем нулевым, чтобы сохранить Orientation.
-        float speedRatio = isMovingBackwards
-            ? 0f
-            : Mathf.Clamp01((speedMagnitude - walkSpeed) / walkSpeed);
-
-        // При ходьбе и обратном ходе используем Orientation,
-        // при обычном беге плавно поворачиваемся по направлению скорости.
+        // При низкой скорости используем Orientation,
+        // при высокой плавно поворачиваемся по направлению скорости.
         Vector3 targetDirection = Vector3.Lerp(
             OrientalDirection,
             speedDirNormalized,
             speedRatio
         ).normalized;
-
-        ///TTTTTTEST time
-        //targetDirection = OrientalDirection;
-        
-        
-        
-        
-        
-        // 1. Получаем АКТУАЛЬНУЮ ориентацию шара в каждом кадре
-        //Vector3 targetDirection = _ballController.Orientation;
 
         // 2. Обнуляем наклон по вертикали, чтобы капсула крутилась только вокруг оси Y
         targetDirection.y = 0f;

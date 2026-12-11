@@ -31,7 +31,8 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
         float h = Input.GetAxisRaw("Horizontal");
         float v = Input.GetAxisRaw("Vertical");
 
-        Vector3 move = new Vector3(h, 0f, v).normalized;
+        // Оси не нормализуем: газ и поворот должны работать независимо.
+        Vector3 move = new Vector3(h, 0f, v);
         
         intent.walkMode = Input.GetKey(KeyCode.C);
         if (intent.walkMode)
@@ -43,7 +44,10 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
         Vector3 fwd = movementPivot.forward;
         fwd.y = 0;
         intent.viewDirection = fwd.normalized;// куда смотрит MovementPivot там и перед
-      
+        // Любой поворот мышью управляет корпусом, если не включён Free Look.
+        intent.directViewControl = Mathf.Abs(Input.GetAxis("Mouse X")) > 0.0001f ||
+                                   Mathf.Abs(Input.GetAxis("Mouse Y")) > 0.0001f;
+
 
         // 3. Free Look = ПКМ
         intent.freeLook = Input.GetKey(KeyCode.Mouse2);// ПКМ = свободный взгляд
@@ -54,7 +58,6 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
 
         intent.slide = Input.GetKey(KeyCode.LeftControl);
         intent.boostPressed = Input.GetKey(KeyCode.LeftShift);
-        Debug.Log("1111intent.jumpHeld = " + intent.jumpHeld);
         return intent;
     }
 }

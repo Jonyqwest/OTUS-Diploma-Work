@@ -139,8 +139,9 @@ public class JumpModule
     {
         Vector3 lockedHor = new Vector3(state.lockedDirection.x, 0f, state.lockedDirection.z);
 
-        //вектор намерения: ввод XZ (вперёд = Z), повернутый по ориентации персонажа, в мировых координатах
-        Vector3 input = new Vector3(intent.moveRun.x, 0f, intent.moveRun.z);
+        // В прыжке действует только продольный газ/реверс; A/D остаются поворотом,
+        // а не скрытой командой бокового перемещения.
+        Vector3 input = new Vector3(0f, 0f, intent.moveRun.z);
         Vector3 desired;
         if (input.sqrMagnitude > 0.0001f && _orientation.sqrMagnitude > 0.0001f)
         {

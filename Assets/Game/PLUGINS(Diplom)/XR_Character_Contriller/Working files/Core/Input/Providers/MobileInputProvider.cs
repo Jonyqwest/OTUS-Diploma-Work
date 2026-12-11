@@ -88,9 +88,8 @@ public class MobileInputProvider : MonoBehaviour, IInputProvider
             stickInput = new Vector2(h, v);
         }
 
+        // Сохраняем аналоговые значения осей для независимого газа и поворота.
         Vector3 move = new Vector3(stickInput.x, 0f, stickInput.y);
-        if (move.magnitude > 1f) move.Normalize();
-
         intent.moveRun = move;
 
         // 3. Направление взгляда относительно камеры

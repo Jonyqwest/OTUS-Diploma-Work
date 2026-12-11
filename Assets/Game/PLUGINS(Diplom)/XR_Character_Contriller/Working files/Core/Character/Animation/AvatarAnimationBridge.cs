@@ -27,6 +27,13 @@ namespace Core.Character.Animation
         [SerializeField] private float _groundCheckDistance = 1.5f;
         [SerializeField] private float _groundCheckOffset = 0.1f;
 
+        [Header("Upper Body Orientation")]
+        [Tooltip("Доворачивать корпус и голову к направлению газа, не меняя направление ног.")]
+        [SerializeField] private bool _upperBodyOrientation = true;
+        [SerializeField] private float _maxBodyYaw = 35f;
+        [SerializeField] private float _maxHeadYaw = 35f;
+        [SerializeField] private float _orientationSmooth = 12f;
+
         public event Action<AnimationEventType> EventRaised;
         
         public float Speed { get; private set; }
@@ -60,6 +67,12 @@ namespace Core.Character.Animation
         private bool _hasActionId;
         private bool _hasAction;
 
+        private Transform _spineBone;
+        private Transform _chestBone;
+        private Transform _headBone;
+        private float _bodyYaw;
+        private float _headYaw;
+
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int MoveXHash = Animator.StringToHash("MoveX");
         private static readonly int MoveZHash = Animator.StringToHash("MoveZ");
@@ -79,6 +92,7 @@ namespace Core.Character.Animation
             _stateSource = _stateSourceBehaviour as IAnimationStateSource;
 
             CacheParameters();
+            CacheOrientationBones();
 
             if (_animator != null)
                 _animator.applyRootMotion = false;
@@ -91,6 +105,7 @@ namespace Core.Character.Animation
         {
             _animator = animator;
             CacheParameters();
+            CacheOrientationBones();
 
             if (_animator != null)
                 _animator.applyRootMotion = false;
@@ -100,6 +115,23 @@ namespace Core.Character.Animation
         {
             if (_animator == null)
                 _animator = FindHumanoidAnimator();
+
+            CacheParameters();
+            CacheOrientationBones();
+        }
+
+        private void CacheOrientationBones()
+        {
+            _spineBone = null;
+            _chestBone = null;
+            _headBone = null;
+
+            if (_animator == null || !_animator.isHuman)
+                return;
+
+            _spineBone = _animator.GetBoneTransform(HumanBodyBones.Spine);
+            _chestBone = _animator.GetBoneTransform(HumanBodyBones.Chest);
+            _headBone = _animator.GetBoneTransform(HumanBodyBones.Head);
         }
 
         private Animator FindHumanoidAnimator()
@@ -208,6 +240,48 @@ namespace Core.Character.Animation
             IsGrounded = grounded;
 
             ApplyAnimator(localVelocity, dt);
+            ApplyUpperBodyOrientation(dt);
+        }
+
+        private void ApplyUpperBodyOrientation(float dt)
+        {
+            if (!_upperBodyOrientation || !(_stateSource is Controllers.BallCharacterController controller))
+                return;
+
+            Vector3 targetDirection = controller.Orientation;
+            targetDirection.y = 0f;
+            if (targetDirection.sqrMagnitude < 0.0001f)
+                return;
+
+            float targetYaw = Vector3.SignedAngle(
+                transform.forward,
+                targetDirection.normalized,
+                Vector3.up
+            );
+
+            float targetBodyYaw = Mathf.Clamp(
+                targetYaw * 0.65f,
+                -_maxBodyYaw,
+                _maxBodyYaw
+            );
+            float targetHeadYaw = Mathf.Clamp(
+                targetYaw - targetBodyYaw,
+                -_maxHeadYaw,
+                _maxHeadYaw
+            );
+
+            float smooth = 1f - Mathf.Exp(-_orientationSmooth * dt);
+            _bodyYaw = Mathf.LerpAngle(_bodyYaw, targetBodyYaw, smooth);
+            _headYaw = Mathf.LerpAngle(_headYaw, targetHeadYaw, smooth);
+
+            // Animator уже записал позу в этом кадре. Добавляем только yaw
+            // верхней части тела: таз и ноги остаются направлены по движению.
+            if (_spineBone != null)
+                _spineBone.rotation = Quaternion.AngleAxis(_bodyYaw * 0.35f, Vector3.up) * _spineBone.rotation;
+            if (_chestBone != null)
+                _chestBone.rotation = Quaternion.AngleAxis(_bodyYaw * 0.65f, Vector3.up) * _chestBone.rotation;
+            if (_headBone != null)
+                _headBone.rotation = Quaternion.AngleAxis(_headYaw, Vector3.up) * _headBone.rotation;
         }
 
         private bool ResolveGrounded()

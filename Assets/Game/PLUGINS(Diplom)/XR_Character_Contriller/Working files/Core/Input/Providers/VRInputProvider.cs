@@ -154,6 +154,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         Vector3 fwd = movementPivot.transform.forward;
         fwd.y = 0;
         intent.viewDirection = fwd.normalized;// куда смотрит MovementPivot там и перед
+        intent.directViewControl = true;
         
         //Режим ходьбы
         if (_selectAction.IsPressed())
