@@ -342,8 +342,32 @@ namespace Core.Character.Controllers
                 Vector3 force = forceDirection * (Runtime.characterConfig.acceleration * forceThrottle * forceMultiplier);
                 _rb.AddForce(force, ForceMode.Acceleration);
             }
-            // Чистый A/D сюда не доходит как сила: сила плавно затухает
-            // по мере отпускания газа, а остаточная скорость тормозит в StopMovement.
+            else if (!intent.walkMode && _groundMod.IsGrounded &&
+                     Mathf.Abs(control.x) > 0.01f &&
+                     _speed.SpeedHorMagnitude > _walkSpeed)
+            {
+                // Доруливание на скорости: боковая ось немного выставляет траекторию,
+                // пока персонаж естественно теряет общую скорость в StopMovement.
+                float sideInput = Mathf.Clamp(control.x, -1f, 1f);
+                Vector3 travelDirection = _speed.speedHorVector.normalized;
+                Vector3 sideDirection = Quaternion.AngleAxis(-90f, Vector3.up) * travelDirection;
+                Vector3 desiredSide = sideDirection * sideInput;
+                if (desiredSide.sqrMagnitude > 0.0001f)
+                {
+                    float lateralSpeedAlongDesired = Vector3.Dot(_speed.speedHorVector, desiredSide.normalized);
+                    float availableLateralSpeed = Runtime.characterConfig.steeringCoastMaxLateralSpeed -
+                                                  Mathf.Max(0f, lateralSpeedAlongDesired);
+                    if (availableLateralSpeed > 0f)
+                    {
+                        float lateralAcceleration = Mathf.Min(
+                            Runtime.characterConfig.steeringCoastLateralAcceleration * Mathf.Abs(sideInput),
+                            availableLateralSpeed / dt
+                        );
+                        _rb.AddForce(desiredSide.normalized * lateralAcceleration, ForceMode.Acceleration);
+                    }
+                }
+            }
+            // Чистый A/D без инерции не создаёт силу перемещения.
 
             // физическая позиция, а не transform (при интерполяции transform — сглаженная, «кадровая»)
             _lastPosition = _rb.position;
