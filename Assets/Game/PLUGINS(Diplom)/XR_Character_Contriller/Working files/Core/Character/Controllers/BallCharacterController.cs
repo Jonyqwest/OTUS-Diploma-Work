@@ -583,10 +583,10 @@ namespace Core.Character.Controllers
                         0f
                     ).normalized;
                 }
-                else if (!isReversing && hasSteeringInput)
+                else if (hasSteeringInput)
                 {
-                    // Только A/D без газа: никакой силы перемещения, только поворот.
-                    // Остаточная скорость естественно тормозит в StopMovement.
+                    // Чистый A/D — только поворот. S + A/D — тот же поворот
+                    // во время обратного шага; чистый S корпус не вращает.
                     Orientation = Quaternion.AngleAxis(
                         steering * steeringSpeed * steeringBoost * dt,
                         Vector3.up

@@ -37,7 +37,13 @@ public static class MovementUtil{
         bool isWalkRange = speed <= _walkSpeed;
         if (isWalkRange) runtime.SetWalkMode();
 
-        float decel = isWalkRange ? lowSpeedDecel : coastDecel;
+        bool isSteeringCoast = !isWalkRange &&
+            (Mathf.Abs(intent.moveRun.x) > 0.01f || Mathf.Abs(intent.moveWalk.x) > 0.01f);
+        float coast = isSteeringCoast
+            ? coastDecel * runtime.characterConfig.steeringCoastDecelMultiplier
+            : coastDecel;
+
+        float decel = isWalkRange ? lowSpeedDecel : coast;
 
         // Не даём торможению развернуть объект за один кадр
         decel = Mathf.Min(decel, speed / dt);

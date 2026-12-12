@@ -34,6 +34,8 @@ public class BallCharacterConfig : ScriptableObject
     public float steeringSpeedAtMaxRun = 17.5f;
     [Tooltip("Во сколько раз растёт рулевой поворот при полностью отпущенном газе.")]
     public float steeringBoostNoGas = 2f;
+    [Tooltip("Множитель инерционного торможения при удержании боковой оси без газа.")]
+    public float steeringCoastDecelMultiplier = 0.5f;
     [Tooltip("Скорость автоматического доворота корпуса по движению, градусов/сек.")]
     public float autoLookTurnSpeed = 45f;
     // public float minTurnSpeed = 0.1f;   // скорость поворота персонажа за взлдядом юзера на большой скорости
