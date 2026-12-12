@@ -15,9 +15,9 @@ namespace Core.Character.Animation
         [Header("Locomotion Blend")]
         [SerializeField] private float _runAnimRadius = 6f;
         [Tooltip("Реальная скорость, при которой анимация ходьбы играет на полную (должна совпадать с maxWalkSpeed конфига).")]
-        [SerializeField] private float _walkAnimFullSpeed = 4.4f;
+        [SerializeField] private float _walkAnimFullSpeed = 6f;
         [Tooltip("Реальная скорость, при которой анимация бега играет на полную. Выше — бег без дальнейшего переключения.")]
-        [SerializeField] private float _runAnimFullSpeed = 8.8f;
+        [SerializeField] private float _runAnimFullSpeed = 12f;
 
         [Header("Motion")]
         [SerializeField] private bool _autoDetectJumpLand = true;

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CharacterConfig(Hara)
   m_EditorClassIdentifier: 
   maxWalkSpeed: 6
-  maxRunSpeed: 20
+  maxRunSpeed: 12
   acceleration: 44
   reverseBrakeDecel: 33.3
   steeringSpeed: 35

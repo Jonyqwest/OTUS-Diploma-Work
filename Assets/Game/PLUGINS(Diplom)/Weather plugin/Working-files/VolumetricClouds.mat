@@ -114,7 +114,7 @@ Material:
     - _AlphaClip: 0
     - _AlphaToMask: 0
     - _AltitudeDistortion: 0.0625
-    - _AmbientProbeDimmer: 1.44
+    - _AmbientProbeDimmer: 1.77
     - _AtmosphereThickness: 1
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
@@ -172,11 +172,11 @@ Material:
     - _SrcBlendAlpha: 1
     - _StepSize: 0.4
     - _SunDisk: 2
-    - _SunLightDimmer: 0.68
+    - _SunLightDimmer: 0.9
     - _SunSize: 0.04
     - _SunSizeConvergence: 5
     - _Surface: 0
-    - _VerticalErosionWindDisplacement: -0.25380117
+    - _VerticalErosionWindDisplacement: -1.9973838
     - _VerticalShapeNoiseOffset: 0
     - _VerticalShapeWindDisplacement: 0
     - _WorkflowMode: 1
@@ -186,12 +186,12 @@ Material:
     - _CloudDepthFadeParams: {r: 50, g: 0, b: 0.35, a: 0}
     - _CloudDistanceParams: {r: 32000, g: 8000, b: 0, a: 0}
     - _CloudEdgeParams: {r: 0, g: 1.5, b: 0.5, a: 0.5}
-    - _CloudFogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    - _CloudFogColor: {r: 0.8509804, g: 0.67058825, b: 0.6431373, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _GroundColor: {r: 0.36899996, g: 0.34899998, b: 0.34099993, a: 1}
-    - _HorizonFogParams: {r: 0, g: 20000, b: 32000, a: 1}
-    - _ScatteringTint: {r: 0.4705882, g: 0.56470585, b: 0.5147059, a: 0.25}
+    - _HorizonFogParams: {r: 1, g: 100, b: 3000, a: 1}
+    - _ScatteringTint: {r: 0.25, g: 0.3064084, b: 0.3455189, a: 0.25}
     - _ShapeNoiseOffset: {r: 0, g: 0, b: 0, a: 0}
     - _SkyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}

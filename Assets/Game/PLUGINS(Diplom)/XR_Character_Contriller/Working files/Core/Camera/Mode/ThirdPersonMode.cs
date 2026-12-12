@@ -13,6 +13,7 @@ public class ThirdPersonMode : ICameraMode
     private MovementPivotController movementPivotController;
     private ICameraDevice _device;
     private Vector3 lastStableForward = Vector3.forward;
+    private Core.Character.Controllers.BallCharacterController _characterController;
 
     public void Enter(CameraContext context)
     {
@@ -26,6 +27,9 @@ public class ThirdPersonMode : ICameraMode
         cachedCameraArm = ctx.Arm;
         _device = ctx.Device;
         movementPivotController = ctx.RigRoot.GetComponentInChildren<MovementPivotController>();
+
+        if (ctx.Target != null)
+            _characterController = ctx.Target.GetComponentInParent<Core.Character.Controllers.BallCharacterController>();
 
 
         if (cachedCameraArm != null)
@@ -125,6 +129,10 @@ public class ThirdPersonMode : ICameraMode
             return;
         }
 
+        // В режиме ходьбы взгляд управляется только мышью: автовозврат камеры
+        // по направлению движения выключен, иначе стрейфы идут по дуге.
+        if (_characterController != null && _characterController.WalkModeActive)
+            return;
 
         // 1) Берём forward направления движения (из сферы)
         Vector3 movementForward = GetForwardFromDebugSphere(

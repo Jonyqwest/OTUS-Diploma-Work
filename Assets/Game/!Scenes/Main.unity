@@ -14,11 +14,11 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  m_FogMode: 3
+  m_Fog: 1
+  m_FogColor: {r: 0.8509804, g: 0.67058825, b: 0.6431373, a: 1}
+  m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 0
+  m_LinearFogStart: 10
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
@@ -2149,7 +2149,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1454846968
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3021,6 +3021,14 @@ PrefabInstance:
     - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
       propertyPath: _showDriverCapsule
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7952102404827974022, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
+      propertyPath: _runAnimFullSpeed
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7952102404827974022, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
+      propertyPath: _walkAnimFullSpeed
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 8030317134437012799, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
       propertyPath: m_Name

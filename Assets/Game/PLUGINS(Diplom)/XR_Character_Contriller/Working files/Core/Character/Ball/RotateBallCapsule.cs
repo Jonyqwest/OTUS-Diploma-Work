@@ -47,6 +47,13 @@ public class RotateBallCapsule : MonoBehaviour
             speedRatio
         ).normalized;
 
+        if (_ballController.WalkModeActive)
+        {
+            // В режиме ходьбы модель смотрит строго по взгляду, а не по скорости:
+            // тогда стрейф попадает в анимацию как боковое движение (MoveX).
+            targetDirection = OrientalDirection;
+        }
+
         // 2. Обнуляем наклон по вертикали, чтобы капсула крутилась только вокруг оси Y
         targetDirection.y = 0f;
 

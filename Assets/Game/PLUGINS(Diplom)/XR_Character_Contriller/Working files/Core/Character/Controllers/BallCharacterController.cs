@@ -52,6 +52,8 @@ namespace Core.Character.Controllers
         public Vector3 Orientation = Vector3.forward;   // ← ТЕКУЩАЯ ОРИЕНТАЦИЯ ПЕРСОНАЖА
         [Tooltip("От первого лица — классический FPS-контрол (стрейфы A/D, силы в пространстве взгляда), без рулевой модели.")]
         public bool IsFirstPerson;
+        [Tooltip("Активен ли сейчас режим ходьбы (C). Камера использует это, чтобы не доворачивать взгляд.")]
+        public bool WalkModeActive { get; private set; }
         private Vector3 _lastViewDirection = Vector3.forward;
         private bool _hasLastViewDirection;
 
@@ -169,6 +171,8 @@ namespace Core.Character.Controllers
         //// 🔑 Разруливает каждый кадр 
         public void ApplyMovement(ref MovementIntent intent, float dt)
         {
+            WalkModeActive = intent.walkMode;
+
             // 0. Скорость
             CalculateSpeed();
 
@@ -218,7 +222,7 @@ namespace Core.Character.Controllers
         
         private void StopMovement(MovementIntent intent, float dt)
         {
-            MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt, IsFirstPerson);
+            MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt, IsFirstPerson || intent.walkMode);
             return;
             
             if (intent.moveRun.sqrMagnitude > 0.0001f && _speed.SpeedHorMagnitude <= Runtime.characterConfig.maxWalkSpeed) return;
@@ -254,13 +258,13 @@ namespace Core.Character.Controllers
 
 
             //─── СЛОЙ 1: Позиционирование(низкие скорости) ───
-            bool hasWalkInput = IsFirstPerson
+            bool hasWalkInput = IsFirstPerson || intent.walkMode
                 ? intent.moveWalk.sqrMagnitude > 0.0001f
                 : Mathf.Abs(intent.moveWalk.z) > 0.01f;
             if (hasWalkInput)
             {
                 Runtime.SetWalkMode();
-                Vector3 worldMoveDir = IsFirstPerson
+                Vector3 worldMoveDir = IsFirstPerson || intent.walkMode
                     ? Quaternion.LookRotation(Orientation) * intent.moveWalk
                     : Orientation.normalized * Mathf.Clamp(intent.moveWalk.z, -1f, 1f);
                 float blendForceSpeed;
@@ -307,7 +311,11 @@ namespace Core.Character.Controllers
                 : intent.moveWalk;
             float throttle = Mathf.Clamp(control.z, -1f, 1f);
 
-            if (IsFirstPerson)
+            if (intent.walkMode)
+            {
+                // Режим ходьбы: только позиционный слой 1, физическая сила не нужна.
+            }
+            else if (IsFirstPerson)
             {
                 // От первого лица — классический FPS: весь вектор ввода (стрейф + вперёд/назад)
                 // создаёт силу в пространстве взгляда. Без рулевой модели и реверс-шага.
@@ -668,10 +676,10 @@ namespace Core.Character.Controllers
             // ─── РЕЖИМ 1: на земле   ───
             if (_groundMod.IsGrounded)
             {
-                if (IsFirstPerson)
+                if (IsFirstPerson || intent.walkMode)
                 {
-                    // FPS: корпус жёстко следует за взглядом, A/D — стрейфы,
-                    // рулевой поворот и автолук не нужны.
+                    // FPS и режим ходьбы: корпус жёстко следует за взглядом,
+                    // A/D — стрейфы, рулевой поворот и автолук не нужны.
                     if (!intent.freeLook)
                         Orientation = viewDirection;
                     Orientation.y = 0f;
