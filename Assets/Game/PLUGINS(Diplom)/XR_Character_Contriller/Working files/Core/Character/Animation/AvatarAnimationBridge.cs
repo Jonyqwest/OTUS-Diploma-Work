@@ -14,6 +14,10 @@ namespace Core.Character.Animation
 
         [Header("Locomotion Blend")]
         [SerializeField] private float _runAnimRadius = 6f;
+        [Tooltip("Реальная скорость, при которой анимация ходьбы играет на полную (должна совпадать с maxWalkSpeed конфига).")]
+        [SerializeField] private float _walkAnimFullSpeed = 4.4f;
+        [Tooltip("Реальная скорость, при которой анимация бега играет на полную. Выше — бег без дальнейшего переключения.")]
+        [SerializeField] private float _runAnimFullSpeed = 8.8f;
 
         [Header("Motion")]
         [SerializeField] private bool _autoDetectJumpLand = true;
@@ -311,7 +315,23 @@ namespace Core.Character.Animation
                 localDir.y = 0f;
                 if (localDir.sqrMagnitude > 0.0001f)
                 {
-                    float magnitude = Mathf.Clamp(Speed, 0f, _runAnimRadius);
+                    // Маппинг реальной скорости в пространство blend-tree (ходьба на
+                    // метке 2, бег на метке _runAnimRadius): переключение ходьба→бег
+                    // привязано к конфигу, а не зашито на 2/6 м/с.
+                    float walkPos = 2f;
+                    float mappedSpeed;
+                    if (Speed <= _walkAnimFullSpeed)
+                    {
+                        mappedSpeed = Speed * (walkPos / Mathf.Max(0.01f, _walkAnimFullSpeed));
+                    }
+                    else
+                    {
+                        float runRange = Mathf.Max(0.01f, _runAnimFullSpeed - _walkAnimFullSpeed);
+                        mappedSpeed = walkPos +
+                            (Speed - _walkAnimFullSpeed) * (_runAnimRadius - walkPos) / runRange;
+                    }
+
+                    float magnitude = Mathf.Clamp(mappedSpeed, 0f, _runAnimRadius);
                     targetMove = localDir.normalized * magnitude;
                 }
             }

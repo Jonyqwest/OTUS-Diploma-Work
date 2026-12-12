@@ -165,6 +165,8 @@ MonoBehaviour:
   _animator: {fileID: 5512859567804796634}
   _stateSourceBehaviour: {fileID: 0}
   _runAnimRadius: 6
+  _walkAnimFullSpeed: 4.4
+  _runAnimFullSpeed: 8.8
   _autoDetectJumpLand: 0
   _jumpVerticalThreshold: 0.5
   _speedSmooth: 12

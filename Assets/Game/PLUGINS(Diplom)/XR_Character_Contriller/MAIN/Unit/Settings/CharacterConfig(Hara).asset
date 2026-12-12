@@ -12,19 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4f232f1bc7c3f48d28a923bbe6008599, type: 3}
   m_Name: CharacterConfig(Hara)
   m_EditorClassIdentifier: 
-  maxWalkSpeed: 4.4
+  maxWalkSpeed: 6
   maxRunSpeed: 20
+  acceleration: 20
+  reverseBrakeDecel: 33.3
+  steeringSpeed: 25
+  steeringSpeedAtMaxRun: 120
   maxFlySpeed: 40
-  acceleration: 30
   moveWalke: 3
-  jumpForce: 8
-  boostMultiplier: 2
-  verticalBoostMultiplier: 1.5
-  boostCooldown: 1
-  boostDuration: 0.5
   maxTurnSpeed: 30
-  steeringSpeed: 35
-  steeringSpeedAtMaxRun: 40
   steeringBoostNoGas: 2.25
   steeringCoastDecelMultiplier: 1
   steeringCoastLateralAcceleration: 6
@@ -32,6 +28,12 @@ MonoBehaviour:
   velocitySteerMinBlend: 0.35
   velocitySteerMaxBlend: 1
   autoLookTurnSpeed: 45
+  reverseEngageSpeedMultiplier: 3
+  jumpForce: 8
+  boostMultiplier: 2
+  verticalBoostMultiplier: 1.5
+  boostCooldown: 1
+  boostDuration: 0.5
   flightLift: 2
   flightForwardForce: 4
   mass: 30

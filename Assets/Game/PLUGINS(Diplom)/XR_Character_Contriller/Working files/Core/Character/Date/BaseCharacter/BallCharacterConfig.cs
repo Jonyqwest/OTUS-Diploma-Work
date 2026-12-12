@@ -3,35 +3,32 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "BallCharacterConfig", menuName = "Character/BallCharacterConfig")]
 public class BallCharacterConfig : ScriptableObject
 {
-    [Header("Movement")]
+    [Header("Main — настройки геймдизайнера")]
+    [Tooltip("Максимальная скорость шага, м/с.")]
     public float maxWalkSpeed = 2f;            // скорость шага
+    [Tooltip("Максимальная скорость бега, м/с.")]
     public float maxRunSpeed = 15f;             // скорость бега
-    public float maxFlySpeed = 40f;             // скорость полета
+    [Tooltip("Сила ускорения, м/с².")]
+    public float acceleration = 10f;            // сила ускорения
+    [Tooltip("Физическое торможение кнопкой S на скорости, м/с².")]
+    public float reverseBrakeDecel = 33.3f;
+    [Tooltip("Манёвренность: скорость поворота корпуса на месте, градусов/сек при полном отклонении стика.")]
+    public float steeringSpeed = 35f;
+    [Tooltip("Манёвренность: скорость поворота корпуса на максимальной скорости, градусов/сек.")]
+    public float steeringSpeedAtMaxRun = 17.5f;
+
+    [Header("Advanced — тонкая настройка")]
+    [Tooltip("Скорость полета.")]
+    public float maxFlySpeed = 40f;
     // public float maxStopSpeed = 0.5f;            // скорость покоя
 
-    public float acceleration = 10f;            // сила ускорения
     public float moveWalke = 3f;                // скорость шага
     // public float moveWalkThreshold = 3f;        // предел Шага для смешивания
     // public float moveStanding = 0.1f;           // скорость покоя
 
+    [Tooltip("Скорость поворота персонажа за взглядом юзера (VR).")]
+    public float maxTurnSpeed = 30f;
 
-    [Header("Jump / Boost")]
-    public float jumpForce = 10f;                   // обычный прыжок
-    public float boostMultiplier = 2f;             // усиление при Boost / рывке
-    public float verticalBoostMultiplier = 1.5f;   // вертикальный взлёт с места
-
-    [Header("Boost / Nitro")]
-    public float boostCooldown = 1f;   // кулдаун между Boost
-    public float boostDuration = 0.5f; // длительность расхода Boost
-
-    [Header("VR / осмотр")]
-    public float maxTurnSpeed = 30f;     // скорость поворота персонажа за взлдядом юзера
-
-    [Header("Steering")]
-    [Tooltip("Скорость поворота корпуса на месте, градусов/сек при полном отклонении стика.")]
-    public float steeringSpeed = 35f;
-    [Tooltip("Скорость поворота корпуса на максимальной скорости, градусов/сек.")]
-    public float steeringSpeedAtMaxRun = 17.5f;
     [Tooltip("Во сколько раз растёт рулевой поворот при полностью отпущенном газе.")]
     public float steeringBoostNoGas = 2.25f;
     [Tooltip("Множитель инерционного торможения при удержании боковой оси без газа.")]
@@ -46,8 +43,18 @@ public class BallCharacterConfig : ScriptableObject
     public float velocitySteerMaxBlend = 1f;
     [Tooltip("Скорость автоматического доворота корпуса по движению, градусов/сек.")]
     public float autoLookTurnSpeed = 45f;
+    [Tooltip("Реверс включается только когда скорость вперёд ниже этого множителя от шаговой.")]
+    public float reverseEngageSpeedMultiplier = 3f;
     // public float minTurnSpeed = 0.1f;   // скорость поворота персонажа за взлдядом юзера на большой скорости
 
+    [Header("Jump / Boost")]
+    public float jumpForce = 10f;                   // обычный прыжок
+    public float boostMultiplier = 2f;             // усиление при Boost / рывке
+    public float verticalBoostMultiplier = 1.5f;   // вертикальный взлёт с места
+
+    [Header("Boost / Nitro")]
+    public float boostCooldown = 1f;   // кулдаун между Boost
+    public float boostDuration = 0.5f; // длительность расхода Boost
 
     [Header("силы/ dist / тормоза")]
     // убираем лишнее торможение

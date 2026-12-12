@@ -302,17 +302,43 @@ namespace Core.Character.Controllers
 
             if (throttle < -0.01f)
             {
-                Runtime.SetWalkMode();
+                float forwardSpeed = Vector3.Dot(_speed.speedHorVector, Orientation.normalized);
+                float reverseEngageSpeed = _walkSpeed * Runtime.characterConfig.reverseEngageSpeedMultiplier;
 
-                // Реверс — шаг назад вдоль корпуса. A/D в это время только поворачивают.
-                Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-                Vector3 backwardVelocity = -Orientation.normalized * (_walkSpeed * -throttle);
-                Vector3 newHor = Vector3.MoveTowards(
-                    currentHor,
-                    backwardVelocity,
-                    MovementUtil.coastDecel * dt
-                );
-                _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
+                if (forwardSpeed > reverseEngageSpeed)
+                {
+                    // S на большой скорости — честное физическое торможение против скорости.
+                    Runtime.SetRunMode();
+
+                    Vector3 horizontalVelocity = new Vector3(
+                        _rb.linearVelocity.x,
+                        0f,
+                        _rb.linearVelocity.z
+                    );
+
+                    if (horizontalVelocity.sqrMagnitude > 0.0001f)
+                    {
+                        Vector3 brakeDirection = horizontalVelocity.normalized;
+                        _rb.AddForce(
+                            -brakeDirection * (Runtime.characterConfig.reverseBrakeDecel * _rb.mass),
+                            ForceMode.Force
+                        );
+                    }
+                }
+                else
+                {
+                    // Ниже двойной шаговой скорости — обычный реверс: шаг назад вдоль корпуса.
+                    Runtime.SetWalkMode();
+
+                    Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+                    Vector3 backwardVelocity = -Orientation.normalized * (_walkSpeed * -throttle);
+                    Vector3 newHor = Vector3.MoveTowards(
+                        currentHor,
+                        backwardVelocity,
+                        MovementUtil.coastDecel * dt
+                    );
+                    _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
+                }
             }
             else if (throttle > 0.01f)
             {
@@ -330,12 +356,14 @@ namespace Core.Character.Controllers
 
                 float forceThrottle = Mathf.Clamp01(control.z);
                 float speedAlongForce = Vector3.Dot(_speed.speedHorVector, forceDirection);
-                float targetRunSpeed = Runtime.characterConfig.maxRunSpeed * forceThrottle;
+                // Кривая разгона нормируется на скорость ходьбы, а не на maxRunSpeed:
+                // старт всегда бодрый, сколь бы высокий максимум ни был задан.
+                float startCurveRange = Runtime.characterConfig.maxWalkSpeed * 2f;
                 float forceMultiplier = 1f;
 
-                if (speedAlongForce > 0.5f && targetRunSpeed > 0.01f)
+                if (speedAlongForce > 0.5f && startCurveRange > 0.01f)
                 {
-                    float normalizedProjectedSpeed = Mathf.Clamp01(speedAlongForce / targetRunSpeed);
+                    float normalizedProjectedSpeed = Mathf.Clamp01(speedAlongForce / startCurveRange);
                     forceMultiplier = Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
                 }
 

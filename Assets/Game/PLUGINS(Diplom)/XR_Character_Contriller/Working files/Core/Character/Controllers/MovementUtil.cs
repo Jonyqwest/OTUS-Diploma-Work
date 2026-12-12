@@ -16,9 +16,10 @@ public static class MovementUtil{
         var _walkSpeed = runtime.characterConfig.maxWalkSpeed;
         bool hasRunGas = intent.moveRun.z > 0.01f;
         bool hasWalkGas = intent.moveWalk.z > 0.01f;
+        bool hasReverseInput = intent.moveRun.z < -0.01f || intent.moveWalk.z < -0.01f;
 
-        // Боковые кнопки задают курс, но не отменяют естественное торможение.
-        if (hasRunGas || hasWalkGas) return;
+        // Газ и активный реверс сами управляют скоростью — не мешаем им.
+        if (hasRunGas || hasWalkGas || hasReverseInput) return;
 
         Vector3 hor = _speed.speedHorVector;
         float speed = hor.magnitude;
