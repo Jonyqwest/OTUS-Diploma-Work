@@ -50,6 +50,8 @@ namespace Core.Character.Controllers
         public CharacterState CurrentState = CharacterState.Grounded;
 
         public Vector3 Orientation = Vector3.forward;   // ← ТЕКУЩАЯ ОРИЕНТАЦИЯ ПЕРСОНАЖА
+        [Tooltip("От первого лица — классический FPS-контрол (стрейфы A/D, силы в пространстве взгляда), без рулевой модели.")]
+        public bool IsFirstPerson;
         private Vector3 _lastViewDirection = Vector3.forward;
         private bool _hasLastViewDirection;
 
@@ -216,7 +218,7 @@ namespace Core.Character.Controllers
         
         private void StopMovement(MovementIntent intent, float dt)
         {
-            MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt);
+            MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt, IsFirstPerson);
             return;
             
             if (intent.moveRun.sqrMagnitude > 0.0001f && _speed.SpeedHorMagnitude <= Runtime.characterConfig.maxWalkSpeed) return;
@@ -252,10 +254,15 @@ namespace Core.Character.Controllers
 
 
             //─── СЛОЙ 1: Позиционирование(низкие скорости) ───
-            if (Mathf.Abs(intent.moveWalk.z) > 0.01f)
+            bool hasWalkInput = IsFirstPerson
+                ? intent.moveWalk.sqrMagnitude > 0.0001f
+                : Mathf.Abs(intent.moveWalk.z) > 0.01f;
+            if (hasWalkInput)
             {
                 Runtime.SetWalkMode();
-                Vector3 worldMoveDir = Orientation.normalized * Mathf.Clamp(intent.moveWalk.z, -1f, 1f);
+                Vector3 worldMoveDir = IsFirstPerson
+                    ? Quaternion.LookRotation(Orientation) * intent.moveWalk
+                    : Orientation.normalized * Mathf.Clamp(intent.moveWalk.z, -1f, 1f);
                 float blendForceSpeed;
 
                 if (intent.walkMode)
@@ -300,7 +307,39 @@ namespace Core.Character.Controllers
                 : intent.moveWalk;
             float throttle = Mathf.Clamp(control.z, -1f, 1f);
 
-            if (throttle < -0.01f)
+            if (IsFirstPerson)
+            {
+                // От первого лица — классический FPS: весь вектор ввода (стрейф + вперёд/назад)
+                // создаёт силу в пространстве взгляда. Без рулевой модели и реверс-шага.
+                if (control.sqrMagnitude > 0.0001f)
+                {
+                    Runtime.SetRunMode();
+
+                    Vector3 forceDirection = GetMoveDirection(
+                        Orientation,
+                        control,
+                        out float inputMagnitude,
+                        allowReverse: true
+                    );
+
+                    if (forceDirection.sqrMagnitude > 0.0001f)
+                    {
+                        float speedAlongForce = Vector3.Dot(_speed.speedHorVector, forceDirection);
+                        float startCurveRange = Runtime.characterConfig.maxWalkSpeed * 2f;
+                        float forceMultiplier = 1f;
+
+                        if (speedAlongForce > 0.5f && startCurveRange > 0.01f)
+                        {
+                            float normalizedProjectedSpeed = Mathf.Clamp01(speedAlongForce / startCurveRange);
+                            forceMultiplier = Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
+                        }
+
+                        Vector3 force = forceDirection * (Runtime.characterConfig.acceleration * inputMagnitude * forceMultiplier);
+                        _rb.AddForce(force, ForceMode.Acceleration);
+                    }
+                }
+            }
+            else if (throttle < -0.01f)
             {
                 float forwardSpeed = Vector3.Dot(_speed.speedHorVector, Orientation.normalized);
                 float reverseEngageSpeed = _walkSpeed * Runtime.characterConfig.reverseEngageSpeedMultiplier;
@@ -582,7 +621,7 @@ namespace Core.Character.Controllers
             );
         }
 
-        private static Vector3 GetMoveDirection(Vector3 viewDirection, Vector3 control, out float inputMagnitude)
+        private static Vector3 GetMoveDirection(Vector3 viewDirection, Vector3 control, out float inputMagnitude, bool allowReverse = false)
         {
             Vector3 forward = viewDirection;
             forward.y = 0f;
@@ -590,8 +629,9 @@ namespace Core.Character.Controllers
                 forward = Vector3.forward;
             forward.Normalize();
 
+            float z = allowReverse ? Mathf.Clamp(control.z, -1f, 1f) : Mathf.Clamp01(control.z);
             Vector3 right = Quaternion.AngleAxis(90f, Vector3.up) * forward;
-            Vector3 input = right * control.x + forward * Mathf.Clamp01(control.z);
+            Vector3 input = right * control.x + forward * z;
             input.y = 0f;
 
             float rawMagnitude = input.magnitude;
@@ -628,6 +668,17 @@ namespace Core.Character.Controllers
             // ─── РЕЖИМ 1: на земле   ───
             if (_groundMod.IsGrounded)
             {
+                if (IsFirstPerson)
+                {
+                    // FPS: корпус жёстко следует за взглядом, A/D — стрейфы,
+                    // рулевой поворот и автолук не нужны.
+                    if (!intent.freeLook)
+                        Orientation = viewDirection;
+                    Orientation.y = 0f;
+                    Orientation.Normalize();
+                    return;
+                }
+
                 Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
                     ? intent.moveRun
                     : intent.moveWalk;

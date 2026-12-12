@@ -1112,10 +1112,10 @@ MonoBehaviour:
     m_Value: 1
   m_CloudPreset:
     m_OverrideState: 1
-    m_Value: 3
+    m_Value: 4
   densityMultiplier:
     m_OverrideState: 1
-    m_Value: 0.35
+    m_Value: 0.505
   densityCurve:
     m_OverrideState: 1
     m_Value:
@@ -1162,16 +1162,16 @@ MonoBehaviour:
       m_RotationOrder: 4
   shapeFactor:
     m_OverrideState: 1
-    m_Value: 0.85
+    m_Value: 0.756
   shapeScale:
     m_OverrideState: 1
-    m_Value: 5
+    m_Value: 120
   erosionFactor:
     m_OverrideState: 1
-    m_Value: 0.75
+    m_Value: 0.745
   erosionScale:
     m_OverrideState: 1
-    m_Value: 107
+    m_Value: 327.7
   erosionCurve:
     m_OverrideState: 1
     m_Value:
@@ -1280,10 +1280,10 @@ MonoBehaviour:
     m_Value: 200
   bottomAltitude:
     m_OverrideState: 1
-    m_Value: 1000
+    m_Value: 713.1
   altitudeRange:
     m_OverrideState: 1
-    m_Value: 5000
+    m_Value: 400
   shapeOffset:
     m_OverrideState: 1
     m_Value: {x: 0, y: 0, z: 0}
@@ -1313,16 +1313,16 @@ MonoBehaviour:
     m_Value: 0
   ambientLightProbeDimmer:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 1.44
   sunLightDimmer:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 0.68
   erosionOcclusion:
     m_OverrideState: 1
     m_Value: 0.1
   scatteringTint:
     m_OverrideState: 1
-    m_Value: {r: 0, g: 0, b: 0, a: 1}
+    m_Value: {r: 0.7058824, g: 0.5803922, b: 0.64705884, a: 1}
   powderEffectIntensity:
     m_OverrideState: 1
     m_Value: 0.25

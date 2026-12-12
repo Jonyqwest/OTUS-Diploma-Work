@@ -11,11 +11,12 @@ public static class MovementUtil{
     public static float lowSpeedDecel = 3f;
             
     
-    public static void StopMovement(ref Rigidbody rb, SpeedStruct _speed, RunTimeConfigurator runtime, MovementIntent intent, float dt)
+    public static void StopMovement(ref Rigidbody rb, SpeedStruct _speed, RunTimeConfigurator runtime, MovementIntent intent, float dt, bool strafeMode = false)
     {
         var _walkSpeed = runtime.characterConfig.maxWalkSpeed;
-        bool hasRunGas = intent.moveRun.z > 0.01f;
-        bool hasWalkGas = intent.moveWalk.z > 0.01f;
+        // В FPS-режиме боковые оси — это стрейфы (тоже газ), в рулевой модели — только поворот.
+        bool hasRunGas = intent.moveRun.z > 0.01f || (strafeMode && Mathf.Abs(intent.moveRun.x) > 0.01f);
+        bool hasWalkGas = intent.moveWalk.z > 0.01f || (strafeMode && Mathf.Abs(intent.moveWalk.x) > 0.01f);
         bool hasReverseInput = intent.moveRun.z < -0.01f || intent.moveWalk.z < -0.01f;
 
         // Газ и активный реверс сами управляют скоростью — не мешаем им.

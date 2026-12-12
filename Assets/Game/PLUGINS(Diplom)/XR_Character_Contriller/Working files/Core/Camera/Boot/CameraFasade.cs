@@ -158,6 +158,13 @@ public class CameraFasade : MonoBehaviour
         if (_currentUnit != null)
         {
             _currentUnit.CurrentViewMode = mode;
+
+            // Движение от 1-го лица — классический FPS, от 3-го — рулевая модель.
+            if (_currentUnit is AvatarFacade avatar &&
+                avatar.Driver is Core.Character.Controllers.BallCharacterController driver)
+            {
+                driver.IsFirstPerson = mode == CameraViewMode.FirstPerson;
+            }
         }
     }
 

@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxWalkSpeed: 6
   maxRunSpeed: 20
-  acceleration: 20
+  acceleration: 44
   reverseBrakeDecel: 33.3
-  steeringSpeed: 25
-  steeringSpeedAtMaxRun: 120
+  steeringSpeed: 35
+  steeringSpeedAtMaxRun: 100
   maxFlySpeed: 40
   moveWalke: 3
   maxTurnSpeed: 30
