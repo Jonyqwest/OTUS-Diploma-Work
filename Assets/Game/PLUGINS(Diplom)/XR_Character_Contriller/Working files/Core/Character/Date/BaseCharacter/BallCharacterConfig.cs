@@ -37,9 +37,13 @@ public class BallCharacterConfig : ScriptableObject
     [Tooltip("Множитель инерционного торможения при удержании боковой оси без газа.")]
     public float steeringCoastDecelMultiplier = 1f;
     [Tooltip("Боковое ускорение при доруливании на скорости, м/с².")]
-    public float steeringCoastLateralAcceleration = 4f;
+    public float steeringCoastLateralAcceleration = 6f;
     [Tooltip("Максимальная наращиваемая боковая скорость при доруливании, м/с.")]
     public float steeringCoastMaxLateralSpeed = 4f;
+    [Tooltip("Минимальная доля поворота скорости вместе с корпусом на высокой скорости.")]
+    public float velocitySteerMinBlend = 0.35f;
+    [Tooltip("Максимальная доля поворота скорости вместе с корпусом около шаговой скорости.")]
+    public float velocitySteerMaxBlend = 1f;
     [Tooltip("Скорость автоматического доворота корпуса по движению, градусов/сек.")]
     public float autoLookTurnSpeed = 45f;
     // public float minTurnSpeed = 0.1f;   // скорость поворота персонажа за взлдядом юзера на большой скорости

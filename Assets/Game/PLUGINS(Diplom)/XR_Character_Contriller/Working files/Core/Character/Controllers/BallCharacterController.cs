@@ -522,6 +522,38 @@ namespace Core.Character.Controllers
 
 
 
+        private void RotateVelocityWithSteering(Vector3 control, float steeringYaw)
+        {
+            // Только доруливание без газа: корпус уже меняет курс, поэтому
+            // часть горизонтальной инерции плавно переносится вместе с ним.
+            bool isSteeringCoast = _groundMod.IsGrounded &&
+                                   Mathf.Abs(control.x) > 0.01f &&
+                                   Mathf.Abs(control.z) <= 0.01f &&
+                                   _speed.SpeedHorMagnitude > _walkSpeed;
+            if (!isSteeringCoast || Mathf.Abs(steeringYaw) < 0.0001f)
+                return;
+
+            float runRange = Mathf.Max(0.01f, Runtime.characterConfig.maxRunSpeed - _walkSpeed);
+            float speedRatio = Mathf.Clamp01((_speed.SpeedHorMagnitude - _walkSpeed) / runRange);
+            float velocitySteerBlend = Mathf.Lerp(
+                Runtime.characterConfig.velocitySteerMaxBlend,
+                Runtime.characterConfig.velocitySteerMinBlend,
+                speedRatio
+            );
+
+            Quaternion velocityRotation = Quaternion.AngleAxis(
+                steeringYaw * velocitySteerBlend,
+                Vector3.up
+            );
+            Vector3 horizontalVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            horizontalVelocity = velocityRotation * horizontalVelocity;
+            _rb.linearVelocity = new Vector3(
+                horizontalVelocity.x,
+                _rb.linearVelocity.y,
+                horizontalVelocity.z
+            );
+        }
+
         private static Vector3 GetMoveDirection(Vector3 viewDirection, Vector3 control, out float inputMagnitude)
         {
             Vector3 forward = viewDirection;
@@ -611,10 +643,9 @@ namespace Core.Character.Controllers
                 {
                     // Чистый A/D — только поворот. S + A/D — тот же поворот
                     // во время обратного шага; чистый S корпус не вращает.
-                    Orientation = Quaternion.AngleAxis(
-                        steering * steeringSpeed * steeringBoost * dt,
-                        Vector3.up
-                    ) * Orientation;
+                    float steeringYaw = steering * steeringSpeed * steeringBoost * dt;
+                    Orientation = Quaternion.AngleAxis(steeringYaw, Vector3.up) * Orientation;
+                    RotateVelocityWithSteering(control, steeringYaw);
                 }
 
                 // Без прямого взгляда и ручного поворота автолук доворачивает

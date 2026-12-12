@@ -27,8 +27,10 @@ MonoBehaviour:
   steeringSpeedAtMaxRun: 40
   steeringBoostNoGas: 2.25
   steeringCoastDecelMultiplier: 1
-  steeringCoastLateralAcceleration: 4
+  steeringCoastLateralAcceleration: 6
   steeringCoastMaxLateralSpeed: 4
+  velocitySteerMinBlend: 0.35
+  velocitySteerMaxBlend: 1
   autoLookTurnSpeed: 45
   flightLift: 2
   flightForwardForce: 4
