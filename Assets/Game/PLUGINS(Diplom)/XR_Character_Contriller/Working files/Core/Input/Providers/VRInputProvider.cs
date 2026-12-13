@@ -72,6 +72,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     
     private InputAction _moveAction;
     private InputAction _selectAction;
+    private InputAction _jumpAction;
     
     private void Awake()
     {
@@ -115,6 +116,11 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
             
             // Найти Select  (Left)
             _selectAction = _inputActionAsset.FindAction("Select");
+
+            // Прыжок: Primary Trigger левого контроллера
+            _jumpAction = _inputActionAsset.FindAction("Jump");
+            if (_jumpAction != null)
+                _jumpAction.Enable();
         }
     }
 
@@ -131,6 +137,8 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     {
         if (_moveAction != null)
             _moveAction.Disable();
+        if (_jumpAction != null)
+            _jumpAction.Disable();
     }
     
     //🧠 ФОРМИРУЕМ НАМЕРЕНИЯ
@@ -300,10 +308,15 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         prevHeadPosition = _header.position;
         //////
         
-        if(_headJumpStart || Input.GetKeyDown(KeyCode.Space))
+        // Прыжок по голове, Пробелу или триггеру левого контроллера:
+        // чем дольше держим — тем выше (как Пробел на ПК).
+        bool triggerJumpPressed = _jumpAction != null && _jumpAction.WasPressedThisFrame();
+        bool triggerJumpHeld = _jumpAction != null && _jumpAction.IsPressed();
+
+        if(_headJumpStart || Input.GetKeyDown(KeyCode.Space) || triggerJumpPressed)
             intent.SetjumpPressed(true);
 
-        if (_headJumpHeld || Input.GetKey(KeyCode.Space))
+        if (_headJumpHeld || Input.GetKey(KeyCode.Space) || triggerJumpHeld)
             intent.jumpHeld = true;
 
         //Бег
