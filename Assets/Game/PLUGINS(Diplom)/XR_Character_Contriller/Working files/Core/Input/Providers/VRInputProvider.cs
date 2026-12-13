@@ -161,10 +161,21 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
             intent.walkMode = true;
         
         //Перемещение
+        Vector2 stickInput = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+        bool hasStickInput = stickInput.magnitude > 0.01f;
+
+        // Инерционный докат без стика: тело катится само, голова едет с ним.
+        // Телепорт-привязка «дельта голова−тело» в это время отключена, иначе
+        // тело дёргается вокруг головы затухающей вибрацией. Привязка включается
+        // обратно, когда скорость упала до шаговой — там уже идёт сильное гашение.
+        float bodySpeed = _bodyСontroller != null ? _bodyСontroller.SpeedDriver.SpeedHorMagnitude : 0f;
+        float walkSpeed = _bodyСontroller != null ? _bodyСontroller.Runtime.characterConfig.maxWalkSpeed : 4.4f;
+        bool coastingWithoutInput = !hasStickInput && !intent.walkMode && bodySpeed > walkSpeed;
+
         Vector3 walkDeltaWorld = Vector3.zero;
         walkDeltaWorld = _header.position - _body.position;
         walkDeltaWorld.y = 0;
-        if (walkDeltaWorld.sqrMagnitude > 0.0001f)
+        if (!coastingWithoutInput && walkDeltaWorld.sqrMagnitude > 0.0001f)
         {
             //Переводим в пространство ориентации
             Vector3 moveRelative = VectorUtility.WorldToOrientationSpace(walkDeltaWorld, fwd);
@@ -289,17 +300,12 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
             intent.jumpHeld = true;
 
         //Бег
-        if (_moveAction != null)
+        if (hasStickInput)
         {
-             Vector2 stickInput = _moveAction.ReadValue<Vector2>();
-             if (stickInput.magnitude > 0.01)
-             { 
-                 if(intent.walkMode) 
-                     intent.moveWalk += new Vector3(stickInput.x, 0f, stickInput.y);
-                 else
-                    intent.moveRun = new Vector3(stickInput.x, 0f, stickInput.y);
-             }
-             
+             if(intent.walkMode)
+                 intent.moveWalk += new Vector3(stickInput.x, 0f, stickInput.y);
+             else
+                intent.moveRun = new Vector3(stickInput.x, 0f, stickInput.y);
         }
         // Чтение thumbstick через Gamepad
         var gamepad = Gamepad.current;

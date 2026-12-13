@@ -1884,7 +1884,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8166633340757463771, guid: fc82000347530457a94589799b96f624, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -2149,7 +2149,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1454846968
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3016,7 +3016,7 @@ PrefabInstance:
       objectReference: {fileID: 11400000, guid: f8e5abe6d979c4a849c39268288c2134, type: 2}
     - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
       propertyPath: _currentViewMode
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
       propertyPath: _showDriverCapsule
