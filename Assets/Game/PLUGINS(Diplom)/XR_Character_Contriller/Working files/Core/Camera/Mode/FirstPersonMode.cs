@@ -22,6 +22,7 @@ public class FirstPersonMode : ICameraMode
     private ICameraDevice _device;
     // private Transform cachedCameraArm;
     private MovementPivotController movementPivotController;
+    private LookPivotController lookPivotController;
 
     private Vector3 lastStableForward = Vector3.forward;
 
@@ -40,6 +41,7 @@ public class FirstPersonMode : ICameraMode
         _device = ctx.Device;
         // movementPivotController = ctx.RigRoot.GetComponentInChildren<MovementPivotController>();
         movementPivotController = ctx.MovementPivot.GetComponent<MovementPivotController>();
+        lookPivotController = ctx.RigRoot.GetComponentInChildren<LookPivotController>();
         
         // Скрываем части тела текущего юнита, за которым следит камера
         ApplyViewMode(true);
@@ -101,8 +103,11 @@ public class FirstPersonMode : ICameraMode
 
         ctx.RigRoot.position = ctx.Target.position;
 
-        // movementPivotController.SetMovementForward(cachedHeadPivot.forward);
-        var targetForward = _device.OrientalRotation * ctx.AutoLook.forward; 
+        // LookPivot — конечная истина о взгляде (мировой forward головы,
+        // включая snap-turn XR Origin). Старый путь через device — только fallback.
+        var targetForward = lookPivotController != null
+            ? lookPivotController.Forward
+            : _device.OrientalRotation * ctx.AutoLook.forward;
         targetForward.y = 0;
         if (targetForward.sqrMagnitude < 0.0001f)
             targetForward = ctx.AutoLook.forward;

@@ -14,7 +14,7 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 1
+  m_Fog: 0
   m_FogColor: {r: 0.8509804, g: 0.67058825, b: 0.6431373, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.01
@@ -1882,9 +1882,13 @@ PrefabInstance:
       propertyPath: m_Name
       value: CharacterCameraControllerXR
       objectReference: {fileID: 0}
+    - target: {fileID: 7925086566753023453, guid: fc82000347530457a94589799b96f624, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 8166633340757463771, guid: fc82000347530457a94589799b96f624, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

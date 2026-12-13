@@ -121,7 +121,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _CloudNearPlane: 6.4788866
+    - _CloudNearPlane: 244.86253
     - _CloudsUpscaleMode: 0
     - _Cull: 2
     - _Cutoff: 0.5
@@ -176,7 +176,7 @@ Material:
     - _SunSize: 0.04
     - _SunSizeConvergence: 5
     - _Surface: 0
-    - _VerticalErosionWindDisplacement: -2.2704353
+    - _VerticalErosionWindDisplacement: -0.016398972
     - _VerticalShapeNoiseOffset: 0
     - _VerticalShapeWindDisplacement: 0
     - _WorkflowMode: 1
@@ -190,7 +190,7 @@ Material:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _GroundColor: {r: 0.36899996, g: 0.34899998, b: 0.34099993, a: 1}
-    - _HorizonFogParams: {r: 1, g: 100, b: 3000, a: 1}
+    - _HorizonFogParams: {r: 0, g: 20000, b: 32000, a: 1}
     - _ScatteringTint: {r: 1, g: 1, b: 1, a: 0.25}
     - _ShapeNoiseOffset: {r: 0, g: 0, b: 0, a: 0}
     - _SkyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}

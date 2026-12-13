@@ -24,6 +24,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     // private Transform _bobyRig;
     
     [SerializeField] private MovementPivotController movementPivot;
+    private LookPivotController lookPivot;
     
     [Header("Input Actions")]
     [SerializeField] private InputActionAsset _inputActionAsset;
@@ -94,6 +95,11 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
             movementPivot = FindObjectOfType<MovementPivotController>();
         }
 
+        if (lookPivot is null)
+        {
+            lookPivot = FindObjectOfType<LookPivotController>();
+        }
+
         // lastBodyRigPosition = _bobyRig.position;
         if (_header)
             lastHeadLocalPosition = _header.localPosition;
@@ -150,8 +156,9 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
             return intent;
         }
         
-        //Направление камеры
-        Vector3 fwd = movementPivot.transform.forward;
+        //Направление взгляда: LookPivot — конечная истина (мгновенно учитывает
+        // snap-turn), MovementPivot со сглаживанием — только fallback.
+        Vector3 fwd = lookPivot != null ? lookPivot.Forward : movementPivot.transform.forward;
         fwd.y = 0;
         intent.viewDirection = fwd.normalized;// куда смотрит MovementPivot там и перед
         intent.directViewControl = true;

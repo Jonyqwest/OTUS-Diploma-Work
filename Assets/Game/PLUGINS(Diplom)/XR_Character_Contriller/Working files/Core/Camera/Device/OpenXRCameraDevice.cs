@@ -13,12 +13,17 @@ public class OpenXRCameraDevice : ICameraDevice
         {
             if (!isEnabled || xrHead == null)
                 return Quaternion.identity;
-            // Получаем текущую ориентацию шлема
-            Quaternion headRotation = xrHead.localRotation;
-        
-            // Получаем ориентации контроллеров (можно использовать deviceRotation или gripRotation)
-            Quaternion leftControllerRot = GetControllerRotation(XRNode.LeftHand);
-            Quaternion rightControllerRot = GetControllerRotation(XRNode.RightHand);
+
+            // Поворот XR Origin (включая snap-turn на 45°): InputDevices отдают
+            // локальные повороты в tracking-space, поэтому переводим их в мир.
+            Quaternion originRotation = xrHead.rotation * Quaternion.Inverse(xrHead.localRotation);
+
+            // Мировая ориентация шлема — с учётом поворота Origin.
+            Quaternion headRotation = xrHead.rotation;
+
+            // Ориентации контроллеров тоже переводим в мир через Origin.
+            Quaternion leftControllerRot = originRotation * GetControllerRotation(XRNode.LeftHand);
+            Quaternion rightControllerRot = originRotation * GetControllerRotation(XRNode.RightHand);
         
             // Усредняем контроллеры (руки обычно смотрят вперед)
             Quaternion controllerAvgRot = Quaternion.Slerp(leftControllerRot, rightControllerRot, 0.5f);
