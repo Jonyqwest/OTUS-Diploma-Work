@@ -54,6 +54,15 @@ namespace Core.Character.Controllers
         public bool IsFirstPerson;
         [Tooltip("Активен ли сейчас режим ходьбы (C). Камера использует это, чтобы не доворачивать взгляд.")]
         public bool WalkModeActive { get; private set; }
+        [Tooltip("Идёт ли движение назад (S) от третьего лица. Камера не должна разворачиваться к лицу.")]
+        public bool IsReversingActive { get; private set; }
+        /// <summary>
+        /// Автоповорот камеры заблокирован: во время чистого реверса и ещё 0.5 сек
+        /// после него. Иначе камера доворачивается уже после остановки.
+        /// </summary>
+        public bool ReverseLookBlock => IsReversingActive || _reverseLookTimer > 0f;
+        private float _reverseLookTimer;
+        private bool _wasReversing;
         private Vector3 _lastViewDirection = Vector3.forward;
         private bool _hasLastViewDirection;
 
@@ -173,6 +182,30 @@ namespace Core.Character.Controllers
         {
             WalkModeActive = intent.walkMode;
 
+            Vector3 movementControl = intent.moveRun.sqrMagnitude > 0.0001f
+                ? intent.moveRun
+                : intent.moveWalk;
+            // Автоповорот камеры убираем только при ЧИСТОМ беге назад (S без A/D).
+            // S + A/D оставляет автоповорот, в режиме ходьбы его и так нет.
+            IsReversingActive = !IsFirstPerson && !intent.walkMode &&
+                                movementControl.z < -0.01f &&
+                                Mathf.Abs(movementControl.x) <= 0.01f;
+
+            // После реверса автоповорот камеры остаётся заблокированным
+            // ещё 0.5 секунды — иначе камера доворачивается уже после остановки.
+            if (IsReversingActive)
+                _reverseLookTimer = 0.5f;
+            else if (_reverseLookTimer > 0f)
+                _reverseLookTimer -= dt;
+
+            // Отпуск кнопки назад — мгновенная безынерционная остановка.
+            bool reverseInput = !IsFirstPerson && movementControl.z < -0.01f;
+            if (_wasReversing && !reverseInput)
+            {
+                _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
+            }
+            _wasReversing = reverseInput;
+
             // 0. Скорость
             CalculateSpeed();
 
@@ -220,8 +253,19 @@ namespace Core.Character.Controllers
         }
         
         
+        private bool _wasReverseInput;
+
         private void StopMovement(MovementIntent intent, float dt)
         {
+            // Отпустили S — мгновенная остановка без инерции: реверс не должен
+            // «докатываться», как обычное торможение с отпущенным газом.
+            bool hasReverseNow = intent.moveRun.z < -0.01f || intent.moveWalk.z < -0.01f;
+            if (_wasReverseInput && !hasReverseNow)
+            {
+                _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
+            }
+            _wasReverseInput = hasReverseNow;
+
             MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt, IsFirstPerson || intent.walkMode);
             return;
             

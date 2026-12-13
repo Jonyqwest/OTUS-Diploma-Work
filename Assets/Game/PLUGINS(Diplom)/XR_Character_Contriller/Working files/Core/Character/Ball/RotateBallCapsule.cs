@@ -39,6 +39,11 @@ public class RotateBallCapsule : MonoBehaviour
             ? SpeedDirection.normalized
             : OrientalDirection;
 
+        // Движение назад: модель не разворачивается лицом к камере — корпус
+        // остаётся по взгляду, иначе камера доворачивается и показывает лицо.
+        if (Vector3.Dot(speedDirNormalized, OrientalDirection) < 0f)
+            speedRatio = 0f;
+
         // При низкой скорости используем Orientation,
         // при высокой плавно поворачиваемся по направлению скорости.
         Vector3 targetDirection = Vector3.Lerp(

@@ -129,9 +129,13 @@ public class ThirdPersonMode : ICameraMode
             return;
         }
 
-        // В режиме ходьбы взгляд управляется только мышью: автовозврат камеры
-        // по направлению движения выключен, иначе стрейфы идут по дуге.
-        if (_characterController != null && _characterController.WalkModeActive)
+        // В режиме ходьбы, в полёте и при движении назад взгляд управляется
+        // только мышью: автовозврат камеры выключен — иначе стрейфы идут по дуге,
+        // прыжок дезориентирует, а при реверсе камера разворачивается к лицу.
+        if (_characterController != null &&
+            (_characterController.WalkModeActive ||
+             _characterController.ReverseLookBlock ||
+             !_characterController.IsGrounded))
             return;
 
         // 1) Берём forward направления движения (из сферы)
