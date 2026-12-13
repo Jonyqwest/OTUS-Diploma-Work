@@ -25,15 +25,20 @@ public class JumpModule
 
     private Vector3 _orientation = Vector3.forward;
     private float _minAirSpeed;
+    private float _steeringAuthority = 1f;
+    private float _airControl = 1f;
 
     /// <param name="orientation">Ориентация персонажа (ввод в воздухе поворачивается по ней).</param>
-    /// <param name="minAirSpeed">Минимальная горизонтальная скорость доруливания (для прыжка с места).</param>
-    public void Tick(MovementIntent intent, float dt, Vector3 orientation, float minAirSpeed)
+    /// <param name="minAirSpeed">Скорость шага: для прыжка с места движение идёт как при шаге.</param>
+    /// <param name="steeringAuthority">Степень доруливания в полёте: 0 — никакого управления, 1 — полное.</param>
+    public void Tick(MovementIntent intent, float dt, Vector3 orientation, float minAirSpeed, float steeringAuthority = 1f, float airControl = 1f)
     {
         if (state.phase == JumpPhase.Grounded)
             return;
         _orientation = orientation;
         _minAirSpeed = minAirSpeed;
+        _steeringAuthority = Mathf.Clamp01(steeringAuthority);
+        _airControl = Mathf.Clamp01(airControl);
         ApplyJumpForce(intent, dt);
     }
 
@@ -139,28 +144,45 @@ public class JumpModule
     {
         Vector3 lockedHor = new Vector3(state.lockedDirection.x, 0f, state.lockedDirection.z);
 
-        // В прыжке действует только продольный газ/реверс; A/D остаются поворотом,
-        // а не скрытой командой бокового перемещения.
-        Vector3 input = new Vector3(0f, 0f, intent.moveRun.z);
-        Vector3 desired;
-        if (input.sqrMagnitude > 0.0001f && _orientation.sqrMagnitude > 0.0001f)
+        // Весь вектор ввода (вперёд/назад/вбок) доруливает относительно взгляда.
+        Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
+            ? intent.moveRun
+            : intent.moveWalk;
+        Vector3 input = new Vector3(control.x, 0f, control.z);
+
+        if (_steeringAuthority <= 0f || input.sqrMagnitude <= 0.0001f || _orientation.sqrMagnitude <= 0.0001f)
         {
-            Vector3 orient = new Vector3(_orientation.x, 0f, _orientation.z);
-            Vector3 worldDir = Quaternion.LookRotation(orient.sqrMagnitude > 0.0001f ? orient : Vector3.forward) * Vector3.ClampMagnitude(input, 1f);
-            // сохраняем скорость прыжка, меняем только направление
-            float speed = Mathf.Max(lockedHor.magnitude, _minAirSpeed);
-            desired = worldDir * speed;
+            // Управление выключено или ввода нет — летим строго по инерции.
+            rb.linearVelocity = new Vector3(lockedHor.x, rb.linearVelocity.y, lockedHor.z);
+            return;
+        }
+
+        Vector3 orient = new Vector3(_orientation.x, 0f, _orientation.z);
+        Vector3 worldDir = Quaternion.LookRotation(orient) * Vector3.ClampMagnitude(input, 1f);
+
+        Vector3 desired;
+        if (lockedHor.magnitude <= _minAirSpeed)
+        {
+            // Прыжок с места: движение как при шаге во все стороны одинаково,
+            // скорость пропорциональна власти.
+            desired = worldDir * (_minAirSpeed * _steeringAuthority);
         }
         else
         {
-            // нет ввода — летим по инерции
-            desired = lockedHor;
+            // На скорости: оруливаем инерцией — поворачиваем вектор скорости
+            // к вводу. Полная власть (1) = 180°/сек, пропорционально ниже.
+            float turnRate = 180f * _steeringAuthority * Mathf.Deg2Rad;
+            desired = Vector3.RotateTowards(
+                lockedHor,
+                worldDir.normalized * lockedHor.magnitude,
+                turnRate * dt,
+                0f
+            );
         }
 
         //вектор c учетом доруливания
-        Vector3 velocity = Vector3.Lerp(lockedHor, desired, currentProfile.airControl);
+        Vector3 velocity = Vector3.Lerp(lockedHor, desired, _airControl);
 
-       
         //применяем как смещение
         rb.linearVelocity = new Vector3( velocity.x, rb.linearVelocity.y, velocity.z);
     }

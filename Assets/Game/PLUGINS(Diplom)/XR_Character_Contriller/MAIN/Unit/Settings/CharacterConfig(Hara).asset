@@ -18,6 +18,7 @@ MonoBehaviour:
   reverseBrakeDecel: 33.3
   steeringSpeed: 35
   steeringSpeedAtMaxRun: 100
+  airControl: 1
   maxFlySpeed: 40
   moveWalke: 3
   maxTurnSpeed: 30
@@ -29,6 +30,7 @@ MonoBehaviour:
   velocitySteerMaxBlend: 1
   autoLookTurnSpeed: 45
   reverseEngageSpeedMultiplier: 3
+  airSteeringAuthority: 1
   jumpForce: 8
   boostMultiplier: 2
   verticalBoostMultiplier: 1.5

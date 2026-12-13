@@ -16,6 +16,9 @@ public class BallCharacterConfig : ScriptableObject
     public float steeringSpeed = 35f;
     [Tooltip("Манёвренность: скорость поворота корпуса на максимальной скорости, градусов/сек.")]
     public float steeringSpeedAtMaxRun = 17.5f;
+    [Tooltip("Доруливание в прыжке: плавность перетекания скорости к вводу, 0–1.")]
+    [Range(0f, 1f)]
+    public float airControl = 1f;
 
     [Header("Advanced — тонкая настройка")]
     [Tooltip("Скорость полета.")]
@@ -45,6 +48,9 @@ public class BallCharacterConfig : ScriptableObject
     public float autoLookTurnSpeed = 45f;
     [Tooltip("Реверс включается только когда скорость вперёд ниже этого множителя от шаговой.")]
     public float reverseEngageSpeedMultiplier = 3f;
+    [Tooltip("Степень доруливания в прыжке: 0 — никакого управления в полёте, 1 — полное.")]
+    [Range(0f, 1f)]
+    public float airSteeringAuthority = 1f;
     // public float minTurnSpeed = 0.1f;   // скорость поворота персонажа за взлдядом юзера на большой скорости
 
     [Header("Jump / Boost")]

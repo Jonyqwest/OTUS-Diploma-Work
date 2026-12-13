@@ -482,7 +482,21 @@ namespace Core.Character.Controllers
                 _jumpMod.TryStartJump(intent, Runtime.characterConfig.jumpForce, _currentJumpProfile);
                 JumpStarted?.Invoke();
             }
-            _jumpMod.Tick(intent, dt, Orientation, Runtime.characterConfig.maxWalkSpeed);
+            // Доруливание в прыжке идёт относительно взгляда (LookPivot),
+            // а не корпуса: повернул голову — прыгаешь/летишь туда.
+            Vector3 jumpLook = intent.viewDirection;
+            jumpLook.y = 0f;
+            if (jumpLook.sqrMagnitude < 0.0001f)
+                jumpLook = Orientation;
+
+            _jumpMod.Tick(
+                intent,
+                dt,
+                jumpLook,
+                Runtime.characterConfig.maxWalkSpeed,
+                Runtime.characterConfig.airSteeringAuthority,
+                Runtime.characterConfig.airControl
+            );
 
         }
         
