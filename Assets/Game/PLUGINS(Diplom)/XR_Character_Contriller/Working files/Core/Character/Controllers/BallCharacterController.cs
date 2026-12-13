@@ -1,6 +1,7 @@
 using System;
 using Core.Character.Animation;
 using Core.Character.Events;
+using Core.Character.Spectator;
 using Core.Character.States;
 using Core.Input.Interfaces;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace Core.Character.Controllers
     {
         //[Header("runtime.characterConfig")]
         public RunTimeConfigurator Runtime;
+        public CharacterContext Context => _context;
         private CharacterContext _context;
 
         [Header("Facade / Camera")]
@@ -31,11 +33,13 @@ namespace Core.Character.Controllers
         public void OnUnpossessed()
         {
             enabled = false;
-            if (_rb != null)
+            if (_rb)
             {
                 _rb.linearVelocity = Vector3.zero;
                 _rb.angularVelocity = Vector3.zero;
             }
+            if (CurrentState == CharacterState.Flight)
+                ExitFlightState();
         }
 
         public enum CharacterState
@@ -94,14 +98,18 @@ namespace Core.Character.Controllers
         
         [Header("Physics")] 
         // private Transform _rig;
+        public Rigidbody Rigidbody => _rb;
         private Rigidbody _rb;
-        private Vector3 _lastPosition;
+
+        
+        
         private SphereCollider _sphereCollider;
 
         private Vector3 _lockedOrientation;
         private bool _wasFreeLookLastFrame = false;
 
         private JumpModule _jumpMod;
+        public GroundModule GroundMod;
         private GroundModule _groundMod;
 
         private int _jumpCount = 0;
@@ -118,9 +126,14 @@ namespace Core.Character.Controllers
         private Vector3 _locomotionWorldDirection;
         private float _walkSpeed => Runtime.characterConfig.maxWalkSpeed;
 
-        
+        private RunControllModule _runControll;
+        private JumpControllModule _jumpControll;
         private void Awake()
         {
+            //разворачиваем модули
+            _runControll = new (this);
+            _jumpControll = new(this);
+            
             // _rig = transform.parent;
 
             _context = new CharacterContext(transform);
@@ -130,9 +143,6 @@ namespace Core.Character.Controllers
                 _rb = _context.Ball.GetComponent<Rigidbody>();
             } 
             _rb.centerOfMass = Vector3.zero; // Центр масс строго в центре сферы!
-            
-
-            _lastPosition = _rb.position;
 
             if (!_sphereCollider) _sphereCollider = GetComponent<SphereCollider>();
 
@@ -219,7 +229,7 @@ namespace Core.Character.Controllers
 
             if (control.z > 0.01f)
             {
-                Vector3 moveDirection = GetMoveDirection(
+                Vector3 moveDirection = DirectionUtility.GetMoveDirection(
                     Orientation,
                     control,
                     out _
@@ -242,11 +252,20 @@ namespace Core.Character.Controllers
             }
             _locomotionWorldDirection.y = 0f;
 
-            // 2. Перемещение
-            RunMovement(intent, dt);
+            if (CurrentState == CharacterState.Flight)
+            {
+                // 2. Свободное парение: отдельная модель движения, земные слои не нужны.
+                RunFlight(intent, dt);
+                _locomotionWorldDirection = _speed.speedHorVector;
+            }
+            else
+            {
+                // 2. Перемещение
+                RunMovement(intent, dt);
 
-            // 3. Остановка
-            StopMovement(intent, dt);
+                // 3. Остановка
+                StopMovement(intent, dt);
+            }
             
             // 4. Прыжек
             Jump(ref intent, dt);
@@ -266,230 +285,13 @@ namespace Core.Character.Controllers
             }
             _wasReverseInput = hasReverseNow;
 
-            MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt, IsFirstPerson || intent.walkMode);
-            return;
-            
-            if (intent.moveRun.sqrMagnitude > 0.0001f && _speed.SpeedHorMagnitude <= Runtime.characterConfig.maxWalkSpeed) return;
-            
-            if (_speed.SpeedHorMagnitude < _walkSpeed)
-            {
-                Runtime.SetWalkMode();
-                //при шаге останавливаемся если отпущены кнопки перемешения
-                if (intent.moveWalk.magnitude < 0.01f){
-                    _rb.linearVelocity = new Vector3(0, _speed.speedVector.y, 0);
-                }
-            }
-            else
-            { 
-                //при беге останавливаемся если не жмем вперед
-                if (intent.moveRun.z > 0) return;
-                
-                _speed.speedHorVector = Vector3.Lerp(_speed.speedHorVector, _speed.speedHorVector.normalized * _walkSpeed, dt * 4f); // 4f = скорость "успокоения"
-                _rb.linearVelocity = new Vector3(_speed.speedHorVector.x, _speed.speedVector.y, _speed.speedHorVector.z);
-                _rb.angularVelocity = Vector3.Lerp(_rb.angularVelocity, Vector3.zero, dt * 10f);
-            }
+            MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt, IsFirstPerson || intent.walkMode); 
         }
 
 
         public void RunMovement(MovementIntent intent, float dt)
         {
-            //ограничиваем по скорости (только горизонталь, вертикаль не трогаем — иначе подскоки/зависания)
-            if (_speed.SpeedHorMagnitude > Runtime.characterConfig.maxRunSpeed)
-            {
-                Vector3 clampedHor = _speed.speedHorVector.normalized * Runtime.characterConfig.maxRunSpeed;
-                _rb.linearVelocity = new Vector3(clampedHor.x, _rb.linearVelocity.y, clampedHor.z);
-            }
-
-
-            //─── СЛОЙ 1: Позиционирование(низкие скорости) ───
-            bool hasWalkInput = IsFirstPerson || intent.walkMode
-                ? intent.moveWalk.sqrMagnitude > 0.0001f
-                : Mathf.Abs(intent.moveWalk.z) > 0.01f;
-            if (hasWalkInput)
-            {
-                Runtime.SetWalkMode();
-                Vector3 worldMoveDir = IsFirstPerson || intent.walkMode
-                    ? Quaternion.LookRotation(Orientation) * intent.moveWalk
-                    : Orientation.normalized * Mathf.Clamp(intent.moveWalk.z, -1f, 1f);
-                float blendForceSpeed;
-
-                if (intent.walkMode)
-                    blendForceSpeed = 1;
-                else
-                    blendForceSpeed = 1 - Mathf.Clamp01(_speed.SpeedHorMagnitude / Runtime.characterConfig.moveWalke);
-
-                
-                bool hasRunInput = intent.moveRun.sqrMagnitude > 0.0001f;
-                Vector3 deltaWW;
-
-                if (hasRunInput)
-                {
-                    deltaWW = worldMoveDir * (Runtime.characterConfig.maxWalkSpeed * dt * blendForceSpeed);
-                    _rb.MovePosition(_rb.position + deltaWW);
-                }
-                else
-                {
-                    Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-                    Vector3 walkVelocity = worldMoveDir * Runtime.characterConfig.maxWalkSpeed;
-                    Vector3 newHor = Vector3.Lerp(currentHor, walkVelocity, blendForceSpeed);
-                    _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
-                    deltaWW = newHor * dt;
-                }
-
-                //для VR смещаем голову
-                if (DeviceDetectUtility.VrIsAvailable()  & !intent.walkMode)
-                {
-                    bool isRun = intent.moveRun.sqrMagnitude > 0.0001f || _speed.SpeedHorSqrMagnitude > Runtime.characterConfig.maxWalkSpeed;
-                    //если не бежим голова главная
-                    if(!isRun)
-                        deltaWW = _rb.position - _lastPosition;
-                    // иначе голова следует за телом
-                    deltaWW.y = 0;
-                    _context.GetHead().parent.position += -deltaWW;
-                }
-            }
-
-            // ─── СЛОЙ 2: Смешанное направление силы и рулевой поворот ───
-            Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
-                ? intent.moveRun
-                : intent.moveWalk;
-            float throttle = Mathf.Clamp(control.z, -1f, 1f);
-
-            if (intent.walkMode)
-            {
-                // Режим ходьбы: только позиционный слой 1, физическая сила не нужна.
-            }
-            else if (IsFirstPerson)
-            {
-                // От первого лица — классический FPS: весь вектор ввода (стрейф + вперёд/назад)
-                // создаёт силу в пространстве взгляда. Без рулевой модели и реверс-шага.
-                if (control.sqrMagnitude > 0.0001f)
-                {
-                    Runtime.SetRunMode();
-
-                    Vector3 forceDirection = GetMoveDirection(
-                        Orientation,
-                        control,
-                        out float inputMagnitude,
-                        allowReverse: true
-                    );
-
-                    if (forceDirection.sqrMagnitude > 0.0001f)
-                    {
-                        float speedAlongForce = Vector3.Dot(_speed.speedHorVector, forceDirection);
-                        float startCurveRange = Runtime.characterConfig.maxWalkSpeed * 2f;
-                        float forceMultiplier = 1f;
-
-                        if (speedAlongForce > 0.5f && startCurveRange > 0.01f)
-                        {
-                            float normalizedProjectedSpeed = Mathf.Clamp01(speedAlongForce / startCurveRange);
-                            forceMultiplier = Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
-                        }
-
-                        Vector3 force = forceDirection * (Runtime.characterConfig.acceleration * inputMagnitude * forceMultiplier);
-                        _rb.AddForce(force, ForceMode.Acceleration);
-                    }
-                }
-            }
-            else if (throttle < -0.01f)
-            {
-                float forwardSpeed = Vector3.Dot(_speed.speedHorVector, Orientation.normalized);
-                float reverseEngageSpeed = _walkSpeed * Runtime.characterConfig.reverseEngageSpeedMultiplier;
-
-                if (forwardSpeed > reverseEngageSpeed)
-                {
-                    // S на большой скорости — честное физическое торможение против скорости.
-                    Runtime.SetRunMode();
-
-                    Vector3 horizontalVelocity = new Vector3(
-                        _rb.linearVelocity.x,
-                        0f,
-                        _rb.linearVelocity.z
-                    );
-
-                    if (horizontalVelocity.sqrMagnitude > 0.0001f)
-                    {
-                        Vector3 brakeDirection = horizontalVelocity.normalized;
-                        _rb.AddForce(
-                            -brakeDirection * (Runtime.characterConfig.reverseBrakeDecel * _rb.mass),
-                            ForceMode.Force
-                        );
-                    }
-                }
-                else
-                {
-                    // Ниже двойной шаговой скорости — обычный реверс: шаг назад вдоль корпуса.
-                    Runtime.SetWalkMode();
-
-                    Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-                    Vector3 backwardVelocity = -Orientation.normalized * (_walkSpeed * -throttle);
-                    Vector3 newHor = Vector3.MoveTowards(
-                        currentHor,
-                        backwardVelocity,
-                        MovementUtil.coastDecel * dt
-                    );
-                    _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
-                }
-            }
-            else if (throttle > 0.01f)
-            {
-                Runtime.SetRunMode();
-
-                // Диагональ создаёт смешанную силу: персонаж меняет курс,
-                // не дожидаясь мгновенного разворота корпуса.
-                Vector3 forceDirection = GetMoveDirection(
-                    Orientation,
-                    control,
-                    out float inputMagnitude
-                );
-                if (forceDirection.sqrMagnitude < 0.0001f)
-                    forceDirection = Orientation.normalized;
-
-                float forceThrottle = Mathf.Clamp01(control.z);
-                float speedAlongForce = Vector3.Dot(_speed.speedHorVector, forceDirection);
-                // Кривая разгона нормируется на скорость ходьбы, а не на maxRunSpeed:
-                // старт всегда бодрый, сколь бы высокий максимум ни был задан.
-                float startCurveRange = Runtime.characterConfig.maxWalkSpeed * 2f;
-                float forceMultiplier = 1f;
-
-                if (speedAlongForce > 0.5f && startCurveRange > 0.01f)
-                {
-                    float normalizedProjectedSpeed = Mathf.Clamp01(speedAlongForce / startCurveRange);
-                    forceMultiplier = Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
-                }
-
-                Vector3 force = forceDirection * (Runtime.characterConfig.acceleration * forceThrottle * forceMultiplier);
-                _rb.AddForce(force, ForceMode.Acceleration);
-            }
-            else if (!intent.walkMode && _groundMod.IsGrounded &&
-                     Mathf.Abs(control.x) > 0.01f &&
-                     _speed.SpeedHorMagnitude > _walkSpeed)
-            {
-                // Доруливание на скорости: боковая ось немного выставляет траекторию,
-                // пока персонаж естественно теряет общую скорость в StopMovement.
-                float sideInput = Mathf.Clamp(control.x, -1f, 1f);
-                Vector3 travelDirection = _speed.speedHorVector.normalized;
-                Vector3 sideDirection = Quaternion.AngleAxis(-90f, Vector3.up) * travelDirection;
-                Vector3 desiredSide = sideDirection * sideInput;
-                if (desiredSide.sqrMagnitude > 0.0001f)
-                {
-                    float lateralSpeedAlongDesired = Vector3.Dot(_speed.speedHorVector, desiredSide.normalized);
-                    float availableLateralSpeed = Runtime.characterConfig.steeringCoastMaxLateralSpeed -
-                                                  Mathf.Max(0f, lateralSpeedAlongDesired);
-                    if (availableLateralSpeed > 0f)
-                    {
-                        float lateralAcceleration = Mathf.Min(
-                            Runtime.characterConfig.steeringCoastLateralAcceleration * Mathf.Abs(sideInput),
-                            availableLateralSpeed / dt
-                        );
-                        _rb.AddForce(desiredSide.normalized * lateralAcceleration, ForceMode.Acceleration);
-                    }
-                }
-            }
-            // Чистый A/D без инерции не создаёт силу перемещения.
-
-            // физическая позиция, а не transform (при интерполяции transform — сглаженная, «кадровая»)
-            _lastPosition = _rb.position;
+            _runControll.Run(intent,dt);
         }
 
         private void CalculateSpeed()
@@ -505,26 +307,38 @@ namespace Core.Character.Controllers
             if (_groundMod.State.justLanded)
             {
                 _jumpMod.OnGrounded();
+                if (CurrentState == CharacterState.Flight)
+                    ExitFlightState();
                 JumpEnded?.Invoke();
             }
 
-            //прыжок - используем bump detection
-            if (intent.JumpPressedDequeue()
-                & _groundMod.CanJump())
-            { 
-                _jumpMod.OnGrounded();
-                if (_speed.SpeedHorMagnitude < Runtime.characterConfig.moveWalke)
+            if (intent.JumpPressedDequeue())
+            {
+                if (CurrentState == CharacterState.Flight)
                 {
-                    //Debug.Log("прыжек Upp");
-                    _currentJumpProfile = Runtime.jumpVerticalProfile;
+                    // Повторный прыжок в парении — выходим из полёта.
+                    ExitFlightState();
+                }
+                else if (!_groundMod.CanJump())
+                {
+                    // Второй прыжок в воздухе — свободное парение.
+                    EnterFlightState();
                 }
                 else
                 {
-                    //Debug.Log("прыжек Forvard");
-                    _currentJumpProfile = Runtime.jumpHorizontalProfile;
+                    // Обычный прыжок с земли.
+                    _jumpMod.OnGrounded();
+                    if (_speed.SpeedHorMagnitude < Runtime.characterConfig.moveWalke)
+                    {
+                        _currentJumpProfile = Runtime.jumpVerticalProfile;
+                    }
+                    else
+                    {
+                        _currentJumpProfile = Runtime.jumpHorizontalProfile;
+                    }
+                    _jumpMod.TryStartJump(intent, Runtime.characterConfig.jumpForce, _currentJumpProfile);
+                    JumpStarted?.Invoke();
                 }
-                _jumpMod.TryStartJump(intent, Runtime.characterConfig.jumpForce, _currentJumpProfile);
-                JumpStarted?.Invoke();
             }
             // Доруливание в прыжке идёт относительно взгляда (LookPivot),
             // а не корпуса: повернул голову — прыгаешь/летишь туда.
@@ -533,58 +347,21 @@ namespace Core.Character.Controllers
             if (jumpLook.sqrMagnitude < 0.0001f)
                 jumpLook = Orientation;
 
-            _jumpMod.Tick(
-                intent,
-                dt,
-                jumpLook,
-                Runtime.characterConfig.maxWalkSpeed,
-                Runtime.characterConfig.airSteeringAuthority,
-                Runtime.characterConfig.airControl
-            );
+            if (CurrentState != CharacterState.Flight)
+            {
+                _jumpMod.Tick(
+                    intent,
+                    dt,
+                    jumpLook,
+                    Runtime.characterConfig.maxWalkSpeed,
+                    Runtime.characterConfig.airSteeringAuthority,
+                    Runtime.characterConfig.airControl
+                );
+            }
 
         }
         
         
-
-        //private void UpdateControlDirection(MovementIntent intent)
-        //{ 
-        //    // ─── Определяем целевое направление движения ───
-        //    Vector3 targetDirection;
-
-        //    if (intent.freeLook)
-        //    {
-        //        // 🔒 Free Look: фиксируем направление ПРИ ПЕРЕХОДЕ В РЕЖИМ
-        //        if (!isDirectionLocked)
-        //        {
-        //            // Запоминаем текущее направление взгляда как направление движения
-        //            lockedMoveDirection = intent.look.normalized;
-        //            isDirectionLocked = true;
-        //        }
-        //        targetDirection = lockedMoveDirection;
-        //    }
-        //    else
-        //    {
-        //        // 🔓 Обычный режим: следуем за взглядом
-        //        isDirectionLocked = false;
-        //        targetDirection = intent.look.normalized;
-        //    }
-
-        //    // ─── ПЛАВНЫЙ ПОВОРОТ к целевому направлению ───
-        //    // Важно: даже в Free Look поворот должен быть плавным (иначе рывок при входе)
-        //    float turnSpeed = runtime.characterConfig.maxTurnSpeed;
-
-        //    // На высоких скоростях поворот МЕДЛЕННЕЕ (сохраняем физику)
-        //    float horizontalSpeed = new Vector3(rb.velocity.x, 0, rb.velocity.z).magnitude;
-        //    float speedFactor = 1f - Mathf.Clamp01(horizontalSpeed / runtime.characterConfig.maxFlySpeed);
-        //    turnSpeed *= Mathf.Lerp(runtime.characterConfig.minTurnSpeed, 1f, speedFactor);
-
-        //    controlDirection = Vector3.RotateTowards(
-        //        controlDirection,
-        //        targetDirection,
-        //        turnSpeed * Time.fixedDeltaTime,
-        //        0f
-        //    ).normalized;
-        //}
 
         private void HandleJump(MovementIntent intent)
         {
@@ -645,10 +422,54 @@ namespace Core.Character.Controllers
         {
             CurrentState = CharacterState.Flight;
 
-            _rb.linearDamping = Runtime.characterConfig.flightDrag;
+            // Свободное парение: гравитация выключена, вертикаль обнуляем,
+            // чтобы персонаж завис на месте, а не падал.
+            _rb.useGravity = false;
+            _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            _rb.linearDamping = 0f;
+        }
 
-            // вертикальную скорость НЕ трогаем
-            // это важно для ощущения прыжка с обрыва
+        private void ExitFlightState()
+        {
+            CurrentState = CharacterState.Grounded;
+
+            _rb.useGravity = true;
+            Runtime.SetRunMode();
+        }
+
+        private void RunFlight(MovementIntent intent, float dt)
+        {
+            // Парение относительно взгляда (LookPivot): WASD двигает по взгляду,
+            // вперёд летит туда, куда смотрим (включая вверх/вниз по наклону).
+            Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
+                ? intent.moveRun
+                : intent.moveWalk;
+
+            Vector3 forward = intent.viewDirection;
+            if (forward.sqrMagnitude < 0.0001f)
+                forward = Orientation;
+            forward.Normalize();
+
+            Vector3 flatForward = new Vector3(forward.x, 0f, forward.z);
+            if (flatForward.sqrMagnitude < 0.0001f)
+                flatForward = Vector3.forward;
+            Vector3 right = Quaternion.AngleAxis(90f, Vector3.up) * flatForward.normalized;
+
+            Vector3 desired = forward * Mathf.Clamp(control.z, -1f, 1f)
+                            + right * Mathf.Clamp(control.x, -1f, 1f);
+
+            // Space/прыжок — вверх, Ctrl — вниз.
+            if (intent.jumpHeld) desired += Vector3.up;
+            if (intent.slide) desired -= Vector3.up;
+
+            desired = Vector3.ClampMagnitude(desired, 1f) * Runtime.characterConfig.maxFlySpeed;
+
+            // Плавное перетекание скорости к желаемой: без рывков и без инерции на отпускании.
+            _rb.linearVelocity = Vector3.Lerp(
+                _rb.linearVelocity,
+                desired,
+                1f - Mathf.Exp(-4f * dt)
+            );
         }
 
         
@@ -687,23 +508,7 @@ namespace Core.Character.Controllers
             );
         }
 
-        private static Vector3 GetMoveDirection(Vector3 viewDirection, Vector3 control, out float inputMagnitude, bool allowReverse = false)
-        {
-            Vector3 forward = viewDirection;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.0001f)
-                forward = Vector3.forward;
-            forward.Normalize();
-
-            float z = allowReverse ? Mathf.Clamp(control.z, -1f, 1f) : Mathf.Clamp01(control.z);
-            Vector3 right = Quaternion.AngleAxis(90f, Vector3.up) * forward;
-            Vector3 input = right * control.x + forward * z;
-            input.y = 0f;
-
-            float rawMagnitude = input.magnitude;
-            inputMagnitude = Mathf.Clamp01(rawMagnitude);
-            return rawMagnitude > 0.01f ? input / rawMagnitude : Vector3.zero;
-        }
+        
 
         private void UpdateOrientation(MovementIntent intent, float dt)
         {
@@ -766,7 +571,7 @@ namespace Core.Character.Controllers
                 );
 
                 // Диагональная команда задаёт цель курса, а не отдельную боковую силу.
-                Vector3 moveDirection = GetMoveDirection(
+                Vector3 moveDirection = DirectionUtility.GetMoveDirection(
                     Orientation,
                     control,
                     out float inputMagnitude

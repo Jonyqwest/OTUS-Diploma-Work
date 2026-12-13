@@ -1,3 +1,4 @@
+using System;
 using Core.Character.Controllers;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ public class RotateBallCapsule : MonoBehaviour
     [Tooltip("Скорость поворота в градусах в секунду")]
     private float _rotateSpeed = KnownVar.CamController.SpeedRotationCapsulFromOrientation;
 
-    private void Awake()
+    private void Start()
     {
         // Если ссылка не задана в инспекторе, ищем в родителях (в корне PhisicsDriver)
         if (_ballController == null)
@@ -18,6 +19,7 @@ public class RotateBallCapsule : MonoBehaviour
         if (_ballController == null)
             Debug.LogError("[RotateBallCapsule] BallCharacterController не найден ни в инспекторе, ни в родительских объектах!", this);
     }
+
 
     private void Update()
     {

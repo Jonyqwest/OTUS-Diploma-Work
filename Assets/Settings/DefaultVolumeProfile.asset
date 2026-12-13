@@ -1112,10 +1112,10 @@ MonoBehaviour:
     m_Value: 1
   m_CloudPreset:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 4
   densityMultiplier:
     m_OverrideState: 1
-    m_Value: 0.4
+    m_Value: 0.43
   densityCurve:
     m_OverrideState: 1
     m_Value:
@@ -1153,16 +1153,16 @@ MonoBehaviour:
       m_RotationOrder: 4
   shapeFactor:
     m_OverrideState: 1
-    m_Value: 0.9
+    m_Value: 0.641
   shapeScale:
     m_OverrideState: 1
-    m_Value: 5
+    m_Value: 10
   erosionFactor:
     m_OverrideState: 1
     m_Value: 0.8
   erosionScale:
     m_OverrideState: 1
-    m_Value: 107
+    m_Value: 200
   erosionCurve:
     m_OverrideState: 1
     m_Value:
@@ -1244,10 +1244,10 @@ MonoBehaviour:
     m_Value: 200
   bottomAltitude:
     m_OverrideState: 1
-    m_Value: 1200
+    m_Value: 100
   altitudeRange:
     m_OverrideState: 1
-    m_Value: 2000
+    m_Value: 1502.29
   shapeOffset:
     m_OverrideState: 1
     m_Value: {x: 0, y: 0, z: 0}
