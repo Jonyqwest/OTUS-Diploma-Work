@@ -1,0 +1,9 @@
+pyproject.toml
+server/kimi_blender_bridge.egg-info/PKG-INFO
+server/kimi_blender_bridge.egg-info/SOURCES.txt
+server/kimi_blender_bridge.egg-info/dependency_links.txt
+server/kimi_blender_bridge.egg-info/requires.txt
+server/kimi_blender_bridge.egg-info/top_level.txt
+server/kimi_blender_mcp/__init__.py
+server/kimi_blender_mcp/bridge.py
+server/kimi_blender_mcp/server.py

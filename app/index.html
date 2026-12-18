@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sakura — Low Poly Tree</title>
+  <style>
+    :root{color-scheme:light;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#e7e2dc;color:#302824}
+    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}button,a{font:inherit}
+    #viewport{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+    .panel{position:fixed;left:28px;top:28px;width:288px;padding:24px;border:1px solid rgba(76,55,49,.12);border-radius:22px;background:rgba(250,247,243,.89);box-shadow:0 18px 55px rgba(69,47,43,.12);backdrop-filter:blur(18px)}
+    .eyebrow{display:flex;align-items:center;gap:8px;margin-bottom:18px;color:#9c6077;font-size:11px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}.eyebrow:before{content:"";width:20px;height:2px;background:#d77a9e}
+    h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:42px;font-weight:500;line-height:.95;letter-spacing:-.035em}h1 span{display:block;margin-top:8px;color:#a76c80;font-size:23px;font-style:italic;letter-spacing:-.02em}
+    .description{margin:18px 0 20px;color:#71645f;font-size:13px;line-height:1.55}
+    .stats{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px;padding:16px 0;border-top:1px solid #ded5cf;border-bottom:1px solid #ded5cf}.stat:first-child{grid-column:1/-1}.stat b{display:block;color:#3b302c;font-size:23px;font-weight:650;line-height:1.1}.stat:first-child b{color:#b6537b;font-size:34px}.stat span{display:block;margin-top:4px;color:#8b7c75;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+    .actions{display:flex;gap:8px;margin:18px 0 14px}.actions button{flex:1;padding:10px 12px;border:1px solid #d7ccc5;border-radius:10px;background:transparent;color:#554743;cursor:pointer;font-size:12px;font-weight:600}.actions button:hover{background:#fff}.actions button[aria-pressed="true"]{border-color:#b85b7e;background:#f3d9e2;color:#873d5b}
+    .downloads{display:grid;gap:8px}.download{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:11px;background:#3d3230;color:#fff7f3;text-decoration:none;font-size:12px;font-weight:650}.download:after{content:"↓";font-size:16px;font-weight:400}.download.secondary{border:1px solid #d7ccc5;background:transparent;color:#554743}.download:hover{transform:translateY(-1px)}
+    .hint{position:fixed;right:24px;bottom:22px;padding:10px 14px;border-radius:999px;background:rgba(250,247,243,.75);color:#756760;font-size:11px;letter-spacing:.02em;backdrop-filter:blur(12px)}
+    .badge{position:fixed;right:24px;top:24px;padding:8px 12px;border:1px solid rgba(76,55,49,.12);border-radius:999px;background:rgba(250,247,243,.7);color:#8b7c75;font-size:10px;font-weight:700;letter-spacing:.13em}
+    .clean-view .panel,.clean-view .badge,.clean-view .hint{display:none}
+    @media(max-width:700px){.panel{left:14px;top:14px;width:230px;padding:18px}h1{font-size:32px}h1 span{font-size:19px}.description{display:none}.stats{margin-top:16px}.hint{display:none}.badge{right:14px;top:14px}}
+  </style>
+</head>
+<body>
+  <main id="viewport" aria-label="Интерактивная low-poly модель сакуры"></main>
+  <section class="panel" aria-label="Параметры и загрузка модели">
+    <div class="eyebrow">Tree study · 01</div>
+    <h1>Sakura<span>Low Poly</span></h1>
+    <p class="description">Гранёная крона, изогнутый ствол и открытые корни. Статичная модель для игровых сцен.</p>
+    <div class="stats">
+      <div class="stat"><b id="triangle-count">—</b><span>треугольников</span></div>
+      <div class="stat"><b id="mesh-count">—</b><span>меша</span></div>
+      <div class="stat"><b id="vertex-count">—</b><span>вершин с нормалями</span></div>
+    </div>
+    <div class="actions">
+      <button id="reset-view" type="button">Сбросить вид</button>
+      <button id="toggle-wireframe" type="button" aria-pressed="false">Каркас</button>
+    </div>
+    <div class="downloads">
+      <a class="download" href="./assets/sakura-low-poly.glb" download>Скачать GLB · цвета граней</a>
+      <a class="download secondary" href="./assets/sakura-unity-obj.zip" download>Скачать OBJ для Unity</a>
+      <a class="download secondary" href="./assets/sakura-preview.png" download>Скачать PNG-рендер</a>
+    </div>
+  </section>
+  <div class="badge">Y-UP · METRES</div>
+  <div class="hint">ЛКМ — вращение · колесо — масштаб · ПКМ — панорама</div>
+  <script type="module" src="./src/scene.js"></script>
+</body>
+</html>

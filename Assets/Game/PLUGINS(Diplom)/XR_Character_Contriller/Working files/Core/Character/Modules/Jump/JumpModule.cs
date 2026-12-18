@@ -9,6 +9,7 @@ public class JumpModule
 
     private JumpProfile currentProfile;
     private float jumpTimer;
+    private bool _cutApplied;
 
     public JumpModule(Rigidbody rigidbody
         //,float force
@@ -18,6 +19,8 @@ public class JumpModule
         state.phase = JumpPhase.Grounded;
         //strange = force;
     }
+
+    public JumpPhase Phase => state.phase;
 
     // ----------------------------------
     // PUBLIC API
@@ -49,8 +52,14 @@ public class JumpModule
         strange = jumpForce;
         currentProfile = profile;
         jumpTimer = 0f;
-        state.phase = JumpPhase.RisingMin;
-        
+        _cutApplied = false;
+        state.phase = JumpPhase.Rising;
+
+        // Мгновенный импульс вверх (старый вариант): прыжок отвечает сразу,
+        // без плавного разгона через AddForce.
+        rb.AddForce(Vector3.up * jumpForce, ForceMode.VelocityChange);
+        Debug.Log($"[Jump] Start impulse={jumpForce} vy={rb.linearVelocity.y:F2} posY={rb.position.y:F2}");
+
         float forwardPush;
         if (currentProfile.type == JumpType.JumpUp)
             forwardPush = currentProfile.idleForwardPush;
@@ -82,23 +91,26 @@ public class JumpModule
         switch (state.phase)
         {
             case JumpPhase.RisingMin:
-                ApplyGuaranteedRise(dt);
-
-                if (jumpTimer >= currentProfile.minDuration)
-                {
-                    jumpTimer = 0f;
-                    state.phase = JumpPhase.Rising;
-                }
+                // Больше не используется: стартовый импульс мгновенный.
+                state.phase = JumpPhase.Rising;
                 break;
 
             case JumpPhase.Rising:
-                if (!intent.jumpHeld || jumpTimer >= currentProfile.duration)
+                // Ранняя отпуск кнопки — срезаем подъём (классический jump cut):
+                // чем дольше держим, тем выше прыжок, без постоянной силы-«ракеты».
+                if (!intent.jumpHeld && !_cutApplied && rb.linearVelocity.y > 0f)
                 {
-                    state.phase = JumpPhase.Falling;
-                    break;
+                    rb.linearVelocity = new Vector3(
+                        rb.linearVelocity.x,
+                        rb.linearVelocity.y * 0.5f,
+                        rb.linearVelocity.z
+                    );
+                    _cutApplied = true;
                 }
 
-                ApplyVariableRise();
+                // Вершина пройдена — переходим в падение.
+                if (rb.linearVelocity.y <= 0f)
+                    state.phase = JumpPhase.Falling;
                 break;
 
             case JumpPhase.Falling:

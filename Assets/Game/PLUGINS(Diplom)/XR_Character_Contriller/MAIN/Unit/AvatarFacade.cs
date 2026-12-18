@@ -95,7 +95,15 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
         bridge.BindAnimatorFromChildren();
 
         if (ballController != null)
+        {
             bridge.SetStateSource(ballController);
+            // Подписываем мост на JumpStarted/JumpEnded контроллера — иначе
+            // триггеры Jump/Land в аниматоре никогда не выставляются.
+            bridge.SetEventSource(ballController);
+            // События — единственный источник прыжка/приземления, автодетект
+            // по скорости отключаем, чтобы триггеры не дублировались.
+            bridge.AutoDetectJumpLand = false;
+        }
     }
     
 // #if UNITY_EDITOR

@@ -87,6 +87,10 @@ crashlytics-build.properties
 /[Aa]ssets/**/*.blend1
 /[Aa]ssets/**/*.blend1.meta
 
+# Local model backup (over GitHub's 100 MB file limit)
+/Assets/Game/PLUGINS(Diplom)/MY_MODELS/AnghellHara/Models/angel1_backup.fbx
+/Assets/Game/PLUGINS(Diplom)/MY_MODELS/AnghellHara/Models/angel1_backup.fbx.meta
+
 # TouchDesigner generated cache files
 /[Aa]ssets/**/TDImportCache/
 /[Aa]ssets/**/TDImportCache.meta

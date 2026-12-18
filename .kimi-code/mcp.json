@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "kimi-blender-bridge": {
+      "command": "/Users/jaygaura/Documents/UNITY/OTUS-Diploma-Work/blender-mcp-bridge/.venv/bin/python",
+      "args": [
+        "-m",
+        "kimi_blender_mcp.server"
+      ]
+    }
+  }
+}

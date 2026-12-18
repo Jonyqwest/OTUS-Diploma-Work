@@ -1,0 +1,25 @@
+{
+  "name": "Low Poly Sakura",
+  "triangles": 5200,
+  "vertices": 15600,
+  "meshes": 2,
+  "targetTriangles": 5200,
+  "dimensionsMetres": {
+    "x": 9.392030715942383,
+    "y": 8.044982306659222,
+    "z": 9.274785995483398
+  },
+  "upAxis": "Y",
+  "generator": {
+    "seed": 14122026,
+    "triangles": 5200,
+    "woodTriangles": 2416,
+    "blossomClusterTriangles": 2720,
+    "petalAccentTriangles": 64,
+    "clusters": 34
+  },
+  "files": {
+    "glb": "sakura-low-poly.glb — two materials and per-face vertex colors",
+    "obj": "sakura-low-poly.obj + sakura-low-poly.mtl — geometry, normals and two base materials"
+  }
+}

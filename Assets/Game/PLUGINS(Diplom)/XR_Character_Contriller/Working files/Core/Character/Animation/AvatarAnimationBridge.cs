@@ -70,12 +70,14 @@ namespace Core.Character.Animation
         private bool _hasLand;
         private bool _hasActionId;
         private bool _hasAction;
+        private bool _hasJumpPhase;
 
         private Transform _spineBone;
         private Transform _chestBone;
         private Transform _headBone;
         private float _bodyYaw;
         private float _headYaw;
+        private float _diagTimer;
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int MoveXHash = Animator.StringToHash("MoveX");
@@ -87,6 +89,7 @@ namespace Core.Character.Animation
         private static readonly int LandHash = Animator.StringToHash("Land");
         private static readonly int ActionIdHash = Animator.StringToHash("ActionId");
         private static readonly int ActionHash = Animator.StringToHash("Action");
+        private static readonly int JumpPhaseHash = Animator.StringToHash("JumpPhase");
 
         private void Awake()
         {
@@ -185,10 +188,12 @@ namespace Core.Character.Animation
                 case AnimationEventType.Jump:
                     if (_hasJump && _animator != null)
                         _animator.SetTrigger(JumpHash);
+                    Debug.Log($"[Anim] Jump trigger (hasJump={_hasJump}, animator={(_animator != null ? _animator.name : "null")})");
                     break;
                 case AnimationEventType.Land:
                     if (_hasLand && _animator != null)
                         _animator.SetTrigger(LandHash);
+                    Debug.Log($"[Anim] Land trigger (hasLand={_hasLand})");
                     break;
                 case AnimationEventType.Action:
                     if (_animator != null)
@@ -346,12 +351,25 @@ namespace Core.Character.Animation
                 _animator.SetFloat(MoveXHash, _moveX);
             if (_hasMoveZ)
                 _animator.SetFloat(MoveZHash, _moveZ);
+
+            // ВРЕМЕННАЯ ДИАГНОСТИКА
+            _diagTimer += dt;
+            if (_diagTimer >= 1f)
+            {
+                _diagTimer = 0f;
+                Debug.Log($"[BridgeDiag] {name}: animator={_animator.name} ctrl={(_animator.runtimeAnimatorController ? _animator.runtimeAnimatorController.name : "NULL")} Speed={Speed:F2} MoveX={_moveX:F2} MoveZ={_moveZ:F2} hasSpeed={_hasSpeed} hasMoveX={_hasMoveX} stateSource={(_stateSource != null ? "yes" : "no")}");
+            }
             if (_hasVerticalSpeed)
                 _animator.SetFloat(VerticalSpeedHash, VerticalSpeed);
             if (_hasGrounded)
                 _animator.SetBool(GroundedHash, IsGrounded);
             if (_hasFlying)
                 _animator.SetBool(IsFlyingHash, IsFlying);
+
+            // Фаза прыжка: 0 = Grounded, 1 = RisingMin, 2 = Rising, 3 = Falling.
+            // Позволяет аниматору отличать подъём от падения.
+            if (_hasJumpPhase && _stateSource is Controllers.BallCharacterController jumpController)
+                _animator.SetInteger(JumpPhaseHash, (int)jumpController.JumpPhase);
         }
 
         private void CacheParameters()
@@ -366,6 +384,7 @@ namespace Core.Character.Animation
             _hasLand = false;
             _hasActionId = false;
             _hasAction = false;
+            _hasJumpPhase = false;
 
             if (_animator == null)
                 return;
@@ -384,6 +403,7 @@ namespace Core.Character.Animation
                     case "Land": _hasLand = true; break;
                     case "ActionId": _hasActionId = true; break;
                     case "Action": _hasAction = true; break;
+                    case "JumpPhase": _hasJumpPhase = true; break;
                 }
             }
         }

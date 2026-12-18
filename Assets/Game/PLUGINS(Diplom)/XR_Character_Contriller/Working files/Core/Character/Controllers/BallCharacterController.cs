@@ -24,6 +24,9 @@ namespace Core.Character.Controllers
 
         public event Action JumpStarted;
         public event Action JumpEnded;
+
+        /// <summary>Текущая фаза прыжка (для аниматора: подъём/падение).</summary>
+        public JumpPhase JumpPhase => _jumpMod != null ? _jumpMod.Phase : JumpPhase.Grounded;
         
         public void OnPossessed()
         {
@@ -109,7 +112,7 @@ namespace Core.Character.Controllers
         private bool _wasFreeLookLastFrame = false;
 
         private JumpModule _jumpMod;
-        public GroundModule GroundMod;
+        public GroundModule GroundMod => _groundMod;
         private GroundModule _groundMod;
 
         private int _jumpCount = 0;
@@ -128,6 +131,8 @@ namespace Core.Character.Controllers
 
         private RunControllModule _runControll;
         private JumpControllModule _jumpControll;
+        
+        
         private void Awake()
         {
             //разворачиваем модули
@@ -309,6 +314,7 @@ namespace Core.Character.Controllers
                 _jumpMod.OnGrounded();
                 if (CurrentState == CharacterState.Flight)
                     ExitFlightState();
+                Debug.Log($"[Jump] Landed posY={_rb.position.y:F2} vy={_rb.linearVelocity.y:F2}");
                 JumpEnded?.Invoke();
             }
 
