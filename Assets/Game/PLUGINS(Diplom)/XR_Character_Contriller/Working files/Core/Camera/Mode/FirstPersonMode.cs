@@ -20,9 +20,13 @@ public class FirstPersonMode : ICameraMode
     // private Transform cachedAutoLookPivot;
     private Transform cachedHeadPivot;
     private ICameraDevice _device;
-    // private Transform cachedCameraArm;
+    private Transform cachedCameraArm;
     private MovementPivotController movementPivotController;
     private LookPivotController lookPivotController;
+    private FirstPersonSettings config;
+    private Core.Character.Controllers.BallCharacterController characterController;
+    private float divePitch;
+    private float divePitchVelocity;
 
     private Vector3 lastStableForward = Vector3.forward;
 
@@ -35,10 +39,17 @@ public class FirstPersonMode : ICameraMode
     {
         ctx = context;
 
-        // cachedAutoLookPivot = ctx.AutoLook;
         cachedHeadPivot = ctx.HeadPivot;
-        // cachedCameraArm = ctx.Arm;
+        cachedCameraArm = ctx.Arm;
+        if (cachedCameraArm != null)
+            cachedCameraArm.localRotation = Quaternion.identity;
         _device = ctx.Device;
+        config = ctx.Settings != null ? ctx.Settings.firstPersonSettings : null;
+        characterController = ctx.Target != null
+            ? ctx.Target.GetComponentInParent<Core.Character.Controllers.BallCharacterController>()
+            : null;
+        divePitch = 0f;
+        divePitchVelocity = 0f;
         // movementPivotController = ctx.RigRoot.GetComponentInChildren<MovementPivotController>();
         movementPivotController = ctx.MovementPivot.GetComponent<MovementPivotController>();
         lookPivotController = ctx.RigRoot.GetComponentInChildren<LookPivotController>();
@@ -49,6 +60,9 @@ public class FirstPersonMode : ICameraMode
 
     [System.Obsolete]
     public void Exit() {
+        if (cachedCameraArm != null)
+            cachedCameraArm.localRotation = Quaternion.identity;
+
         // Показываем части тела текущего юнита
         ApplyViewMode(false);
     }
@@ -115,6 +129,67 @@ public class FirstPersonMode : ICameraMode
             targetForward = targetForward.normalized;
         movementPivotController.SetMovementForward(targetForward);
         movementPivotController?.Tick(dt);
+        UpdateDiveLook(dt);
+    }
+
+    private void UpdateDiveLook(float dt)
+    {
+        if (cachedCameraArm == null)
+            return;
+
+        bool enabled = config == null || config.VRDiveLookEnabled;
+        float maxPitch = config != null ? config.VRDiveMaxPitch : 75f;
+        float minSpeed = config != null ? config.VRDiveMinSpeed : 1f;
+        float referenceSpeed = config != null ? config.VRDiveReferenceSpeed : 20f;
+        float smoothTime = config != null ? config.VRDivePitchSmoothTime : 0.35f;
+        float targetPitch = 0f;
+
+        bool airborne = characterController != null &&
+                        (characterController.IsFlying || !characterController.IsGrounded);
+        if (enabled && airborne && characterController.Rigidbody != null)
+        {
+            float descentSpeed = -characterController.Rigidbody.linearVelocity.y;
+            if (descentSpeed > minSpeed)
+            {
+                float speedBlend = Mathf.InverseLerp(
+                    minSpeed,
+                    Mathf.Max(minSpeed + 0.01f, referenceSpeed),
+                    descentSpeed);
+                targetPitch = maxPitch * Mathf.SmoothStep(0f, 1f, speedBlend);
+            }
+        }
+
+        divePitch = Mathf.SmoothDampAngle(
+            divePitch,
+            targetPitch,
+            ref divePitchVelocity,
+            Mathf.Max(0.01f, smoothTime),
+            Mathf.Infinity,
+            dt);
+
+        // CameraSystem применит поворот устройства после этого метода. Делаем
+        // это здесь заранее, чтобы взять правую ось камеры текущего кадра.
+        if (cachedHeadPivot != null && _device != null)
+        {
+            cachedHeadPivot.localRotation = _device.HeadRotation;
+            cachedHeadPivot.localPosition = _device.HeadPosition;
+        }
+
+        // Сначала убираем прошлый искусственный наклон, затем поворачиваем
+        // вокруг фактической правой оси камеры. Так yaw мыши/шлема не даёт крена.
+        cachedCameraArm.localRotation = Quaternion.identity;
+        Transform head = lookPivotController != null ? lookPivotController.head : null;
+        if (head == null)
+        {
+            Camera mainCamera = Camera.main;
+            if (mainCamera != null)
+                head = mainCamera.transform;
+        }
+        if (head == null)
+            return;
+
+        cachedCameraArm.rotation =
+            Quaternion.AngleAxis(divePitch, head.right) * cachedCameraArm.rotation;
     }
      
 }
