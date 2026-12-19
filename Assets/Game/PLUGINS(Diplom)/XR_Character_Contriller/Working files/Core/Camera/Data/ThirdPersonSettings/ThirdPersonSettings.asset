@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: ThirdPersonSettings
   m_EditorClassIdentifier: 
   Distance: 8
-  Height: 1
-  SmoothTime: 2.4
+  Height: 0
+  SmoothTime: 1.4
   ReturnSpeed: 2.2
   debugShowOrientationTargetShow: 0
   followHeadSpeed: 1000

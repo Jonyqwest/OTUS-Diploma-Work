@@ -408,13 +408,6 @@ namespace Core.Character.Animation
             if (_hasMoveZ)
                 _animator.SetFloat(MoveZHash, _moveZ);
 
-            // ВРЕМЕННАЯ ДИАГНОСТИКА
-            _diagTimer += dt;
-            if (_diagTimer >= 1f)
-            {
-                _diagTimer = 0f;
-                Debug.Log($"[BridgeDiag] {name}: animator={_animator.name} ctrl={(_animator.runtimeAnimatorController ? _animator.runtimeAnimatorController.name : "NULL")} Speed={Speed:F2} MoveX={_moveX:F2} MoveZ={_moveZ:F2} hasSpeed={_hasSpeed} hasMoveX={_hasMoveX} stateSource={(_stateSource != null ? "yes" : "no")}");
-            }
             if (_hasVerticalSpeed)
                 _animator.SetFloat(VerticalSpeedHash, VerticalSpeed);
             if (_hasGrounded)
