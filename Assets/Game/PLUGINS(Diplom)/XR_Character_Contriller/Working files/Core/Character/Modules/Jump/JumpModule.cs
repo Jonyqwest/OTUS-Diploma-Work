@@ -8,8 +8,10 @@ public class JumpModule
     private JumpState state;
 
     private JumpProfile currentProfile;
+    private const float JumpStartDelay = 0.3f;
     private float jumpTimer;
     private bool _cutApplied;
+    private bool _impulseApplied;
 
     public JumpModule(Rigidbody rigidbody
         //,float force
@@ -53,20 +55,8 @@ public class JumpModule
         currentProfile = profile;
         jumpTimer = 0f;
         _cutApplied = false;
+        _impulseApplied = false;
         state.phase = JumpPhase.Rising;
-
-        // Мгновенный импульс вверх (старый вариант): прыжок отвечает сразу,
-        // без плавного разгона через AddForce.
-        rb.AddForce(Vector3.up * jumpForce, ForceMode.VelocityChange);
-        Debug.Log($"[Jump] Start impulse={jumpForce} vy={rb.linearVelocity.y:F2} posY={rb.position.y:F2}");
-
-        float forwardPush;
-        if (currentProfile.type == JumpType.JumpUp)
-            forwardPush = currentProfile.idleForwardPush;
-        else
-            forwardPush = 0;
-        rb.linearVelocity += rb.transform.forward * forwardPush;
-        
         state.lockedDirection = rb.linearVelocity;
     }
 
@@ -87,6 +77,15 @@ public class JumpModule
             return;
 
         jumpTimer += dt;
+
+        if (!_impulseApplied)
+        {
+            if (jumpTimer < JumpStartDelay)
+                return;
+
+            ApplyStartImpulse();
+            return;
+        }
 
         switch (state.phase)
         {
@@ -118,6 +117,20 @@ public class JumpModule
                 break;
         }
         ApplyHorizontalDirection(intent,dt);
+    }
+
+    private void ApplyStartImpulse()
+    {
+        _impulseApplied = true;
+        rb.AddForce(Vector3.up * strange, ForceMode.VelocityChange);
+
+        float forwardPush = currentProfile.type == JumpType.JumpUp
+            ? currentProfile.idleForwardPush
+            : 0f;
+        rb.linearVelocity += rb.transform.forward * forwardPush;
+        state.lockedDirection = rb.linearVelocity;
+
+        Debug.Log($"[Jump] Start impulse={strange} vy={rb.linearVelocity.y:F2} posY={rb.position.y:F2}");
     }
 
     // ----------------------------------

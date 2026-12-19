@@ -342,7 +342,7 @@ namespace Core.Character.Controllers
                     {
                         _currentJumpProfile = Runtime.jumpHorizontalProfile;
                     }
-                    _jumpMod.TryStartJump(intent, Runtime.characterConfig.jumpForce, _currentJumpProfile);
+                    _jumpMod.TryStartJump(intent,   Runtime.characterConfig.jumpForce , _currentJumpProfile);
                     JumpStarted?.Invoke();
                 }
             }

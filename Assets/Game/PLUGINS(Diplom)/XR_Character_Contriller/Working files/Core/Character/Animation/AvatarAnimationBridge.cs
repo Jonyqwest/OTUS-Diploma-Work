@@ -78,6 +78,8 @@ namespace Core.Character.Animation
         private float _bodyYaw;
         private float _headYaw;
         private float _diagTimer;
+        private float _lastJumpTime = -10f;
+        private float _jumpDebugUntil;
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int MoveXHash = Animator.StringToHash("MoveX");
@@ -90,6 +92,8 @@ namespace Core.Character.Animation
         private static readonly int ActionIdHash = Animator.StringToHash("ActionId");
         private static readonly int ActionHash = Animator.StringToHash("Action");
         private static readonly int JumpPhaseHash = Animator.StringToHash("JumpPhase");
+        private static readonly int JumpStartStateHash = Animator.StringToHash("Base Layer.JumpStart");
+        private static readonly int LocomotionStateHash = Animator.StringToHash("Base Layer.Locomotion");
 
         private void Awake()
         {
@@ -106,6 +110,38 @@ namespace Core.Character.Animation
 
             _lastPosition = transform.position;
             _initialized = true;
+        }
+
+        private void Start()
+        {
+            DisableDuplicateDrivers();
+        }
+
+        private void DisableDuplicateDrivers()
+        {
+            if (_animator == null)
+                return;
+
+            AvatarAnimationBridge[] bridges = FindObjectsOfType<AvatarAnimationBridge>();
+            foreach (AvatarAnimationBridge other in bridges)
+            {
+                if (other == this || other._animator != _animator)
+                    continue;
+
+                // Основной мост — на самом Animator. Внешний мост с тем же
+                // Animator не должен повторно перезапускать состояния.
+                if (transform == _animator.transform)
+                {
+                    other.enabled = false;
+                    Debug.Log($"[Anim] Duplicate bridge disabled: {other.name}");
+                }
+                else if (other.transform == _animator.transform)
+                {
+                    enabled = false;
+                    Debug.Log($"[Anim] Duplicate bridge disabled: {name}");
+                    return;
+                }
+            }
         }
 
         public void SetAnimator(Animator animator)
@@ -186,13 +222,16 @@ namespace Core.Character.Animation
                     IsFlying = false;
                     break;
                 case AnimationEventType.Jump:
-                    if (_hasJump && _animator != null)
-                        _animator.SetTrigger(JumpHash);
-                    Debug.Log($"[Anim] Jump trigger (hasJump={_hasJump}, animator={(_animator != null ? _animator.name : "null")})");
+                    if (Time.time - _lastJumpTime < 0.2f)
+                        break;
+                    _lastJumpTime = Time.time;
+                    _jumpDebugUntil = Time.time + 1f;
+                    if (_animator != null)
+                        _animator.Play(JumpStartStateHash, 0, 0f);
                     break;
                 case AnimationEventType.Land:
-                    if (_hasLand && _animator != null)
-                        _animator.SetTrigger(LandHash);
+                    if (_animator != null)
+                        _animator.Play(LocomotionStateHash, 0, 0f);
                     Debug.Log($"[Anim] Land trigger (hasLand={_hasLand})");
                     break;
                 case AnimationEventType.Action:
@@ -237,7 +276,9 @@ namespace Core.Character.Animation
             if (_stateSource != null && _stateSource.TryGetFlying(out bool flying))
                 SetExternalFlying(flying);
 
-            if (_autoDetectJumpLand)
+            // При подключённых событиях контроллера автодетект дублирует Jump:
+            // после отложенного импульса он перезапускает стартовую анимацию.
+            if (_autoDetectJumpLand && _events == null)
             {
                 if (_prevGrounded && !grounded && VerticalSpeed > _jumpVerticalThreshold)
                     PushEvent(AnimationEventType.Jump);
@@ -250,6 +291,21 @@ namespace Core.Character.Animation
 
             ApplyAnimator(localVelocity, dt);
             ApplyUpperBodyOrientation(dt);
+            LogJumpState();
+        }
+
+        private void LogJumpState()
+        {
+            if (_animator == null || Time.time > _jumpDebugUntil)
+                return;
+
+            AnimatorStateInfo state = _animator.GetCurrentAnimatorStateInfo(0);
+            AnimatorClipInfo[] clips = _animator.GetCurrentAnimatorClipInfo(0);
+            string clipNames = clips.Length == 0
+                ? "NO_CLIPS"
+                : string.Join(",", System.Array.ConvertAll(clips, c =>
+                    c.clip == null ? "NULL" : c.clip.name));
+            Debug.Log($"[JumpState] {name} stateHash={state.shortNameHash} time={state.normalizedTime:F3} clips={clipNames}");
         }
 
         private void ApplyUpperBodyOrientation(float dt)

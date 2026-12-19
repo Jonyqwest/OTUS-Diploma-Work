@@ -72,7 +72,7 @@ namespace Core.Character.Animation.EditorTools
             stateMachine.defaultState = locomotion;
 
             AddAnyStateTransition(stateMachine, jump, "Jump");
-            AddAnyStateTransition(stateMachine, land, "Land");
+            AddAnyStateTransition(stateMachine, locomotion, "Land");
 
             AddFlyingTransition(locomotion, flight, true);
             AddFlyingTransition(flight, locomotion, false);
@@ -181,7 +181,7 @@ namespace Core.Character.Animation.EditorTools
         {
             AnimatorStateTransition transition = stateMachine.AddAnyStateTransition(destination);
             transition.hasExitTime = false;
-            transition.duration = 0.1f;
+            transition.duration = 0f;
             transition.canTransitionToSelf = false;
             transition.AddCondition(AnimatorConditionMode.If, 0f, trigger);
         }
@@ -193,7 +193,7 @@ namespace Core.Character.Animation.EditorTools
         {
             AnimatorStateTransition transition = from.AddTransition(to);
             transition.hasExitTime = false;
-            transition.duration = 0.2f;
+            transition.duration = 0f;
             transition.AddCondition(
                 flying ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, "IsFlying");
         }
@@ -203,7 +203,7 @@ namespace Core.Character.Animation.EditorTools
             AnimatorStateTransition transition = from.AddTransition(to);
             transition.hasExitTime = true;
             transition.exitTime = exitTime;
-            transition.duration = 0.2f;
+            transition.duration = 0f;
         }
 
         private static void AddExitTransition(
@@ -216,7 +216,7 @@ namespace Core.Character.Animation.EditorTools
             AnimatorStateTransition transition = from.AddTransition(to);
             transition.hasExitTime = true;
             transition.exitTime = exitTime;
-            transition.duration = 0.2f;
+            transition.duration = 0f;
             transition.AddCondition(
                 expected ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0f, boolParameter);
         }
