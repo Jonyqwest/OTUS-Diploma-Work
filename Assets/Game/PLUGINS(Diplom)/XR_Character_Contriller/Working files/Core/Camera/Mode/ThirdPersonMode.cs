@@ -114,10 +114,23 @@ public class ThirdPersonMode : ICameraMode
         if (!(ctx.Device is DesktopCameraDevice desktopDevice))
             return;
 
+        float steeringLookYaw = _characterController != null
+            ? _characterController.ConsumeSteeringLookYaw()
+            : 0f;
+
         // bool isMouseIdle = (Time.time - desktopDevice.LastMouseActivityTime_) > settings.IdleMouseTimeout;
         if (desktopDevice.IsMouseEnable)
         {
-            // var targetForward = _device.OrientalRotation * Vector3.forward; 
+            desktopDevice.ResetPitchReturn();
+
+            // A/D поворачивает базу взгляда, а локальный yaw мыши остаётся
+            // относительным доруливанием и потому не сбрасывает поворот персонажа.
+            if (Mathf.Abs(steeringLookYaw) > 0.0001f)
+            {
+                cachedAutoLookPivot.rotation =
+                    Quaternion.AngleAxis(steeringLookYaw, Vector3.up) * cachedAutoLookPivot.rotation;
+            }
+
             var targetForward = _device.OrientalRotation * ctx.AutoLook.forward;
             targetForward.y = 0;
             if (targetForward.sqrMagnitude < 0.0001f)
@@ -136,7 +149,19 @@ public class ThirdPersonMode : ICameraMode
             (_characterController.WalkModeActive ||
              _characterController.ReverseLookBlock ||
              !_characterController.IsGrounded))
+        {
+            desktopDevice.ResetPitchReturn();
             return;
+        }
+
+        float defaultPitch = Mathf.Atan2(
+            settings.Height,
+            Mathf.Max(settings.Distance, 0.01f)) * Mathf.Rad2Deg;
+        desktopDevice.ReturnPitchToDefault(
+            dt,
+            defaultPitch,
+            settings.PitchReturnSpeed,
+            settings.PitchReturnSmoothTime);
 
         // 1) Берём forward направления движения (из сферы)
         Vector3 movementForward = GetForwardFromDebugSphere(

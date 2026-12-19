@@ -57,6 +57,15 @@ namespace Core.Character.Controllers
         public CharacterState CurrentState = CharacterState.Grounded;
 
         public Vector3 Orientation = Vector3.forward;   // ← ТЕКУЩАЯ ОРИЕНТАЦИЯ ПЕРСОНАЖА
+        private float _pendingSteeringLookYaw;
+
+        /// <summary>Поворот курса от A/D, который камера должна добавить к мышиному взгляду.</summary>
+        public float ConsumeSteeringLookYaw()
+        {
+            float yaw = _pendingSteeringLookYaw;
+            _pendingSteeringLookYaw = 0f;
+            return yaw;
+        }
         [Tooltip("От первого лица — классический FPS-контрол (стрейфы A/D, силы в пространстве взгляда), без рулевой модели.")]
         public bool IsFirstPerson;
         [Tooltip("Активен ли сейчас режим ходьбы (C). Камера использует это, чтобы не доворачивать взгляд.")]
@@ -583,6 +592,7 @@ namespace Core.Character.Controllers
                     out float inputMagnitude
                 );
                 bool hasForwardInput = control.z > 0.01f;
+                Vector3 orientationBeforeSteering = Orientation;
 
                 if (!isReversing && hasSteeringInput && hasForwardInput && inputMagnitude > 0.01f)
                 {
@@ -619,6 +629,17 @@ namespace Core.Character.Controllers
 
                 Orientation.y = 0f;
                 Orientation.Normalize();
+
+                // Смешиваем мышь с ручным поворотом только без газа.
+                // На W + A/D прежняя схема стабильнее и не даёт двойного сглаживания.
+                if (!intent.freeLook && hasSteeringInput && !hasForwardInput)
+                {
+                    _pendingSteeringLookYaw += Vector3.SignedAngle(
+                        orientationBeforeSteering,
+                        Orientation,
+                        Vector3.up
+                    );
+                }
             }
             // ─── РЕЖИМ 2: в полете   ───
             else

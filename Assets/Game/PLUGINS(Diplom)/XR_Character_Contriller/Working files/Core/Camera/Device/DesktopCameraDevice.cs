@@ -49,4 +49,27 @@ public class DesktopCameraDevice : ICameraDevice
 
         HeadRotation = Quaternion.Euler(pitch, yaw, 0);
     }
+
+    private float pitchReturnVelocity;
+
+    public void ReturnPitchToDefault(
+        float dt,
+        float targetPitch,
+        float degreesPerSecond,
+        float smoothTime)
+    {
+        pitch = Mathf.SmoothDampAngle(
+            pitch,
+            targetPitch,
+            ref pitchReturnVelocity,
+            smoothTime,
+            degreesPerSecond,
+            dt);
+        HeadRotation = Quaternion.Euler(pitch, yaw, 0f);
+    }
+
+    public void ResetPitchReturn()
+    {
+        pitchReturnVelocity = 0f;
+    }
 }

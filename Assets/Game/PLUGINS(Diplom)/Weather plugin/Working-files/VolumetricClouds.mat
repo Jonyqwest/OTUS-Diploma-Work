@@ -121,7 +121,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _CloudNearPlane: 0.08636438
+    - _CloudNearPlane: 0.16615054
     - _CloudsUpscaleMode: 0
     - _Cull: 2
     - _Cutoff: 0.5
@@ -176,7 +176,7 @@ Material:
     - _SunSize: 0.04
     - _SunSizeConvergence: 5
     - _Surface: 0
-    - _VerticalErosionWindDisplacement: -144.82387
+    - _VerticalErosionWindDisplacement: -0.65833324
     - _VerticalShapeNoiseOffset: 0
     - _VerticalShapeWindDisplacement: 0
     - _WorkflowMode: 1

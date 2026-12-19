@@ -15,6 +15,10 @@ public class ThirdPersonSettings : ScriptableObject
     // public float IdleMouseTimeout = 1.4f;
     [Header("Скорость восстановления")]
     public float ReturnSpeed = .8f;
+    [Header("Максимальная скорость возврата взгляда (град/с)")]
+    public float PitchReturnSpeed = 35f;
+    [Header("Плавность разгона и остановки возврата взгляда (с)")]
+    public float PitchReturnSmoothTime = 0.25f;
 
     [Header("Показать визуально ориентацию камеры")]
     public bool debugShowOrientationTargetShow = false;
