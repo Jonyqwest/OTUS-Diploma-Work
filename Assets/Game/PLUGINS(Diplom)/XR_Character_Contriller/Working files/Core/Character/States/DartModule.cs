@@ -23,6 +23,7 @@ namespace Core.Character.States
 
         private bool wasDartHeld;
         private bool isSliding;
+        private bool slideEndNotified;
         private float slideElapsed;
         private float slideStartSpeed;
         private Vector3 slideDirection;
@@ -33,6 +34,8 @@ namespace Core.Character.States
         public bool IsCrouching { get; private set; }
         public bool IsSliding => isSliding;
         public float CrouchBlend => crouchBlend;
+        public float SlideElapsed => slideElapsed;
+        public float SlideDuration => controller.Runtime.characterConfig.dartSlideDuration;
 
         public DartModule(BallCharacterController controller)
         {
@@ -135,9 +138,11 @@ namespace Core.Character.States
             // (start + walk) / 2 = entry: за то же время проходим ту же дистанцию.
             slideStartSpeed = Mathf.Max(walkSpeed, 2f * entrySpeed - walkSpeed);
             slideElapsed = 0f;
+            slideEndNotified = false;
             isSliding = true;
             IsCrouching = true;
             controller.CurrentState = BallCharacterController.CharacterState.Slide;
+            controller.NotifySlideStarted();
         }
 
         private void TickSlide(MovementIntent intent, float dt, BallCharacterConfig config)
@@ -146,6 +151,15 @@ namespace Core.Character.States
             float duration = Mathf.Max(0.1f, config.dartSlideDuration);
             float progress = Mathf.Clamp01(slideElapsed / duration);
             float speed = Mathf.Lerp(slideStartSpeed, config.maxWalkSpeed, progress);
+
+            float endRequestTime = Mathf.Max(
+                0f,
+                duration - Mathf.Max(0f, config.dartSlideEndLeadTime));
+            if (!slideEndNotified && slideElapsed >= endRequestTime)
+            {
+                slideEndNotified = true;
+                controller.NotifySlideEndRequested();
+            }
 
             Vector3 horizontalVelocity = slideDirection * speed;
             rb.linearVelocity = new Vector3(
@@ -260,8 +274,11 @@ namespace Core.Character.States
 
         private void StopGroundModes()
         {
+            bool cancelSlide = isSliding;
             isSliding = false;
             IsCrouching = false;
+            if (cancelSlide)
+                controller.NotifySlideCancelled();
             if (controller.CurrentState == BallCharacterController.CharacterState.Slide ||
                 controller.CurrentState == BallCharacterController.CharacterState.Dart)
             {

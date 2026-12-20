@@ -10,6 +10,8 @@ public class BallCharacterConfig : ScriptableObject
     public float maxRunSpeed = 15f;             // скорость бега
     [Tooltip("Длительность подката Dart, секунды.")]
     public float dartSlideDuration = 1.5f;
+    [Tooltip("За сколько секунд до конца физики запустить анимацию вставания.")]
+    public float dartSlideEndLeadTime = 0.733f;
     [Tooltip("Сила ускорения, м/с².")]
     public float acceleration = 10f;            // сила ускорения
 

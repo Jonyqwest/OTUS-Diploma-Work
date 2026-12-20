@@ -6,6 +6,9 @@ namespace Core.Character.Events
     {
         event Action JumpStarted;
         event Action JumpEnded;
+        event Action SlideStarted;
+        event Action SlideEndRequested;
+        event Action SlideCancelled;
 
     }
 }

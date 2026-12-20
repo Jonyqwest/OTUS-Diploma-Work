@@ -24,6 +24,13 @@ namespace Core.Character.Controllers
 
         public event Action JumpStarted;
         public event Action JumpEnded;
+        public event Action SlideStarted;
+        public event Action SlideEndRequested;
+        public event Action SlideCancelled;
+
+        internal void NotifySlideStarted() => SlideStarted?.Invoke();
+        internal void NotifySlideEndRequested() => SlideEndRequested?.Invoke();
+        internal void NotifySlideCancelled() => SlideCancelled?.Invoke();
 
         /// <summary>Текущая фаза прыжка (для аниматора: подъём/падение).</summary>
         public JumpPhase JumpPhase => _jumpMod != null ? _jumpMod.Phase : JumpPhase.Grounded;
@@ -87,6 +94,8 @@ namespace Core.Character.Controllers
         public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
         public bool IsCrouching => _dartModule != null && _dartModule.IsCrouching;
         public bool IsSliding => _dartModule != null && _dartModule.IsSliding;
+        public float SlideElapsed => _dartModule != null ? _dartModule.SlideElapsed : 0f;
+        public float SlideDuration => _dartModule != null ? _dartModule.SlideDuration : 0f;
 
         public bool TryGetGrounded(out bool grounded)
         {

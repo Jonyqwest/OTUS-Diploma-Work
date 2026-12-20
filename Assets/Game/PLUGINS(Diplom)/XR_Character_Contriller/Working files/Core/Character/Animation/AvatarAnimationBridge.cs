@@ -94,6 +94,9 @@ namespace Core.Character.Animation
         private static readonly int JumpPhaseHash = Animator.StringToHash("JumpPhase");
         private static readonly int JumpStartStateHash = Animator.StringToHash("Base Layer.JumpStart");
         private static readonly int LocomotionStateHash = Animator.StringToHash("Base Layer.Locomotion");
+        private static readonly int SlideStartTriggerHash = Animator.StringToHash("SlideStart");
+        private static readonly int SlideEndTriggerHash = Animator.StringToHash("SlideEnd");
+        private static readonly int SlideCancelTriggerHash = Animator.StringToHash("SlideCancel");
 
         private void Awake()
         {
@@ -310,7 +313,8 @@ namespace Core.Character.Animation
 
         private void ApplyUpperBodyOrientation(float dt)
         {
-            if (!_upperBodyOrientation || !(_stateSource is Controllers.BallCharacterController controller))
+            if (!_upperBodyOrientation || !(_stateSource is Controllers.BallCharacterController controller) ||
+                controller.IsSliding)
                 return;
 
             Vector3 targetDirection = controller.Orientation;
@@ -470,17 +474,47 @@ namespace Core.Character.Animation
         {
             if (_events == null) return;
             _events.JumpStarted         += HandleJumped;
-            _events.JumpEnded         += HandleLanded;
+            _events.JumpEnded           += HandleLanded;
+            _events.SlideStarted        += HandleSlideStarted;
+            _events.SlideEndRequested   += HandleSlideEndRequested;
+            _events.SlideCancelled      += HandleSlideCancelled;
         }
         
         private void HandleJumped()        => PushEvent(AnimationEventType.Jump);
         private void HandleLanded()        => PushEvent(AnimationEventType.Land);
 
+        private void HandleSlideStarted()
+        {
+            if (_animator == null) return;
+            _animator.ResetTrigger(SlideEndTriggerHash);
+            _animator.ResetTrigger(SlideCancelTriggerHash);
+            _animator.SetTrigger(SlideStartTriggerHash);
+            Debug.Log("[Anim] SlideStart trigger");
+        }
+
+        private void HandleSlideEndRequested()
+        {
+            if (_animator == null) return;
+            _animator.SetTrigger(SlideEndTriggerHash);
+            Debug.Log("[Anim] SlideEnd trigger");
+        }
+
+        private void HandleSlideCancelled()
+        {
+            if (_animator == null) return;
+            _animator.ResetTrigger(SlideStartTriggerHash);
+            _animator.ResetTrigger(SlideEndTriggerHash);
+            _animator.SetTrigger(SlideCancelTriggerHash);
+        }
+
         private void Unsubscribe()
         {
             if (_events == null) return;
-            _events.JumpStarted    -= HandleJumped;
-            _events.JumpEnded      -= HandleLanded;
+            _events.JumpStarted         -= HandleJumped;
+            _events.JumpEnded           -= HandleLanded;
+            _events.SlideStarted        -= HandleSlideStarted;
+            _events.SlideEndRequested   -= HandleSlideEndRequested;
+            _events.SlideCancelled      -= HandleSlideCancelled;
         }
     }
 }
