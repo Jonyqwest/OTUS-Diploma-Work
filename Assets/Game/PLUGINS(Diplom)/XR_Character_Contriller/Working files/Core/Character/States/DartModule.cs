@@ -13,6 +13,9 @@ namespace Core.Character.States
         private readonly Rigidbody rb;
         private readonly Transform cameraAnchor;
         private readonly CapsuleCollider capsule;
+        private readonly Transform ownerRoot;
+        private readonly float groundCheckDistance;
+        private readonly Collider[] standUpHits = new Collider[16];
 
         private readonly Vector3 cameraAnchorBasePosition;
         private readonly float capsuleBaseHeight;
@@ -41,8 +44,15 @@ namespace Core.Character.States
                 cameraAnchorBasePosition = cameraAnchor.localPosition;
 
             RigBall rig = controller.GetComponent<RigBall>();
-            if (rig != null && rig.BallCapsul != null)
-                capsule = rig.BallCapsul.GetComponent<CapsuleCollider>();
+            if (rig != null)
+            {
+                ownerRoot = rig.Owner;
+                if (rig.BallCapsul != null)
+                    capsule = rig.BallCapsul.GetComponent<CapsuleCollider>();
+            }
+
+            SphereCollider sphere = controller.GetComponent<SphereCollider>();
+            groundCheckDistance = sphere != null ? sphere.bounds.extents.y + 0.35f : 0.85f;
 
             if (capsule != null)
             {
@@ -52,17 +62,19 @@ namespace Core.Character.States
         }
 
         /// <summary>Возвращает true, если Dart сам управляет движением в этом кадре.</summary>
-        public bool Tick(MovementIntent intent, float dt)
+        public bool Tick(ref MovementIntent intent, float dt)
         {
             BallCharacterConfig config = controller.Runtime.characterConfig;
             bool dartPressed = intent.slide && !wasDartHeld;
             wasDartHeld = intent.slide;
 
             if (controller.CurrentState == BallCharacterController.CharacterState.Flight ||
-                !controller.IsGrounded)
+                !IsGroundedForDart())
             {
+                bool keepCrouched = crouchBlend > 0.01f && HasStandUpBlocker();
                 StopGroundModes();
-                UpdateHeight(false, dt, config);
+                IsCrouching = keepCrouched;
+                UpdateHeight(keepCrouched, dt, config);
                 return false;
             }
 
@@ -78,7 +90,8 @@ namespace Core.Character.States
             }
             else
             {
-                IsCrouching = intent.slide;
+                bool blockedByCeiling = !intent.slide && crouchBlend > 0.01f && HasStandUpBlocker();
+                IsCrouching = intent.slide || blockedByCeiling;
                 controller.CurrentState = IsCrouching
                     ? BallCharacterController.CharacterState.Dart
                     : BallCharacterController.CharacterState.Grounded;
@@ -92,8 +105,20 @@ namespace Core.Character.States
             if (!IsCrouching)
                 return false;
 
-            TickCrouch(intent, dt, config);
-            return true;
+            PrepareCrouchWalkIntent(ref intent, config);
+            return false;
+        }
+
+        private void PrepareCrouchWalkIntent(ref MovementIntent intent, BallCharacterConfig config)
+        {
+            // Крадущееся движение использует обычный контур ходьбы. Половинный
+            // ввод даёт половину Max Walk Speed без отдельной физики бега.
+            intent.walkMode = true;
+            intent.moveWalk = intent.moveRun.sqrMagnitude > 0.0001f
+                ? intent.moveRun
+                : intent.moveWalk;
+            intent.moveWalk *= config.dartCrouchSpeedMultiplier;
+            intent.moveRun = Vector3.zero;
         }
 
         private void StartSlide(BallCharacterConfig config)
@@ -131,44 +156,76 @@ namespace Core.Character.States
             if (progress >= 1f)
             {
                 isSliding = false;
-                IsCrouching = intent.slide;
+                bool blockedByCeiling = crouchBlend > 0.01f && HasStandUpBlocker();
+                IsCrouching = intent.slide || blockedByCeiling;
                 controller.CurrentState = IsCrouching
                     ? BallCharacterController.CharacterState.Dart
                     : BallCharacterController.CharacterState.Grounded;
             }
         }
 
-        private void TickCrouch(MovementIntent intent, float dt, BallCharacterConfig config)
+        private bool IsGroundedForDart()
         {
-            Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
-                ? intent.moveRun
-                : intent.moveWalk;
-            control.y = 0f;
+            if (controller.IsGrounded)
+                return true;
 
-            Vector3 direction;
-            if (controller.IsFirstPerson || intent.walkMode)
+            // Контакт со стеной может перезаписать GroundModule.IsGrounded.
+            // Для Dart достаточно небольшого независимого луча до пола.
+            return Physics.Raycast(
+                rb.position,
+                Vector3.down,
+                groundCheckDistance,
+                LayerMask.GetMask("Default"),
+                QueryTriggerInteraction.Ignore);
+        }
+
+        private bool HasStandUpBlocker()
+        {
+            if (capsule == null)
+                return false;
+
+            // Проверяем только дополнительный объём между текущей и полной
+            // высотой. Пол и сама уменьшенная капсула сюда не попадают.
+            float currentTopCenter = Mathf.Max(0f, capsule.height * 0.5f - capsule.radius);
+            float standingTopCenter = Mathf.Max(0f, capsuleBaseHeight * 0.5f - capsule.radius);
+            Vector3 bottom = capsule.transform.TransformPoint(
+                capsule.center + Vector3.up * currentTopCenter);
+            Vector3 top = capsule.transform.TransformPoint(
+                capsuleBaseCenter + Vector3.up * standingTopCenter);
+
+            if ((top - bottom).sqrMagnitude < 0.000001f)
+                return false;
+
+            Vector3 scale = capsule.transform.lossyScale;
+            float radius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)) * 0.95f;
+            int hitCount = Physics.OverlapCapsuleNonAlloc(
+                bottom,
+                top,
+                radius,
+                standUpHits,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < hitCount; i++)
             {
-                direction = Quaternion.LookRotation(controller.Orientation) * control;
+                Collider hit = standUpHits[i];
+                if (hit == null || IsOwnCollider(hit.transform))
+                    continue;
+                // Вертикальная стена рядом не является потолком и не должна
+                // удерживать персонажа в приседе после отпускания кнопки.
+                if (hit.bounds.min.y < bottom.y - 0.02f)
+                    continue;
+                return true;
             }
-            else
-            {
-                direction = controller.Orientation.normalized * Mathf.Clamp(control.z, -1f, 1f);
-            }
+            return false;
+        }
 
-            direction.y = 0f;
-            float inputMagnitude = Mathf.Clamp01(direction.magnitude);
-            if (direction.sqrMagnitude > 1f)
-                direction.Normalize();
-
-            float crouchSpeed = config.maxWalkSpeed * config.dartCrouchSpeedMultiplier;
-            Vector3 targetVelocity = direction * (crouchSpeed * inputMagnitude);
-            Vector3 currentVelocity = controller.SpeedDriver.speedHorVector;
-            Vector3 newVelocity = Vector3.MoveTowards(
-                currentVelocity,
-                targetVelocity,
-                config.acceleration * dt);
-
-            rb.linearVelocity = new Vector3(newVelocity.x, rb.linearVelocity.y, newVelocity.z);
+        private bool IsOwnCollider(Transform hitTransform)
+        {
+            if (hitTransform == controller.transform || hitTransform.IsChildOf(controller.transform))
+                return true;
+            return ownerRoot != null &&
+                   (hitTransform == ownerRoot || hitTransform.IsChildOf(ownerRoot));
         }
 
         private void UpdateHeight(bool crouched, float dt, BallCharacterConfig config)

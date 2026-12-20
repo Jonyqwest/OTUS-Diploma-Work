@@ -116,6 +116,30 @@ public class RunControllModule :IControllModule
                         Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * inputMagnitude * forceMultiplier);
                         _rb.AddForce(force, ForceMode.Acceleration);
                     }
+
+                    // От первого лица назад ходим, а не бежим. Ограничиваем
+                    // только компоненту назад, сохраняя текущий боковой импульс.
+                    if (control.z < -0.01f && _groundMod.IsGrounded)
+                    {
+                        Vector3 backwardDirection = -Controller.Orientation.normalized;
+                        Vector3 horizontalVelocity = new Vector3(
+                            _rb.linearVelocity.x,
+                            0f,
+                            _rb.linearVelocity.z);
+                        float backwardSpeed = Vector3.Dot(horizontalVelocity, backwardDirection);
+                        if (backwardSpeed > _walkSpeed)
+                        {
+                            float newBackwardSpeed = Mathf.MoveTowards(
+                                backwardSpeed,
+                                _walkSpeed,
+                                Controller.Runtime.characterConfig.reverseBrakeDecel * dt);
+                            horizontalVelocity += backwardDirection * (newBackwardSpeed - backwardSpeed);
+                            _rb.linearVelocity = new Vector3(
+                                horizontalVelocity.x,
+                                _rb.linearVelocity.y,
+                                horizontalVelocity.z);
+                        }
+                    }
                 }
             }
             else if (throttle < -0.01f)

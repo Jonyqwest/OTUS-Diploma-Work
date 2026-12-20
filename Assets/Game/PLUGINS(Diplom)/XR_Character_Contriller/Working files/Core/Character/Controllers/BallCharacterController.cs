@@ -238,7 +238,12 @@ namespace Core.Character.Controllers
             // 0. Скорость и земной Dart. Во время приседа/подката обычный
             // модуль бега не меняет скорость, чтобы не бороться с его кривой.
             CalculateSpeed();
-            bool dartHandledMovement = _dartModule != null && _dartModule.Tick(intent, dt);
+            bool dartHandledMovement = _dartModule != null && _dartModule.Tick(ref intent, dt);
+            if (IsCrouching && !IsSliding)
+            {
+                WalkModeActive = true;
+                IsReversingActive = false;
+            }
 
             // 1. Ориентация
             UpdateOrientation(intent, dt);
