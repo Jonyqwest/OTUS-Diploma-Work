@@ -288,7 +288,7 @@ Transform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0.6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 1
+  m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4119621052700869410}
   - {fileID: 2628477750935634017}
@@ -823,10 +823,6 @@ MonoBehaviour:
   CurrentState: 0
   Orientation: {x: 0, y: 0, z: 1}
   IsFirstPerson: 0
-  GroundMod:
-    frontSensor: {fileID: 0}
-    leftSensor: {fileID: 0}
-    rightSensor: {fileID: 0}
 --- !u!114 &3559421096021573235
 MonoBehaviour:
   m_ObjectHideFlags: 0

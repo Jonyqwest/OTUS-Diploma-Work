@@ -43,6 +43,7 @@ namespace Core.Character.Controllers
             }
             if (CurrentState == CharacterState.Flight)
                 ExitFlightState();
+            _dartModule?.Reset();
         }
 
         public enum CharacterState
@@ -84,6 +85,8 @@ namespace Core.Character.Controllers
 
         public bool IsGrounded => _groundMod != null && _groundMod.IsGrounded;
         public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
+        public bool IsCrouching => _dartModule != null && _dartModule.IsCrouching;
+        public bool IsSliding => _dartModule != null && _dartModule.IsSliding;
 
         public bool TryGetGrounded(out bool grounded)
         {
@@ -130,6 +133,7 @@ namespace Core.Character.Controllers
         private Vector3 _controlDirection;
 
         private FlightState _flightState;
+        private DartModule _dartModule;
         private bool _isFlyState;
         private JumpProfile _currentJumpProfile;
 
@@ -169,6 +173,7 @@ namespace Core.Character.Controllers
             _flightState = new FlightState(_rb, Runtime.characterConfig);
             _groundMod   = new GroundModule();
             _jumpMod     = new JumpModule(_rb);
+            _dartModule  = new DartModule(this);
 
             var groundSensor = GetComponent<BallGroundSensor>();
             if (groundSensor != null) groundSensor.Bind(_groundMod);
@@ -230,8 +235,10 @@ namespace Core.Character.Controllers
             }
             _wasReversing = reverseInput;
 
-            // 0. Скорость
+            // 0. Скорость и земной Dart. Во время приседа/подката обычный
+            // модуль бега не меняет скорость, чтобы не бороться с его кривой.
             CalculateSpeed();
+            bool dartHandledMovement = _dartModule != null && _dartModule.Tick(intent, dt);
 
             // 1. Ориентация
             UpdateOrientation(intent, dt);
@@ -274,11 +281,14 @@ namespace Core.Character.Controllers
             }
             else
             {
-                // 2. Перемещение
-                RunMovement(intent, dt);
+                if (!dartHandledMovement)
+                {
+                    // 2. Перемещение
+                    RunMovement(intent, dt);
 
-                // 3. Остановка
-                StopMovement(intent, dt);
+                    // 3. Остановка
+                    StopMovement(intent, dt);
+                }
             }
             
             // 4. Прыжек

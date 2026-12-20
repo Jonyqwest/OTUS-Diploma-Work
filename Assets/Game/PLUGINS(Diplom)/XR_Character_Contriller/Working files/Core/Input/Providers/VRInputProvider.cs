@@ -319,6 +319,13 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         if (_headJumpHeld || Input.GetKey(KeyCode.Space) || triggerJumpHeld)
             intent.jumpHeld = true;
 
+        // Dart: основная кнопка правого контроллера; Ctrl остаётся для теста на ПК.
+        bool vrDartHeld = false;
+        var rightController = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+        if (rightController.isValid)
+            rightController.TryGetFeatureValue(CommonUsages.primaryButton, out vrDartHeld);
+        intent.slide = vrDartHeld || Input.GetKey(KeyCode.LeftControl);
+
         //Бег
         if (hasStickInput)
         {

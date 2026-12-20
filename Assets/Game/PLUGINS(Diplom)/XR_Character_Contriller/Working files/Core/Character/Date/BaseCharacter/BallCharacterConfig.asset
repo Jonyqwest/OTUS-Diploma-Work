@@ -14,8 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxWalkSpeed: 2
   maxRunSpeed: 12
+  dartSlideDuration: 1.5
   maxFlySpeed: 40
   acceleration: 20
+  dartCrouchSpeedMultiplier: 0.5
+  dartSlideMinSpeed: 5
+  dartCameraDrop: 0.65
+  dartCrouchCapsuleHeight: 1.1
+  dartHeightSmoothTime: 0.12
   moveWalke: 5
   jumpForce: 8
   boostMultiplier: 2
