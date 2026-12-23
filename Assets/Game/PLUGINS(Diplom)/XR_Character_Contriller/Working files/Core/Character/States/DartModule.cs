@@ -4,8 +4,9 @@ using UnityEngine;
 namespace Core.Character.States
 {
     /// <summary>
-    /// Земной Dart: присед по удержанию и двухсекундный подкат по нажатию на бегу.
-    /// Средняя скорость подката равна скорости входа, поэтому дистанция не растёт.
+    /// Пригибание включается только режимом ходьбы. Control запускает подкат
+    /// на земле и пикирование в полёте; оба действия временно уменьшают капсулу.
+    /// Обычная скорость и направление ходьбы от пригибания не меняются.
     /// </summary>
     public sealed class DartModule
     {
@@ -74,8 +75,9 @@ namespace Core.Character.States
             if (controller.CurrentState == BallCharacterController.CharacterState.Flight ||
                 !IsGroundedForDart())
             {
-                bool keepCrouched = crouchBlend > 0.01f && HasStandUpBlocker();
                 StopGroundModes();
+                bool keepCrouched = controller.IsDiving ||
+                                    (crouchBlend > 0.01f && HasStandUpBlocker());
                 IsCrouching = keepCrouched;
                 UpdateHeight(keepCrouched, dt, config);
                 return false;
@@ -93,35 +95,14 @@ namespace Core.Character.States
             }
             else
             {
-                bool blockedByCeiling = !intent.slide && crouchBlend > 0.01f && HasStandUpBlocker();
-                IsCrouching = intent.slide || blockedByCeiling;
+                IsCrouching = intent.walkMode;
                 controller.CurrentState = IsCrouching
                     ? BallCharacterController.CharacterState.Dart
                     : BallCharacterController.CharacterState.Grounded;
             }
 
             UpdateHeight(IsCrouching || isSliding, dt, config);
-
-            if (isSliding)
-                return true;
-
-            if (!IsCrouching)
-                return false;
-
-            PrepareCrouchWalkIntent(ref intent, config);
-            return false;
-        }
-
-        private void PrepareCrouchWalkIntent(ref MovementIntent intent, BallCharacterConfig config)
-        {
-            // Крадущееся движение использует обычный контур ходьбы. Половинный
-            // ввод даёт половину Max Walk Speed без отдельной физики бега.
-            intent.walkMode = true;
-            intent.moveWalk = intent.moveRun.sqrMagnitude > 0.0001f
-                ? intent.moveRun
-                : intent.moveWalk;
-            intent.moveWalk *= config.dartCrouchSpeedMultiplier;
-            intent.moveRun = Vector3.zero;
+            return isSliding;
         }
 
         private void StartSlide(BallCharacterConfig config)
@@ -171,7 +152,7 @@ namespace Core.Character.States
             {
                 isSliding = false;
                 bool blockedByCeiling = crouchBlend > 0.01f && HasStandUpBlocker();
-                IsCrouching = intent.slide || blockedByCeiling;
+                IsCrouching = intent.walkMode || blockedByCeiling;
                 controller.CurrentState = IsCrouching
                     ? BallCharacterController.CharacterState.Dart
                     : BallCharacterController.CharacterState.Grounded;

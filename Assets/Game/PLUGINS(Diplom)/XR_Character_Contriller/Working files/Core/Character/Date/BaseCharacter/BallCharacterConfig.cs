@@ -15,9 +15,7 @@ public class BallCharacterConfig : ScriptableObject
     [Tooltip("Сила ускорения, м/с².")]
     public float acceleration = 10f;            // сила ускорения
 
-    [Header("Dart — присед и подкат")]
-    [Tooltip("Доля скорости шага при передвижении в приседе.")]
-    [Range(0f, 1f)] public float dartCrouchSpeedMultiplier = 0.5f;
+    [Header("Dart — пригибание, подкат и пикирование")]
     [Tooltip("Минимальная скорость входа в подкат, м/с.")]
     public float dartSlideMinSpeed = 5f;
     [Tooltip("Насколько опускается камера в приседе и подкате, метры.")]

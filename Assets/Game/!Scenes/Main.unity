@@ -13926,7 +13926,7 @@ MonoBehaviour:
   _currentViewMode: 0
   _unitLayer: 0
   _characterConfig: {fileID: 11400000, guid: f8e5abe6d979c4a849c39268288c2134, type: 2}
-  _showDriverCapsule: 0
+  _showDriverCapsule: 1
   _hideInFirstPerson:
   - {fileID: 8404050414449136598}
   _hideInThirdPerson: []
@@ -14340,7 +14340,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Core.Character.Animation.AvatarAnimationBridge
   _animator: {fileID: 6277888309833822373}
-  _stateSourceBehaviour: {fileID: 0}
+  _stateSourceBehaviour: {fileID: 6277888309833822371}
   _runAnimRadius: 6
   _walkAnimFullSpeed: 6
   _runAnimFullSpeed: 12
@@ -15272,37 +15272,6 @@ Transform:
   - {fileID: 974401139488735347}
   m_Father: {fileID: 5730892486803687560}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &6277888309833822370
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8404050414449136598}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a865cd55b54c240f28ccbaa4575e045f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  _animator: {fileID: 6277888309833822373}
-  _stateSourceBehaviour: {fileID: 0}
-  _runAnimRadius: 6
-  _walkAnimFullSpeed: 6
-  _runAnimFullSpeed: 12
-  _autoDetectJumpLand: 0
-  _jumpVerticalThreshold: 0.5
-  _speedSmooth: 12
-  _verticalSmooth: 12
-  _useRaycastGrounded: 1
-  _groundMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  _groundCheckDistance: 1.5
-  _groundCheckOffset: 0.1
-  _upperBodyOrientation: 0
-  _maxBodyYaw: 35
-  _maxHeadYaw: 35
-  _orientationSmooth: 12
 --- !u!114 &6277888309833822371
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17510,7 +17479,6 @@ GameObject:
   m_Component:
   - component: {fileID: 7822225801386100618}
   - component: {fileID: 6277888309833822373}
-  - component: {fileID: 6277888309833822370}
   - component: {fileID: 6277888309833822371}
   m_Layer: 0
   m_Name: AnghellHara

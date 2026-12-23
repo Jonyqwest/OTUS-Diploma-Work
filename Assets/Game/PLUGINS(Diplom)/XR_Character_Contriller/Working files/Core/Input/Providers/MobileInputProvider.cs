@@ -90,7 +90,11 @@ public class MobileInputProvider : MonoBehaviour, IInputProvider
 
         // Сохраняем аналоговые значения осей для независимого газа и поворота.
         Vector3 move = new Vector3(stickInput.x, 0f, stickInput.y);
-        intent.moveRun = move;
+        intent.walkMode = enableKeyboardFallback && Input.GetKey(KeyCode.C);
+        if (intent.walkMode)
+            intent.moveWalk = move;
+        else
+            intent.moveRun = move;
 
         // 3. Направление взгляда относительно камеры
         if (movementPivot != null)
@@ -113,8 +117,8 @@ public class MobileInputProvider : MonoBehaviour, IInputProvider
         intent.SetjumpPressed(_virtualJumpPressed || jumpKeyDown);
         intent.jumpHeld = _virtualJumpHeld || jumpKeyHeld;
 
-        // 5. Скольжение (Экранная кнопка + клавиша Ctrl/C)
-        bool slideKey = enableKeyboardFallback && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C));
+        // 5. Скольжение/пикирование (экранная кнопка + левый Ctrl)
+        bool slideKey = enableKeyboardFallback && Input.GetKey(KeyCode.LeftControl);
         intent.slide = _virtualSlideHeld || slideKey;
 
         // Сбрасываем разовый импульс нажатия в конце кадра

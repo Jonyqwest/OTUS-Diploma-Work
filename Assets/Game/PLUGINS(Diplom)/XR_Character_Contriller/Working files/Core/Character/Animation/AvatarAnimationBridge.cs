@@ -66,6 +66,7 @@ namespace Core.Character.Animation
         private bool _hasVerticalSpeed;
         private bool _hasGrounded;
         private bool _hasFlying;
+        private bool _hasLocomotionMode;
         private bool _hasJump;
         private bool _hasLand;
         private bool _hasActionId;
@@ -78,8 +79,13 @@ namespace Core.Character.Animation
         private float _bodyYaw;
         private float _headYaw;
         private float _diagTimer;
+        private AnimationLocomotionMode? _debugLocomotionMode;
+        private float _locomotionDebugUntil;
+        private float _nextLocomotionDebug;
         private float _lastJumpTime = -10f;
         private float _jumpDebugUntil;
+
+        private Transform MotionTransform => _animator != null ? _animator.transform : transform;
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int MoveXHash = Animator.StringToHash("MoveX");
@@ -87,6 +93,7 @@ namespace Core.Character.Animation
         private static readonly int VerticalSpeedHash = Animator.StringToHash("VerticalSpeed");
         private static readonly int GroundedHash = Animator.StringToHash("Grounded");
         private static readonly int IsFlyingHash = Animator.StringToHash("IsFlying");
+        private static readonly int LocomotionModeHash = Animator.StringToHash("LocomotionMode");
         private static readonly int JumpHash = Animator.StringToHash("Jump");
         private static readonly int LandHash = Animator.StringToHash("Land");
         private static readonly int ActionIdHash = Animator.StringToHash("ActionId");
@@ -103,7 +110,8 @@ namespace Core.Character.Animation
             if (_animator == null)
                 _animator = FindHumanoidAnimator();
 
-            _stateSource = _stateSourceBehaviour as IAnimationStateSource;
+            if (_stateSource == null)
+                _stateSource = _stateSourceBehaviour as IAnimationStateSource;
 
             CacheParameters();
             CacheOrientationBones();
@@ -111,7 +119,7 @@ namespace Core.Character.Animation
             if (_animator != null)
                 _animator.applyRootMotion = false;
 
-            _lastPosition = transform.position;
+            _lastPosition = MotionTransform.position;
             _initialized = true;
         }
 
@@ -125,23 +133,30 @@ namespace Core.Character.Animation
             if (_animator == null)
                 return;
 
+            bool isFacadeBridge = GetComponent<AvatarFacade>() != null;
             AvatarAnimationBridge[] bridges = FindObjectsOfType<AvatarAnimationBridge>();
             foreach (AvatarAnimationBridge other in bridges)
             {
                 if (other == this || other._animator != _animator)
                     continue;
 
-                // Основной мост — на самом Animator. Внешний мост с тем же
-                // Animator не должен повторно перезапускать состояния.
-                if (transform == _animator.transform)
+                bool otherIsFacadeBridge = other.GetComponent<AvatarFacade>() != null;
+                if (isFacadeBridge && !otherIsFacadeBridge)
                 {
                     other.enabled = false;
-                    Debug.Log($"[Anim] Duplicate bridge disabled: {other.name}");
+                }
+                else if (!isFacadeBridge && otherIsFacadeBridge)
+                {
+                    enabled = false;
+                    return;
+                }
+                else if (transform == _animator.transform)
+                {
+                    other.enabled = false;
                 }
                 else if (other.transform == _animator.transform)
                 {
                     enabled = false;
-                    Debug.Log($"[Anim] Duplicate bridge disabled: {name}");
                     return;
                 }
             }
@@ -199,6 +214,12 @@ namespace Core.Character.Animation
         public void SetStateSource(IAnimationStateSource source)
         {
             _stateSource = source;
+
+            // AvatarFacade привязывает корневой мост, который затем отключается
+            // как дубликат. Передаём источник всем мостам внутри этого аватара:
+            // активный мост на дочернем Animator тоже должен получать WalkModeActive.
+            foreach (AvatarAnimationBridge other in GetComponentsInChildren<AvatarAnimationBridge>(true))
+                other._stateSource = source;
         }
 
         public void SetExternalGrounded(bool? grounded)
@@ -255,7 +276,7 @@ namespace Core.Character.Animation
         {
             if (!_initialized)
             {
-                _lastPosition = transform.position;
+                _lastPosition = MotionTransform.position;
                 _initialized = true;
             }
 
@@ -263,16 +284,34 @@ namespace Core.Character.Animation
             if (dt <= 0f)
                 dt = 0.0001f;
 
-            Vector3 delta = transform.position - _lastPosition;
-            _lastPosition = transform.position;
+            float rawSpeed;
+            float rawVertical;
+            Vector3 localVelocity;
 
-            float rawSpeed = new Vector3(delta.x, 0f, delta.z).magnitude / dt;
-            float rawVertical = delta.y / dt;
+            if (_stateSource is Controllers.BallCharacterController controller &&
+                controller.Rigidbody != null)
+            {
+                // Управляемый персонаж: скорость задаёт физический драйвер,
+                // а не визуальные смещения модели.
+                Vector3 worldVelocity = controller.Rigidbody.linearVelocity;
+                rawSpeed = new Vector3(worldVelocity.x, 0f, worldVelocity.z).magnitude;
+                rawVertical = worldVelocity.y;
+                localVelocity = MotionTransform.InverseTransformDirection(worldVelocity);
+            }
+            else
+            {
+                // Самостоятельный NPC: контроллер не обязателен, фоновая
+                // анимация вычисляется по перемещению объекта с Animator.
+                Vector3 delta = MotionTransform.position - _lastPosition;
+                rawSpeed = new Vector3(delta.x, 0f, delta.z).magnitude / dt;
+                rawVertical = delta.y / dt;
+                localVelocity = MotionTransform.InverseTransformDirection(delta / dt);
+            }
+
+            _lastPosition = MotionTransform.position;
 
             Speed = Mathf.Lerp(Speed, rawSpeed, 1f - Mathf.Exp(-_speedSmooth * dt));
             VerticalSpeed = Mathf.Lerp(VerticalSpeed, rawVertical, 1f - Mathf.Exp(-_verticalSmooth * dt));
-
-            Vector3 localVelocity = transform.InverseTransformDirection(delta / dt);
 
             bool grounded = ResolveGrounded();
 
@@ -323,7 +362,7 @@ namespace Core.Character.Animation
                 return;
 
             float targetYaw = Vector3.SignedAngle(
-                transform.forward,
+                MotionTransform.forward,
                 targetDirection.normalized,
                 Vector3.up
             );
@@ -364,7 +403,7 @@ namespace Core.Character.Animation
             if (!_useRaycastGrounded)
                 return true;
 
-            Vector3 origin = transform.position + Vector3.up * _groundCheckOffset;
+            Vector3 origin = MotionTransform.position + Vector3.up * _groundCheckOffset;
             return Physics.Raycast(origin, Vector3.down, _groundCheckDistance, _groundMask, QueryTriggerInteraction.Ignore);
         }
 
@@ -376,7 +415,7 @@ namespace Core.Character.Animation
             Vector3 targetMove = localVelocity;
             if (_stateSource != null && _stateSource.TryGetLocomotionDirection(out Vector3 worldDir))
             {
-                Vector3 localDir = transform.InverseTransformDirection(worldDir);
+                Vector3 localDir = MotionTransform.InverseTransformDirection(worldDir);
                 localDir.y = 0f;
                 if (localDir.sqrMagnitude > 0.0001f)
                 {
@@ -418,11 +457,52 @@ namespace Core.Character.Animation
                 _animator.SetBool(GroundedHash, IsGrounded);
             if (_hasFlying)
                 _animator.SetBool(IsFlyingHash, IsFlying);
+            if (_hasLocomotionMode)
+            {
+                AnimationLocomotionMode mode = _stateSource != null
+                    ? _stateSource.LocomotionMode
+                    : AnimationLocomotionMode.Automatic;
+                _animator.SetInteger(LocomotionModeHash, (int)mode);
+                if (_debugLocomotionMode != mode)
+                {
+                    _debugLocomotionMode = mode;
+                    _locomotionDebugUntil = Time.time + 1f;
+                    _nextLocomotionDebug = 0f;
+                }
+                LogLocomotionState(mode);
+            }
 
             // Фаза прыжка: 0 = Grounded, 1 = RisingMin, 2 = Rising, 3 = Falling.
             // Позволяет аниматору отличать подъём от падения.
             if (_hasJumpPhase && _stateSource is Controllers.BallCharacterController jumpController)
                 _animator.SetInteger(JumpPhaseHash, (int)jumpController.JumpPhase);
+        }
+
+        private void LogLocomotionState(AnimationLocomotionMode mode)
+        {
+            if (Time.time > _locomotionDebugUntil || Time.time < _nextLocomotionDebug)
+                return;
+
+            _nextLocomotionDebug = Time.time + 0.25f;
+            AnimatorStateInfo state = _animator.GetCurrentAnimatorStateInfo(0);
+            AnimatorClipInfo[] clips = _animator.GetCurrentAnimatorClipInfo(0);
+            string clipNames = clips.Length == 0
+                ? "NO_CLIPS"
+                : string.Join(",", Array.ConvertAll(clips, clip =>
+                    clip.clip == null ? "NULL" : clip.clip.name));
+            string controllerState = _stateSource is Controllers.BallCharacterController controller
+                ? controller.CurrentState.ToString()
+                : "NO_CONTROLLER";
+            string sourceType = _stateSource == null ? "NULL" : _stateSource.GetType().Name;
+            string controllerName = _animator.runtimeAnimatorController == null
+                ? "NULL"
+                : _animator.runtimeAnimatorController.name;
+
+            Debug.Log(
+                $"[LocomotionDebug] bridge={name} animator={_animator.name} " +
+                $"controller={controllerName} source={sourceType} state={controllerState} " +
+                $"mode={mode} animatorMode={_animator.GetInteger(LocomotionModeHash)} " +
+                $"isHuman={_animator.isHuman} stateHash={state.fullPathHash} clips={clipNames}", this);
         }
 
         private void CacheParameters()
@@ -433,6 +513,7 @@ namespace Core.Character.Animation
             _hasVerticalSpeed = false;
             _hasGrounded = false;
             _hasFlying = false;
+            _hasLocomotionMode = false;
             _hasJump = false;
             _hasLand = false;
             _hasActionId = false;
@@ -452,6 +533,7 @@ namespace Core.Character.Animation
                     case "VerticalSpeed": _hasVerticalSpeed = true; break;
                     case "Grounded": _hasGrounded = true; break;
                     case "IsFlying": _hasFlying = true; break;
+                    case "LocomotionMode": _hasLocomotionMode = true; break;
                     case "Jump": _hasJump = true; break;
                     case "Land": _hasLand = true; break;
                     case "ActionId": _hasActionId = true; break;

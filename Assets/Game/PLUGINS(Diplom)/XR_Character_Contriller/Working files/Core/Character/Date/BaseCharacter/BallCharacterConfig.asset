@@ -27,7 +27,6 @@ MonoBehaviour:
   wingFlapImpulse: 6
   wingFlapFrequency: 1
   acceleration: 20
-  dartCrouchSpeedMultiplier: 0.5
   dartSlideMinSpeed: 5
   dartCameraDrop: 0.65
   dartCrouchCapsuleHeight: 1.1

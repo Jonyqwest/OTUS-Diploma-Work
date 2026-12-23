@@ -98,6 +98,10 @@ namespace Core.Character.Controllers
         public bool IsDiving { get; private set; }
         public bool IsCrouching => _dartModule != null && _dartModule.IsCrouching;
         public bool IsSliding => _dartModule != null && _dartModule.IsSliding;
+        public Core.Character.Animation.AnimationLocomotionMode LocomotionMode =>
+            CurrentState == CharacterState.Dart
+                ? Core.Character.Animation.AnimationLocomotionMode.CrouchMove
+                : Core.Character.Animation.AnimationLocomotionMode.Automatic;
         public float SlideElapsed => _dartModule != null ? _dartModule.SlideElapsed : 0f;
         public float SlideDuration => _dartModule != null ? _dartModule.SlideDuration : 0f;
 
@@ -250,7 +254,7 @@ namespace Core.Character.Controllers
             }
             _wasReversing = reverseInput;
 
-            // 0. Скорость и земной Dart. Во время приседа/подката обычный
+            // 0. Скорость и земной Dart. Во время подката обычный
             // модуль бега не меняет скорость, чтобы не бороться с его кривой.
             CalculateSpeed();
             bool dartHandledMovement = _dartModule != null && _dartModule.Tick(ref intent, dt);

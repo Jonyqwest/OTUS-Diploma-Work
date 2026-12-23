@@ -17,7 +17,6 @@ MonoBehaviour:
   dartSlideDuration: 1.5
   dartSlideEndLeadTime: 0.733
   acceleration: 44
-  dartCrouchSpeedMultiplier: 0.5
   dartSlideMinSpeed: 5
   dartCameraDrop: 0.65
   dartCrouchCapsuleHeight: 1.1
