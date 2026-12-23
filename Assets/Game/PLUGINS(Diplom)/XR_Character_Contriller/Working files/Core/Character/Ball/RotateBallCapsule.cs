@@ -61,8 +61,11 @@ public class RotateBallCapsule : MonoBehaviour
             targetDirection = OrientalDirection;
         }
 
-        // 2. Обнуляем наклон по вертикали, чтобы капсула крутилась только вокруг оси Y
-        targetDirection.y = 0f;
+        // 2. Обычно капсула крутится только вокруг оси Y.
+        // Во время пикирования сохраняем вертикальную составляющую ориентации,
+        // чтобы персонаж наклонялся вниз головой.
+        if (!_ballController.IsDiving)
+            targetDirection.y = 0f;
 
         // 3. Защита от нулевого вектора
         if (targetDirection.sqrMagnitude < 0.001f)

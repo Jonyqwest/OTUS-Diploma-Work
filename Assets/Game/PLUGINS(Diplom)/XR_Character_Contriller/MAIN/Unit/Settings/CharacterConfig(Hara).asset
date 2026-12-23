@@ -14,12 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxWalkSpeed: 3
   maxRunSpeed: 12
+  dartSlideDuration: 1.5
+  dartSlideEndLeadTime: 0.733
   acceleration: 44
+  dartCrouchSpeedMultiplier: 0.5
+  dartSlideMinSpeed: 5
+  dartCameraDrop: 0.65
+  dartCrouchCapsuleHeight: 1.1
+  dartHeightSmoothTime: 0.12
   reverseBrakeDecel: 33.3
   steeringSpeed: 35
   steeringSpeedAtMaxRun: 100
   airControl: 1
+  glideGravityScale: 0
   maxFlySpeed: 40
+  glideSpeed: 12
+  glideAcceleration: 12
+  glideTurnSpeed: 120
+  glideSinkSpeed: 0.9
+  glideVerticalAcceleration: 18
+  glideDiveSpeed: 30
+  glideDiveAcceleration: 45
+  wingFlapImpulse: 10
+  wingFlapFrequency: 3
   moveWalke: 3
   maxTurnSpeed: 30
   steeringBoostNoGas: 2.25
@@ -31,7 +48,7 @@ MonoBehaviour:
   autoLookTurnSpeed: 45
   reverseEngageSpeedMultiplier: 3
   airSteeringAuthority: 1
-  jumpForce: 8
+  jumpForce: 12
   boostMultiplier: 2
   verticalBoostMultiplier: 1.5
   boostCooldown: 1

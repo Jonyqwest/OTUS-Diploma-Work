@@ -20,6 +20,23 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     [SerializeField]
     private Transform _body;
 
+    [Header("Парение крыльями")]
+    [Tooltip("Горизонтальное расстояние между руками, при котором коэффициент гравитации равен 1.")]
+    [SerializeField] private float gatheredHandsDistance = 0.25f;
+    [Tooltip("Горизонтальное расстояние между руками, при котором коэффициент гравитации равен 0.")]
+    [SerializeField] private float spreadHandsDistance = 0.8f;
+    [Tooltip("Скорость поднятия обеих рук для взведения взмаха, м/с.")]
+    [SerializeField] private float handFlapRaiseVelocity = 0.4f;
+    [Tooltip("Скорость опускания обеих рук, которая запускает импульс, м/с.")]
+    [SerializeField] private float handFlapDownVelocity = 1.2f;
+    [Tooltip("Минимальная высота рук относительно головы для взмаха, метры.")]
+    [SerializeField] private float handFlapMinHeadOffset = -0.35f;
+
+    private Vector3 previousLeftHandPosition;
+    private Vector3 previousRightHandPosition;
+    private bool hasPreviousHandPositions;
+    private bool handFlapArmed;
+
     private BallCharacterController _bodyСontroller;
     // private Transform _bobyRig;
     
@@ -354,6 +371,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
 
 
         LefRighrController();
+        ReadWingInput(ref intent, dt);
         
         return intent;
     }
@@ -365,6 +383,56 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     
     
     
+    private void ReadWingInput(ref MovementIntent intent, float dt)
+    {
+        if (_left is null || _right is null || _header is null)
+        {
+            hasPreviousHandPositions = false;
+            handFlapArmed = false;
+            return;
+        }
+
+        Vector3 leftToRight = _right.position - _left.position;
+        leftToRight.y = 0f;
+        float handsDistance = leftToRight.magnitude;
+        float minDistance = Mathf.Min(gatheredHandsDistance, spreadHandsDistance);
+        float maxDistance = Mathf.Max(gatheredHandsDistance, spreadHandsDistance);
+        float distanceRange = maxDistance - minDistance;
+
+        intent.glideGravityScale = distanceRange > 0.001f
+            ? 1f - Mathf.InverseLerp(minDistance, maxDistance, handsDistance)
+            : (handsDistance >= maxDistance ? 0f : 1f);
+
+        if (hasPreviousHandPositions && dt > 0.0001f)
+        {
+            float leftVelocityY = (_left.position.y - previousLeftHandPosition.y) / dt;
+            float rightVelocityY = (_right.position.y - previousRightHandPosition.y) / dt;
+
+            if (leftVelocityY > Mathf.Abs(handFlapRaiseVelocity) &&
+                rightVelocityY > Mathf.Abs(handFlapRaiseVelocity))
+            {
+                handFlapArmed = true;
+            }
+
+            bool handsHighEnough =
+                _left.position.y >= _header.position.y + handFlapMinHeadOffset &&
+                _right.position.y >= _header.position.y + handFlapMinHeadOffset;
+            bool downwardFlap =
+                leftVelocityY < -Mathf.Abs(handFlapDownVelocity) &&
+                rightVelocityY < -Mathf.Abs(handFlapDownVelocity);
+
+            if (handFlapArmed && handsHighEnough && downwardFlap)
+            {
+                intent.SetWingFlapPressed(true);
+                handFlapArmed = false;
+            }
+        }
+
+        previousLeftHandPosition = _left.position;
+        previousRightHandPosition = _right.position;
+        hasPreviousHandPositions = true;
+    }
+
     void LefRighrController()
     {
         if (_left is null || _right is null || _header is null) return;

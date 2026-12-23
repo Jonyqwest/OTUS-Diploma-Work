@@ -50,6 +50,9 @@ namespace Core.Character.Controllers
             }
             if (CurrentState == CharacterState.Flight)
                 ExitFlightState();
+            _flightRequested = false;
+            _wingFlapCooldown = 0f;
+            _jumpCount = 0;
             _dartModule?.Reset();
         }
 
@@ -92,6 +95,7 @@ namespace Core.Character.Controllers
 
         public bool IsGrounded => _groundMod != null && _groundMod.IsGrounded;
         public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
+        public bool IsDiving { get; private set; }
         public bool IsCrouching => _dartModule != null && _dartModule.IsCrouching;
         public bool IsSliding => _dartModule != null && _dartModule.IsSliding;
         public float SlideElapsed => _dartModule != null ? _dartModule.SlideElapsed : 0f;
@@ -138,6 +142,8 @@ namespace Core.Character.Controllers
 
         private int _jumpCount = 0;
         private bool _isGrounded;
+        private bool _flightRequested;
+        private float _wingFlapCooldown;
 
         private Vector3 _controlDirection;
 
@@ -342,9 +348,14 @@ namespace Core.Character.Controllers
         {
             //проверяем гроунд
             _groundMod.Tick();
+            _wingFlapCooldown = Mathf.Max(0f, _wingFlapCooldown - dt);
+
             if (_groundMod.State.justLanded)
             {
                 _jumpMod.OnGrounded();
+                _jumpCount = 0;
+                _flightRequested = false;
+                _wingFlapCooldown = 0f;
                 if (CurrentState == CharacterState.Flight)
                     ExitFlightState();
                 Debug.Log($"[Jump] Landed posY={_rb.position.y:F2} vy={_rb.linearVelocity.y:F2}");
@@ -355,17 +366,26 @@ namespace Core.Character.Controllers
             {
                 if (CurrentState == CharacterState.Flight)
                 {
-                    // Повторный прыжок в парении — выходим из полёта.
-                    ExitFlightState();
+                    // Space в полёте — не выход, а очередной взмах крыльями.
+                    TryWingFlap();
                 }
-                else if (!_groundMod.CanJump())
+                else if (_flightRequested)
                 {
-                    // Второй прыжок в воздухе — свободное парение.
-                    EnterFlightState();
+                    // Полёт уже запрошен: ждём вершину, повторные нажатия игнорируем.
                 }
-                else
+                else if (_jumpCount > 0)
                 {
-                    // Обычный прыжок с земли.
+                    // Второй Space принимаем сразу после регистрации первого прыжка,
+                    // даже во время анимационной задержки до физического отрыва.
+                    _jumpCount++;
+                    if (_jumpCount >= 2)
+                        _flightRequested = true;
+                }
+                else if (_groundMod.CanJump() && _jumpCount == 0)
+                {
+                    // Обычный прыжок с земли: импульс выполняет JumpModule.
+                    _jumpCount = 1;
+                    _flightRequested = false;
                     _jumpMod.OnGrounded();
                     if (_speed.SpeedHorMagnitude < Runtime.characterConfig.moveWalke)
                     {
@@ -378,7 +398,28 @@ namespace Core.Character.Controllers
                     _jumpMod.TryStartJump(intent,   Runtime.characterConfig.jumpForce , _currentJumpProfile);
                     JumpStarted?.Invoke();
                 }
+                else if (!_groundMod.CanJump())
+                {
+                    // После падения с края нужно два отдельных нажатия в воздухе.
+                    _jumpCount++;
+                    if (_jumpCount >= 2)
+                        _flightRequested = true;
+                }
             }
+
+            bool wingFlapPressed = intent.WingFlapPressedDequeue();
+            if (wingFlapPressed && CurrentState == CharacterState.Flight)
+                TryWingFlap();
+
+            if (_flightRequested && CurrentState != CharacterState.Flight)
+            {
+                // После двойного нажатия запрещаем jump cut: исходный прыжок
+                // обязан отработать на максимум до включения планирования.
+                intent.jumpHeld = true;
+                if (!_groundMod.IsGrounded && _rb.linearVelocity.y <= 0f)
+                    EnterFlightState(intent.viewDirection);
+            }
+
             // Доруливание в прыжке идёт относительно взгляда (LookPivot),
             // а не корпуса: повернул голову — прыгаешь/летишь туда.
             Vector3 jumpLook = intent.viewDirection;
@@ -451,64 +492,87 @@ namespace Core.Character.Controllers
                 !_isGrounded &&
                 _jumpCount == 1)
             {
-                // Второй прыжок → вход в полёт
+                // Второй прыжок запрашивает планирование на вершине.
                 _jumpCount = 2;
-                EnterFlightState();
+                _flightRequested = true;
             }
         }
 
-        private void EnterFlightState()
+        private void EnterFlightState(Vector3 fallbackDirection)
         {
+            _flightRequested = false;
+            _wingFlapCooldown = 0f;
+            IsDiving = false;
             CurrentState = CharacterState.Flight;
-
-            // Свободное парение: гравитация выключена, вертикаль обнуляем,
-            // чтобы персонаж завис на месте, а не падал.
-            _rb.useGravity = false;
-            _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-            _rb.linearDamping = 0f;
+            _flightState.Enter(fallbackDirection);
         }
 
         private void ExitFlightState()
         {
-            CurrentState = CharacterState.Grounded;
+            CurrentState = _groundMod != null && _groundMod.CanJump()
+                ? CharacterState.Grounded
+                : CharacterState.Jumping;
+            _jumpCount = 0;
+            _flightRequested = false;
+            _wingFlapCooldown = 0f;
+            IsDiving = false;
+            Orientation.y = 0f;
+            Orientation.Normalize();
 
             _rb.useGravity = true;
             Runtime.SetRunMode();
         }
 
+        private void TryWingFlap()
+        {
+            BallCharacterConfig config = Runtime.characterConfig;
+            if (_wingFlapCooldown > 0f || config.wingFlapFrequency <= 0f)
+                return;
+
+            _flightState.Flap(config.wingFlapImpulse);
+            _wingFlapCooldown = 1f / config.wingFlapFrequency;
+        }
+
         private void RunFlight(MovementIntent intent, float dt)
         {
-            // Парение относительно взгляда (LookPivot): WASD двигает по взгляду,
-            // вперёд летит туда, куда смотрим (включая вверх/вниз по наклону).
+            IsDiving = intent.slide;
+
             Vector3 control = intent.moveRun.sqrMagnitude > 0.0001f
                 ? intent.moveRun
                 : intent.moveWalk;
 
-            Vector3 forward = intent.viewDirection;
-            if (forward.sqrMagnitude < 0.0001f)
-                forward = Orientation;
-            forward.Normalize();
+            Vector3 viewDirection = intent.viewDirection;
+            if (viewDirection.sqrMagnitude < 0.0001f)
+                viewDirection = Orientation;
 
-            Vector3 flatForward = new Vector3(forward.x, 0f, forward.z);
-            if (flatForward.sqrMagnitude < 0.0001f)
-                flatForward = Vector3.forward;
-            Vector3 right = Quaternion.AngleAxis(90f, Vector3.up) * flatForward.normalized;
+            float gravityScale = intent.glideGravityScale ??
+                                 Runtime.characterConfig.glideGravityScale;
+            _flightState.Tick(control, viewDirection, gravityScale, IsDiving, dt);
 
-            Vector3 desired = forward * Mathf.Clamp(control.z, -1f, 1f)
-                            + right * Mathf.Clamp(control.x, -1f, 1f);
+            // Корпус следует за фактической траекторией, а взгляд остаётся
+            // независимым и может использоваться для подруливания.
+            Vector3 horizontalVelocity = new Vector3(
+                _rb.linearVelocity.x,
+                0f,
+                _rb.linearVelocity.z);
+            Vector3 flatHeading = horizontalVelocity.sqrMagnitude > 0.0001f
+                ? horizontalVelocity.normalized
+                : new Vector3(Orientation.x, 0f, Orientation.z).normalized;
+            if (flatHeading.sqrMagnitude < 0.0001f)
+                flatHeading = Vector3.forward;
 
-            // Space/прыжок — вверх, Ctrl — вниз.
-            if (intent.jumpHeld) desired += Vector3.up;
-            if (intent.slide) desired -= Vector3.up;
+            Vector3 targetOrientation = IsDiving
+                ? (flatHeading + Vector3.down * 1.5f).normalized
+                : flatHeading;
 
-            desired = Vector3.ClampMagnitude(desired, 1f) * Runtime.characterConfig.maxFlySpeed;
-
-            // Плавное перетекание скорости к желаемой: без рывков и без инерции на отпускании.
-            _rb.linearVelocity = Vector3.Lerp(
-                _rb.linearVelocity,
-                desired,
-                1f - Mathf.Exp(-4f * dt)
-            );
+            if (horizontalVelocity.sqrMagnitude > 0.0001f || IsDiving)
+            {
+                Orientation = Vector3.RotateTowards(
+                    Orientation,
+                    targetOrientation,
+                    Runtime.characterConfig.glideTurnSpeed * Mathf.Deg2Rad * dt,
+                    0f).normalized;
+            }
         }
 
         

@@ -36,9 +36,32 @@ public class BallCharacterConfig : ScriptableObject
     [Range(0f, 1f)]
     public float airControl = 1f;
 
-    [Header("Advanced — тонкая настройка")]
-    [Tooltip("Скорость полета.")]
+    [Header("Flight — планирование")]
+    [Tooltip("Гравитация при планировании: 0 — отсутствует, 1 — обычная.")]
+    [Range(0f, 1f)]
+    public float glideGravityScale = 0f;
+    [Tooltip("Максимальная горизонтальная скорость планирования, м/с.")]
     public float maxFlySpeed = 40f;
+    [Tooltip("Базовая скорость планирования. При входе на большей скорости инерция сохраняется, м/с.")]
+    public float glideSpeed = 12f;
+    [Tooltip("Плавность набора или сброса горизонтальной скорости, м/с².")]
+    public float glideAcceleration = 12f;
+    [Tooltip("Скорость подруливания, градусов/сек.")]
+    public float glideTurnSpeed = 120f;
+    [Tooltip("Скорость потери высоты при парении с нулевым коэффициентом гравитации, м/с.")]
+    public float glideSinkSpeed = 2f;
+    [Tooltip("Плавность перехода вертикальной скорости к снижению, м/с².")]
+    public float glideVerticalAcceleration = 18f;
+    [Tooltip("Целевая вертикальная скорость пикирования по кнопке Dart, м/с.")]
+    public float glideDiveSpeed = 30f;
+    [Tooltip("Ускорение перехода в пикирование, м/с².")]
+    public float glideDiveAcceleration = 45f;
+    [Tooltip("Вертикальный импульс одного взмаха крыльями, м/с.")]
+    public float wingFlapImpulse = 6f;
+    [Tooltip("Максимальная частота взмахов крыльями, взмахов/сек. 0 отключает взмахи.")]
+    public float wingFlapFrequency = 1f;
+
+    [Header("Advanced — тонкая настройка")]
     // public float maxStopSpeed = 0.5f;            // скорость покоя
 
     public float moveWalke = 3f;                // скорость шага

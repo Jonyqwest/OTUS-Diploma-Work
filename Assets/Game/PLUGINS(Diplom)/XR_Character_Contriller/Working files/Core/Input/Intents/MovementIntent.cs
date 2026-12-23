@@ -23,7 +23,12 @@ public struct MovementIntent
 
     public bool jumpHeld;       // кнопка зажата
     private bool jumpPressed;    // момент нажатия
+    private bool wingFlapPressed; // физический взмах руками в VR
     // public float jumpDuration;
+
+    // null — использовать коэффициент из конфига персонажа.
+    // VR задаёт здесь значение от 0 (руки разведены) до 1 (руки сведены).
+    public float? glideGravityScale;
 
     public bool walkMode;       // ходьба shift
     public bool slide;          // подкат
@@ -33,16 +38,20 @@ public struct MovementIntent
 
     public void Update(MovementIntent intent)
     {
-        var _jumpPressed = jumpPressed;
+        var previousJumpPressed = jumpPressed;
+        var previousWingFlapPressed = wingFlapPressed;
         this = intent;
-        if (_jumpPressed == true)
+        if (previousJumpPressed)
             jumpPressed = true;
+        if (previousWingFlapPressed)
+            wingFlapPressed = true;
     }
     
     public void ClearTransient()
     {
         jumpHeld = false;     
-        jumpPressed = false;   
+        jumpPressed = false;
+        wingFlapPressed = false;
         slide = false;
         flight = false;
         dart = false;
@@ -62,5 +71,18 @@ public struct MovementIntent
     public bool ReadjumpPressed()
     {
         return jumpPressed;
+    }
+
+    public void SetWingFlapPressed(bool pressed)
+    {
+        if (pressed)
+            wingFlapPressed = true;
+    }
+
+    public bool WingFlapPressedDequeue()
+    {
+        bool pressed = wingFlapPressed;
+        wingFlapPressed = false;
+        return pressed;
     }
 }

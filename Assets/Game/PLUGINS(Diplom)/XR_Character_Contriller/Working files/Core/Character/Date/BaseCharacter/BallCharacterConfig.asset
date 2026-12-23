@@ -15,7 +15,17 @@ MonoBehaviour:
   maxWalkSpeed: 2
   maxRunSpeed: 12
   dartSlideDuration: 1.5
+  glideGravityScale: 0
   maxFlySpeed: 40
+  glideSpeed: 12
+  glideAcceleration: 12
+  glideTurnSpeed: 120
+  glideSinkSpeed: 2.5
+  glideVerticalAcceleration: 18
+  glideDiveSpeed: 30
+  glideDiveAcceleration: 45
+  wingFlapImpulse: 6
+  wingFlapFrequency: 1
   acceleration: 20
   dartCrouchSpeedMultiplier: 0.5
   dartSlideMinSpeed: 5
