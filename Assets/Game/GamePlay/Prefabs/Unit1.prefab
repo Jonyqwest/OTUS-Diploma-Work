@@ -15,7 +15,6 @@ GameObject:
   - component: {fileID: 7534651044544571002}
   - component: {fileID: 4038304828626663233}
   - component: {fileID: 7952102404827974022}
-  - component: {fileID: 2933344513727188316}
   m_Layer: 0
   m_Name: Unit1
   m_TagString: Untagged
@@ -31,7 +30,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8030317134437012799}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 40.8, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -131,10 +130,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9319b553805ad45cf825836257cc56bb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AvatarFacade
-  _currentViewMode: 1
+  _currentViewMode: 0
   _unitLayer: 0
-  _characterConfig: {fileID: 0}
-  _showDriverCapsule: 1
+  _characterConfig: {fileID: 11400000, guid: f8e5abe6d979c4a849c39268288c2134, type: 2}
+  _showDriverCapsule: 0
   _hideInFirstPerson:
   - {fileID: 5606997900592195578}
   _hideInThirdPerson: []
@@ -165,34 +164,23 @@ MonoBehaviour:
   _animator: {fileID: 5512859567804796634}
   _stateSourceBehaviour: {fileID: 0}
   _runAnimRadius: 6
-  _walkAnimFullSpeed: 4.4
-  _runAnimFullSpeed: 8.8
+  _walkAnimFullSpeed: 6
+  _runAnimFullSpeed: 12
   _autoDetectJumpLand: 0
   _jumpVerticalThreshold: 0.5
   _speedSmooth: 12
   _verticalSmooth: 12
+  _crouchIdleEntryDuration: 0.5
   _useRaycastGrounded: 1
   _groundMask:
     serializedVersion: 2
     m_Bits: 4294967295
   _groundCheckDistance: 1.5
   _groundCheckOffset: 0.1
---- !u!114 &2933344513727188316
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8030317134437012799}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 132bd56cf0917440491d4a977146887e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UncontrolledWanderTest
-  _speed: 3
-  _turnSpeed: 8
-  _changeDirectionInterval: 4
-  _wanderRadius: 8
+  _upperBodyOrientation: 1
+  _maxBodyYaw: 35
+  _maxHeadYaw: 35
+  _orientationSmooth: 12
 --- !u!1001 &5608501448433708846
 PrefabInstance:
   m_ObjectHideFlags: 0

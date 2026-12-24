@@ -19,3 +19,4 @@ MonoBehaviour:
   VRDiveMinSpeed: 1
   VRDiveReferenceSpeed: 30
   VRDivePitchSmoothTime: 0.8
+  VRDivePitchReturnSmoothTime: 0.3

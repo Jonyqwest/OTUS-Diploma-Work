@@ -15,7 +15,6 @@ GameObject:
   - component: {fileID: 979997355872789426}
   - component: {fileID: 7219265047633546387}
   - component: {fileID: 9186621514322985206}
-  - component: {fileID: 3765207061822341648}
   m_Layer: 0
   m_Name: Unit Angel
   m_TagString: Untagged
@@ -171,6 +170,7 @@ MonoBehaviour:
   _jumpVerticalThreshold: 0.5
   _speedSmooth: 12
   _verticalSmooth: 12
+  _crouchIdleEntryDuration: 0.5
   _useRaycastGrounded: 1
   _groundMask:
     serializedVersion: 2
@@ -181,22 +181,6 @@ MonoBehaviour:
   _maxBodyYaw: 35
   _maxHeadYaw: 35
   _orientationSmooth: 12
---- !u!114 &3765207061822341648
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4458403303598804671}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 132bd56cf0917440491d4a977146887e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UncontrolledWanderTest
-  _speed: 2
-  _turnSpeed: 8
-  _changeDirectionInterval: 4
-  _wanderRadius: 8
 --- !u!1001 &902570671529179397
 PrefabInstance:
   m_ObjectHideFlags: 0

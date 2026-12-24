@@ -18,6 +18,8 @@ public class FirstPersonSettings : ScriptableObject
     public float VRDiveMinSpeed = 1f;
     [Tooltip("Скорость снижения для максимального наклона, м/с")]
     public float VRDiveReferenceSpeed = 30f;
-    [Tooltip("Плавность наклона и возврата, секунды")]
+    [Tooltip("Плавность наклона при входе в пикирование, секунды")]
     public float VRDivePitchSmoothTime = 0.8f;
+    [Tooltip("Плавность возврата взгляда при выходе из пикирования, секунды")]
+    public float VRDivePitchReturnSmoothTime = 0.3f;
 }

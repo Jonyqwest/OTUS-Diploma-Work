@@ -142,6 +142,7 @@ public class FirstPersonMode : ICameraMode
         float minSpeed = config != null ? config.VRDiveMinSpeed : 1f;
         float referenceSpeed = config != null ? config.VRDiveReferenceSpeed : 30f;
         float smoothTime = config != null ? config.VRDivePitchSmoothTime : 0.8f;
+        float returnSmoothTime = config != null ? config.VRDivePitchReturnSmoothTime : 0.3f;
         float targetPitch = 0f;
 
         bool airborne = characterController != null &&
@@ -159,11 +160,13 @@ public class FirstPersonMode : ICameraMode
             }
         }
 
+        bool returningFromDive = targetPitch < divePitch;
+        float activeSmoothTime = returningFromDive ? returnSmoothTime : smoothTime;
         divePitch = Mathf.SmoothDampAngle(
             divePitch,
             targetPitch,
             ref divePitchVelocity,
-            Mathf.Max(0.01f, smoothTime),
+            Mathf.Max(0.01f, activeSmoothTime),
             Mathf.Infinity,
             dt);
 

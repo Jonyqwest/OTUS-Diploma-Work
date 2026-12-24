@@ -149,7 +149,7 @@ public class RunControllModule :IControllModule
 
                 if (forwardSpeed > reverseEngageSpeed)
                 {
-                    // S на большой скорости — честное физическое торможение против скорости.
+                    // честное физическое торможение против скорости.
                     Controller.Runtime.SetRunMode();
 
                     Vector3 horizontalVelocity = new Vector3(
