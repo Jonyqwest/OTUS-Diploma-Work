@@ -174,11 +174,17 @@ public class RunControllModule :IControllModule
 
                     Vector3 currentHor = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
                     Vector3 backwardVelocity = -Controller.Orientation.normalized * (_walkSpeed * -throttle);
-                    Vector3 newHor = Vector3.MoveTowards(
-                        currentHor,
-                        backwardVelocity,
-                        MovementUtil.coastDecel * dt
-                    );
+
+                    // На земле используем ту же надёжную установку скорости, что и
+                    // в режиме C: гравитация на склоне не успевает погасить реверс.
+                    // В воздухе сохраняем прежнее плавное доруливание.
+                    Vector3 newHor = _groundMod.IsGrounded
+                        ? backwardVelocity
+                        : Vector3.MoveTowards(
+                            currentHor,
+                            backwardVelocity,
+                            MovementUtil.coastDecel * dt
+                        );
                     _rb.linearVelocity = new Vector3(newHor.x, _rb.linearVelocity.y, newHor.z);
                 }
             }
