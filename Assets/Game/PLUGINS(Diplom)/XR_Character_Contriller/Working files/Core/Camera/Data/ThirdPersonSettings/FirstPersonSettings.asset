@@ -15,7 +15,7 @@ MonoBehaviour:
   EyeHeight: 1.6
   AutoLookRelaxSpeed: 0.5
   VRDiveLookEnabled: 1
-  VRDiveMaxPitch: 75
+  VRDiveMaxPitch: 35
   VRDiveMinSpeed: 1
-  VRDiveReferenceSpeed: 20
-  VRDivePitchSmoothTime: 0.35
+  VRDiveReferenceSpeed: 30
+  VRDivePitchSmoothTime: 0.8

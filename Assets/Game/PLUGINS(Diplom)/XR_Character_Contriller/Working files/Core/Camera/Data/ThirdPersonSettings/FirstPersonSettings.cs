@@ -13,11 +13,11 @@ public class FirstPersonSettings : ScriptableObject
     [Header("Тестовый наклон взгляда при снижении (VR и десктоп)")]
     public bool VRDiveLookEnabled = true;
     [Tooltip("Максимальный наклон вниз при быстром снижении, градусы")]
-    [Range(0f, 85f)] public float VRDiveMaxPitch = 75f;
+    [Range(0f, 85f)] public float VRDiveMaxPitch = 35f;
     [Tooltip("Скорость снижения, с которой начинается наклон, м/с")]
     public float VRDiveMinSpeed = 1f;
     [Tooltip("Скорость снижения для максимального наклона, м/с")]
-    public float VRDiveReferenceSpeed = 20f;
+    public float VRDiveReferenceSpeed = 30f;
     [Tooltip("Плавность наклона и возврата, секунды")]
-    public float VRDivePitchSmoothTime = 0.35f;
+    public float VRDivePitchSmoothTime = 0.8f;
 }

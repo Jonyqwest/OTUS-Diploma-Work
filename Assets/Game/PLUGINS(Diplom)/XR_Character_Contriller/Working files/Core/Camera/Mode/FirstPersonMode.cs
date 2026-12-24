@@ -138,10 +138,10 @@ public class FirstPersonMode : ICameraMode
             return;
 
         bool enabled = config == null || config.VRDiveLookEnabled;
-        float maxPitch = config != null ? config.VRDiveMaxPitch : 75f;
+        float maxPitch = config != null ? config.VRDiveMaxPitch : 35f;
         float minSpeed = config != null ? config.VRDiveMinSpeed : 1f;
-        float referenceSpeed = config != null ? config.VRDiveReferenceSpeed : 20f;
-        float smoothTime = config != null ? config.VRDivePitchSmoothTime : 0.35f;
+        float referenceSpeed = config != null ? config.VRDiveReferenceSpeed : 30f;
+        float smoothTime = config != null ? config.VRDivePitchSmoothTime : 0.8f;
         float targetPitch = 0f;
 
         bool airborne = characterController != null &&

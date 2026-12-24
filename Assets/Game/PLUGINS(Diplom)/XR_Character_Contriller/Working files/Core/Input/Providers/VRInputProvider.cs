@@ -89,7 +89,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     
     private InputAction _moveAction;
     private InputAction _selectAction;
-    private InputAction _jumpAction;
+    private bool _wasRightJumpButtonHeld;
     
     private void Awake()
     {
@@ -133,11 +133,6 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
             
             // Найти Select  (Left)
             _selectAction = _inputActionAsset.FindAction("Select");
-
-            // Прыжок: Primary Trigger левого контроллера
-            _jumpAction = _inputActionAsset.FindAction("Jump");
-            if (_jumpAction != null)
-                _jumpAction.Enable();
         }
     }
 
@@ -154,8 +149,6 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     {
         if (_moveAction != null)
             _moveAction.Disable();
-        if (_jumpAction != null)
-            _jumpAction.Disable();
     }
     
     //🧠 ФОРМИРУЕМ НАМЕРЕНИЯ
@@ -325,22 +318,26 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         prevHeadPosition = _header.position;
         //////
         
-        // Прыжок по голове, Пробелу или триггеру левого контроллера:
+        // Прыжок по голове, Пробелу или кнопке B правого контроллера:
         // чем дольше держим — тем выше (как Пробел на ПК).
-        bool triggerJumpPressed = _jumpAction != null && _jumpAction.WasPressedThisFrame();
-        bool triggerJumpHeld = _jumpAction != null && _jumpAction.IsPressed();
+        var rightController = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+        bool rightJumpHeld = false;
+        if (rightController.isValid)
+            rightController.TryGetFeatureValue(CommonUsages.secondaryButton, out rightJumpHeld);
+        bool rightJumpPressed = rightJumpHeld && !_wasRightJumpButtonHeld;
+        _wasRightJumpButtonHeld = rightJumpHeld;
 
-        if(_headJumpStart || Input.GetKeyDown(KeyCode.Space) || triggerJumpPressed)
+        if(_headJumpStart || Input.GetKeyDown(KeyCode.Space) || rightJumpPressed)
             intent.SetjumpPressed(true);
 
-        if (_headJumpHeld || Input.GetKey(KeyCode.Space) || triggerJumpHeld)
+        if (_headJumpHeld || Input.GetKey(KeyCode.Space) || rightJumpHeld)
             intent.jumpHeld = true;
 
-        // Dart: основная кнопка правого контроллера; Ctrl остаётся для теста на ПК.
+        // Dart: курок Activate левого контроллера; Ctrl остаётся для теста на ПК.
         bool vrDartHeld = false;
-        var rightController = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-        if (rightController.isValid)
-            rightController.TryGetFeatureValue(CommonUsages.primaryButton, out vrDartHeld);
+        var leftController = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        if (leftController.isValid)
+            leftController.TryGetFeatureValue(CommonUsages.triggerButton, out vrDartHeld);
         intent.slide = vrDartHeld || Input.GetKey(KeyCode.LeftControl);
 
         //Бег
@@ -402,6 +399,10 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         intent.glideGravityScale = distanceRange > 0.001f
             ? 1f - Mathf.InverseLerp(minDistance, maxDistance, handsDistance)
             : (handsDistance >= maxDistance ? 0f : 1f);
+
+        // Полностью разведённые руки запрашивают парение после прыжка.
+        // Контроллер сам проверит, что прыжок начался, и включит полёт на вершине.
+        intent.flight = handsDistance >= maxDistance;
 
         if (hasPreviousHandPositions && dt > 0.0001f)
         {

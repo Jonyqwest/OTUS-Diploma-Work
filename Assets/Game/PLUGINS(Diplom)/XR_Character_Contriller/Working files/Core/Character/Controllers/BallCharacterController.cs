@@ -414,6 +414,11 @@ namespace Core.Character.Controllers
                 }
             }
 
+            // VR: после начатого прыжка раскрытые руки используют тот же
+            // отложенный вход в парение, что и второй прыжок.
+            if (intent.flight && _jumpCount > 0 && CurrentState != CharacterState.Flight)
+                _flightRequested = true;
+
             bool wingFlapPressed = intent.WingFlapPressedDequeue();
             if (wingFlapPressed && CurrentState == CharacterState.Flight)
                 TryWingFlap();
