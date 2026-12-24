@@ -17,7 +17,8 @@ namespace Core.Character.Animation.EditorTools
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
         private const string SessionKey = "HaraCrouchLocomotionPreparedBackAndSpeedV3";
-        private const float CrouchMovePlaybackSpeed = 8f;
+        private const float CrouchMovePlaybackSpeed = 12f;
+        private const float CrouchIdlePlaybackSpeed = 1.5f;
         private const string StateName = "CrouchLocomotion";
 
         static PrepareCrouchLocomotion()
@@ -42,11 +43,11 @@ namespace Core.Character.Animation.EditorTools
                 AnimationClip idle = PrepareClip("Crouch Idle.fbx", "CrouchIdle.anim", "CrouchIdle");
                 AnimationClip walk = PrepareClip("Sneak Walk.fbx", "SneakWalk.anim", "SneakWalk");
                 AnimationClip left = PrepareClip(
-                    "Crouched Sneaking Left.fbx", "CrouchLeft.anim", "CrouchLeft");
+                    "Crouched Sneaking Left.fbx", "CrouchLeft.anim", "CrouchLeft", 60f);
                 AnimationClip right = PrepareClip(
                     "Crouched Sneaking Right.fbx", "CrouchRight.anim", "CrouchRight");
                 AnimationClip back = PrepareClip(
-                    "Crouch Walk Back.fbx", "CrouchBack.anim", "CrouchBack");
+                    "Crouch Walk Back.fbx", "CrouchBack.anim", "CrouchBack", -70f);
                 if (idle == null || walk == null || left == null || right == null || back == null)
                     return;
 
@@ -93,7 +94,7 @@ namespace Core.Character.Animation.EditorTools
                 tree.useAutomaticThresholds = false;
                 tree.children = new[]
                 {
-                    new ChildMotion { motion = idle, position = Vector2.zero, timeScale = 1f },
+                    new ChildMotion { motion = idle, position = Vector2.zero, timeScale = CrouchIdlePlaybackSpeed },
                     new ChildMotion { motion = walk, position = new Vector2(0f, 2f), timeScale = CrouchMovePlaybackSpeed },
                     new ChildMotion { motion = back, position = new Vector2(0f, -2f), timeScale = CrouchMovePlaybackSpeed },
                     new ChildMotion { motion = left, position = new Vector2(-2f, 0f), timeScale = CrouchMovePlaybackSpeed },
@@ -149,7 +150,8 @@ namespace Core.Character.Animation.EditorTools
             }
         }
 
-        private static AnimationClip PrepareClip(string sourceName, string copyName, string clipName)
+        private static AnimationClip PrepareClip(
+            string sourceName, string copyName, string clipName, float orientationOffsetY = -45f)
         {
             string sourcePath = AnimationFolder + sourceName;
             string copyPath = AnimationFolder + copyName;
@@ -204,7 +206,7 @@ namespace Core.Character.Animation.EditorTools
             settings.keepOriginalPositionXZ = false;
             settings.loopBlendOrientation = true;
             settings.keepOriginalOrientation = false;
-            settings.orientationOffsetY = 0f;
+            settings.orientationOffsetY = orientationOffsetY;
             settings.loopTime = true;
             AnimationUtility.SetAnimationClipSettings(copy, settings);
             CenterHorizontalRoot(copy);
