@@ -197,7 +197,7 @@ namespace Core.Character.Animation.EditorTools
             }
 
             AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(copy);
-            settings.level = 0f;
+            settings.level = -0.1f;
             settings.keepOriginalPositionY = false;
             settings.heightFromFeet = true;
             settings.loopBlendPositionXZ = true;

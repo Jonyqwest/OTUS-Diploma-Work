@@ -13926,7 +13926,7 @@ MonoBehaviour:
   _currentViewMode: 0
   _unitLayer: 0
   _characterConfig: {fileID: 11400000, guid: f8e5abe6d979c4a849c39268288c2134, type: 2}
-  _showDriverCapsule: 1
+  _showDriverCapsule: 0
   _hideInFirstPerson:
   - {fileID: 8404050414449136598}
   _hideInThirdPerson: []
