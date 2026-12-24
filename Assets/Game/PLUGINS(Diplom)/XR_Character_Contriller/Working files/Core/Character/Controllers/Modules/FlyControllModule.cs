@@ -12,6 +12,8 @@ public class FlyControllModule : IControllModule
 
     public bool FlightRequested => _flightRequested;
     public bool IsDiving { get; private set; }
+    public bool IsBraking => _flightState != null && _flightState.IsBraking;
+    public float FlightBankAngle { get; private set; }
 
     public FlyControllModule(BallCharacterController controller) => Controller = controller;
 
@@ -23,6 +25,7 @@ public class FlyControllModule : IControllModule
         _flightRequested = false;
         _wingFlapCooldown = 0f;
         IsDiving = false;
+        FlightBankAngle = 0f;
     }
 
     public void SetConfig()
@@ -49,6 +52,7 @@ public class FlyControllModule : IControllModule
     {
         ResetTransient();
         IsDiving = false;
+        FlightBankAngle = 0f;
         Controller.CurrentState = BallCharacterController.CharacterState.Flight;
         _flightState.Enter(fallbackDirection);
     }
@@ -60,6 +64,7 @@ public class FlyControllModule : IControllModule
             : BallCharacterController.CharacterState.Jumping;
         ResetTransient();
         IsDiving = false;
+        FlightBankAngle = 0f;
         Controller.Orientation.y = 0f;
         Controller.Orientation.Normalize();
 
@@ -75,6 +80,7 @@ public class FlyControllModule : IControllModule
 
         _flightState.Flap(config.wingFlapImpulse);
         _wingFlapCooldown = 1f / config.wingFlapFrequency;
+        Controller.NotifyWingFlapStarted();
     }
 
     public void Run(MovementIntent intent, float dt)
@@ -91,7 +97,33 @@ public class FlyControllModule : IControllModule
 
         float gravityScale = intent.glideGravityScale ??
                              Controller.Runtime.characterConfig.glideGravityScale;
-        _flightState.Tick(control, viewDirection, gravityScale, IsDiving, dt);
+        _flightState.Tick(
+            control,
+            viewDirection,
+            gravityScale,
+            IsDiving,
+            Controller.IsFirstPerson,
+            intent.directViewControl,
+            intent.freeLook,
+            dt);
+
+        // Повторяем рабочую связку бега: A/D поворачивает и траекторию,
+        // и базу взгляда. Локальный yaw мыши остаётся относительным,
+        // поэтому LookPivot не отменяет ручной поворот следующим кадром.
+        if (!Controller.IsFirstPerson && !intent.freeLook)
+        {
+            float steeringLookYaw = Mathf.Clamp(control.x, -1f, 1f) *
+                                    _flightState.CurrentTurnSpeed * dt;
+            Controller.AddSteeringLookYaw(steeringLookYaw);
+        }
+
+        float targetBank = Controller.IsFirstPerson
+            ? 0f
+            : -Mathf.Clamp(control.x, -1f, 1f) *
+              Controller.Runtime.characterConfig.flightMaxBankAngle;
+        float bankBlend = 1f - Mathf.Exp(
+            -Mathf.Max(0f, Controller.Runtime.characterConfig.flightBankSmooth) * dt);
+        FlightBankAngle = Mathf.LerpAngle(FlightBankAngle, targetBank, bankBlend);
 
         // Корпус следует за фактической траекторией, а взгляд остаётся
         // независимым и может использоваться для подруливания.
@@ -107,14 +139,16 @@ public class FlyControllModule : IControllModule
 
         Vector3 targetOrientation = IsDiving
             ? (flatHeading + Vector3.down * 1.5f).normalized
-            : flatHeading;
+            : _flightState.IsPullingUp
+                ? (flatHeading + Vector3.up * Mathf.Clamp01(viewDirection.y)).normalized
+                : flatHeading;
 
         if (horizontalVelocity.sqrMagnitude > 0.0001f || IsDiving)
         {
             Controller.Orientation = Vector3.RotateTowards(
                 Controller.Orientation,
                 targetOrientation,
-                Controller.Runtime.characterConfig.glideTurnSpeed * Mathf.Deg2Rad * dt,
+                _flightState.CurrentTurnSpeed * Mathf.Deg2Rad * dt,
                 0f).normalized;
         }
     }

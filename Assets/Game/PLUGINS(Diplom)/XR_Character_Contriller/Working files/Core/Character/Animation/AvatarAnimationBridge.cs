@@ -72,6 +72,7 @@ namespace Core.Character.Animation
         private bool _hasVerticalSpeed;
         private bool _hasGrounded;
         private bool _hasFlying;
+        private bool _hasFlightBraking;
         private bool _hasLocomotionMode;
         private bool _hasJump;
         private bool _hasLand;
@@ -99,6 +100,7 @@ namespace Core.Character.Animation
         private static readonly int VerticalSpeedHash = Animator.StringToHash("VerticalSpeed");
         private static readonly int GroundedHash = Animator.StringToHash("Grounded");
         private static readonly int IsFlyingHash = Animator.StringToHash("IsFlying");
+        private static readonly int FlightBrakingHash = Animator.StringToHash("FlightBraking");
         private static readonly int LocomotionModeHash = Animator.StringToHash("LocomotionMode");
         private static readonly int JumpHash = Animator.StringToHash("Jump");
         private static readonly int LandHash = Animator.StringToHash("Land");
@@ -110,6 +112,7 @@ namespace Core.Character.Animation
         private static readonly int SlideStartTriggerHash = Animator.StringToHash("SlideStart");
         private static readonly int SlideEndTriggerHash = Animator.StringToHash("SlideEnd");
         private static readonly int SlideCancelTriggerHash = Animator.StringToHash("SlideCancel");
+        private static readonly int WingFlapTriggerHash = Animator.StringToHash("WingFlap");
 
         private void Awake()
         {
@@ -303,6 +306,11 @@ namespace Core.Character.Animation
                 rawSpeed = new Vector3(worldVelocity.x, 0f, worldVelocity.z).magnitude;
                 rawVertical = worldVelocity.y;
                 localVelocity = MotionTransform.InverseTransformDirection(worldVelocity);
+
+                // Назад в полёте означает взмахи на малой скорости, даже если
+                // физический планер ещё продолжает терять набранный ход.
+                if (controller.IsFlightBraking)
+                    rawSpeed = 0f;
             }
             else
             {
@@ -480,6 +488,12 @@ namespace Core.Character.Animation
                 _animator.SetBool(GroundedHash, IsGrounded);
             if (_hasFlying)
                 _animator.SetBool(IsFlyingHash, IsFlying);
+            if (_hasFlightBraking)
+            {
+                bool flightBraking = _stateSource is Controllers.BallCharacterController controller &&
+                                     controller.IsFlightBraking;
+                _animator.SetBool(FlightBrakingHash, flightBraking);
+            }
             if (_hasLocomotionMode)
             {
                 _animator.SetInteger(LocomotionModeHash, (int)mode);
@@ -533,6 +547,7 @@ namespace Core.Character.Animation
             _hasVerticalSpeed = false;
             _hasGrounded = false;
             _hasFlying = false;
+            _hasFlightBraking = false;
             _hasLocomotionMode = false;
             _hasJump = false;
             _hasLand = false;
@@ -553,6 +568,7 @@ namespace Core.Character.Animation
                     case "VerticalSpeed": _hasVerticalSpeed = true; break;
                     case "Grounded": _hasGrounded = true; break;
                     case "IsFlying": _hasFlying = true; break;
+                    case "FlightBraking": _hasFlightBraking = true; break;
                     case "LocomotionMode": _hasLocomotionMode = true; break;
                     case "Jump": _hasJump = true; break;
                     case "Land": _hasLand = true; break;
@@ -580,6 +596,7 @@ namespace Core.Character.Animation
             _events.SlideStarted        += HandleSlideStarted;
             _events.SlideEndRequested   += HandleSlideEndRequested;
             _events.SlideCancelled      += HandleSlideCancelled;
+            _events.WingFlapStarted     += HandleWingFlapStarted;
         }
         
         private void HandleJumped()        => PushEvent(AnimationEventType.Jump);
@@ -609,6 +626,13 @@ namespace Core.Character.Animation
             _animator.SetTrigger(SlideCancelTriggerHash);
         }
 
+        private void HandleWingFlapStarted()
+        {
+            if (_animator == null) return;
+            _animator.ResetTrigger(WingFlapTriggerHash);
+            _animator.SetTrigger(WingFlapTriggerHash);
+        }
+
         private void Unsubscribe()
         {
             if (_events == null) return;
@@ -617,6 +641,7 @@ namespace Core.Character.Animation
             _events.SlideStarted        -= HandleSlideStarted;
             _events.SlideEndRequested   -= HandleSlideEndRequested;
             _events.SlideCancelled      -= HandleSlideCancelled;
+            _events.WingFlapStarted     -= HandleWingFlapStarted;
         }
     }
 }

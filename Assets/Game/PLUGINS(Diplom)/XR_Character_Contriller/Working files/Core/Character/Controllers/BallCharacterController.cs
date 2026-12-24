@@ -27,12 +27,14 @@ namespace Core.Character.Controllers
         public event Action SlideStarted;
         public event Action SlideEndRequested;
         public event Action SlideCancelled;
+        public event Action WingFlapStarted;
 
         internal void NotifyJumpStarted() => JumpStarted?.Invoke();
         internal void NotifyJumpEnded() => JumpEnded?.Invoke();
         internal void NotifySlideStarted() => SlideStarted?.Invoke();
         internal void NotifySlideEndRequested() => SlideEndRequested?.Invoke();
         internal void NotifySlideCancelled() => SlideCancelled?.Invoke();
+        internal void NotifyWingFlapStarted() => WingFlapStarted?.Invoke();
 
         /// <summary>Текущая фаза прыжка (для аниматора: подъём/падение).</summary>
         public JumpPhase JumpPhase => _jumpControll != null ? _jumpControll.Phase : JumpPhase.Grounded;
@@ -78,6 +80,9 @@ namespace Core.Character.Controllers
             _pendingSteeringLookYaw = 0f;
             return yaw;
         }
+
+        /// <summary>Добавляет поворот базы взгляда от A/D, как в рулевой модели бега.</summary>
+        public void AddSteeringLookYaw(float yaw) => _pendingSteeringLookYaw += yaw;
         [Tooltip("От первого лица — классический FPS-контрол (стрейфы A/D, силы в пространстве взгляда), без рулевой модели.")]
         public bool IsFirstPerson;
         [Tooltip("Активен ли сейчас режим ходьбы (C). Камера использует это, чтобы не доворачивать взгляд.")]
@@ -97,6 +102,8 @@ namespace Core.Character.Controllers
         public bool IsGrounded => _groundMod != null && _groundMod.IsGrounded;
         public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
         public bool IsDiving => _flyControll != null && _flyControll.IsDiving;
+        public bool IsFlightBraking => IsFlying && _flyControll != null && _flyControll.IsBraking;
+        public float FlightBankAngle => _flyControll != null ? _flyControll.FlightBankAngle : 0f;
         public bool IsCrouching => _dartModule != null && _dartModule.IsCrouching;
         public bool IsSliding => _dartModule != null && _dartModule.IsSliding;
         // Диагональный walk-ввод физически достигает maxWalkSpeed * sqrt(2).
@@ -351,6 +358,14 @@ namespace Core.Character.Controllers
         {
             _jumpControll.Run(ref intent, dt);
         }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            // Любой физический удар прерывает планирование: стена, земля,
+            // препятствие или другой персонаж. Дальше работает обычное падение.
+            if (CurrentState == CharacterState.Flight)
+                _flyControll.Exit();
+        }
         
         
 
@@ -509,40 +524,6 @@ namespace Core.Character.Controllers
                         Vector3.up
                     );
                 }
-            }
-            // ─── РЕЖИМ 2: в полете   ───
-            else
-            {
-                //// Ориентация = направление скорости (инерция доминирует)
-                //Vector3 velocityDir = horizontalVelocity.normalized;
-
-                //// НО: если игрок даёт команду (ввод != 0) — плавно поворачиваем К взгляду
-                //if (intent.move.sqrMagnitude > 0.01f && !intent.freeLook)
-                //{
-                //    // Целевая ориентация = смесь скорости и взгляда
-                //    // Чем выше скорость — тем сильнее инерция (медленнее поворот)
-                //    float inertiaFactor = Mathf.Lerp(0.2f, 1f, speedRatio); // 0.2 = на макс. скорости почти не поворачиваемся
-
-                //    Vector3 targetOrientation = Vector3.Slerp(
-                //        velocityDir,
-                //        intent.viewDirection,
-                //        inertiaFactor * 0.5f // 50% влияния взгляда даже на скорости
-                //    ).normalized;
-
-                //    // Поворот ограничен физикой (медленно!)
-                //    float turnSpeed = runtime.characterConfig.maxTurnSpeed;//* (1f - speedRatio * 0.5f);
-                //    Orientation = Vector3.RotateTowards(
-                //        Orientation,
-                //        targetOrientation,
-                //        turnSpeed * dt,
-                //        0f
-                //    ).normalized;
-                //}
-                //else
-                //{
-                //    //Без ввода — ориентация = скорость (чистая инерция)
-                //    Orientation = velocityDir;
-                //}
             }
 
             //// ─── FREE LOOK: фиксируем ориентацию независимо от всего ───

@@ -4669,7 +4669,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 293352122034612131, guid: fc82000347530457a94589799b96f624, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 512473264072852346, guid: fc82000347530457a94589799b96f624, type: 3}
       propertyPath: m_LocalPosition.x
@@ -4717,7 +4717,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6311469267282335210, guid: fc82000347530457a94589799b96f624, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6924797487823555724, guid: fc82000347530457a94589799b96f624, type: 3}
       propertyPath: m_Enabled
@@ -4729,7 +4729,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8166633340757463771, guid: fc82000347530457a94589799b96f624, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -9022,41 +9022,9 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2933344513727188316, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
-      propertyPath: _speed
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 2933344513727188316, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
-      propertyPath: _characterConfig
-      value: 
-      objectReference: {fileID: 11400000, guid: f8e5abe6d979c4a849c39268288c2134, type: 2}
-    - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
-      propertyPath: _currentViewMode
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
-      propertyPath: _showDriverCapsule
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7952102404827974022, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
-      propertyPath: _runAnimFullSpeed
-      value: 12
-      objectReference: {fileID: 0}
-    - target: {fileID: 7952102404827974022, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
-      propertyPath: _walkAnimFullSpeed
-      value: 6
-      objectReference: {fileID: 0}
     - target: {fileID: 8030317134437012799, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
       propertyPath: m_Name
-      value: Unit1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8030317134437012799, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
-      propertyPath: m_IsActive
-      value: 1
+      value: Unit Hara
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -9,6 +9,7 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
     [Tooltip("Основная камера игрока. Если не назначена — будет искать камеру с тегом 'MainCamera'")]
    
     public Transform movementPivot; //← Назначьте в инспекторе так надежнее!
+    private LookPivotController lookPivot;
 
     [System.Obsolete]
     private void Awake()
@@ -20,9 +21,9 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
             if (!movementPivot)
                 Debug.LogWarning("[PCInputProvider] В системе камер Не найден MovementPivot! Он указывает направление в сложной системе камер, по нему выбирается направление вперед.");
         }
+        if (lookPivot == null)
+            lookPivot = FindObjectOfType<LookPivotController>();
     }
-
-    //🧠 ФОРМИРУЕМ НАМЕРЕНИЯ
     public MovementIntent ReadIntent()
     {
         MovementIntent intent = new MovementIntent();
@@ -40,10 +41,10 @@ public class PCInputProvider : MonoBehaviour, IInputProvider
         else
             intent.moveRun = move;
 
-        // 2. Взгляд = направление камеры
-        Vector3 fwd = movementPivot.forward;
+        // 2. Взгляд = LookPivot, общий источник направления для бега и полёта.
+        Vector3 fwd = lookPivot != null ? lookPivot.Forward : movementPivot.forward;
         fwd.y = 0;
-        intent.viewDirection = fwd.normalized;// куда смотрит MovementPivot там и перед
+        intent.viewDirection = fwd.normalized;
         // Любой поворот мышью управляет корпусом, если не включён Free Look.
         intent.directViewControl = Mathf.Abs(Input.GetAxis("Mouse X")) > 0.0001f ||
                                    Mathf.Abs(Input.GetAxis("Mouse Y")) > 0.0001f;

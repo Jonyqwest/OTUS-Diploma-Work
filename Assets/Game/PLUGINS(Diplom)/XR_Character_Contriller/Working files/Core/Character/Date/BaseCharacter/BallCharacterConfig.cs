@@ -40,12 +40,24 @@ public class BallCharacterConfig : ScriptableObject
     public float glideGravityScale = 0f;
     [Tooltip("Максимальная горизонтальная скорость планирования, м/с.")]
     public float maxFlySpeed = 40f;
-    [Tooltip("Базовая скорость планирования. При входе на большей скорости инерция сохраняется, м/с.")]
-    public float glideSpeed = 12f;
-    [Tooltip("Плавность набора или сброса горизонтальной скорости, м/с².")]
-    public float glideAcceleration = 12f;
-    [Tooltip("Скорость подруливания, градусов/сек.")]
+    [Tooltip("Время постепенного выхода на максимальную скорость с нуля, секунды.")]
+    public float flightTimeToMaxSpeed = 40f;
+    [Tooltip("Доля максимальной скорости от прогресса разгона: 0 — вход в полёт, 1 — время максимума.")]
+    public AnimationCurve flightSpeedOverTime = new AnimationCurve(
+        new Keyframe(0f, 0f),
+        new Keyframe(0.5f, 0.45f),
+        new Keyframe(1f, 1f));
+    [Tooltip("Скорость доворота корпуса за фактической траекторией на малой скорости, градусов/сек.")]
     public float glideTurnSpeed = 120f;
+    [Tooltip("Скорость разворота траектории и корпуса на максимальной скорости, градусов/сек.")]
+    public float glideTurnSpeedAtMaxSpeed = 35f;
+    [Tooltip("Манёвренность по скорости: X — доля максимальной скорости, Y — переход от поворота на малой скорости к повороту на максимальной.")]
+    public AnimationCurve flightTurnSpeedBySpeed = new AnimationCurve(
+        new Keyframe(0f, 0f),
+        new Keyframe(0.5f, 0.25f),
+        new Keyframe(1f, 1f));
+    [Tooltip("Сколько секунд после остановки мыши полёт продолжает доворачиваться к её курсу.")]
+    public float flightLookControlHoldTime = 3f;
     [Tooltip("Скорость потери высоты при парении с нулевым коэффициентом гравитации, м/с.")]
     public float glideSinkSpeed = 2f;
     [Tooltip("Плавность перехода вертикальной скорости к снижению, м/с².")]
@@ -56,8 +68,36 @@ public class BallCharacterConfig : ScriptableObject
     public float glideDiveAcceleration = 45f;
     [Tooltip("Вертикальный импульс одного взмаха крыльями, м/с.")]
     public float wingFlapImpulse = 6f;
+    [Tooltip("Потеря горизонтальной скорости за один взмах, м/с.")]
+    public float wingFlapSpeedLoss = 1.5f;
     [Tooltip("Максимальная частота взмахов крыльями, взмахов/сек. 0 отключает взмахи.")]
     public float wingFlapFrequency = 1f;
+
+    [Header("Flight — обмен скорости на высоту")]
+    [Tooltip("Минимальная горизонтальная скорость, на которой можно поднять нос, м/с.")]
+    public float pullUpMinSpeed = 18f;
+    [Tooltip("Ускорение вертикального подъёма при поднятии носа, м/с².")]
+    public float pullUpAcceleration = 12f;
+    [Tooltip("Максимальная вертикальная скорость подъёма носом, м/с.")]
+    public float pullUpVerticalSpeed = 5f;
+    [Tooltip("Потеря горизонтальной скорости при поднятии носа, м/с².")]
+    public float pullUpSpeedCost = 8f;
+
+    [Header("Flight — торможение кнопкой назад")]
+    [Tooltip("Начальное торможение при удержании назад, м/с².")]
+    public float flightBrakeDeceleration = 6f;
+    [Tooltip("Максимальное торможение после полного удержания назад, м/с².")]
+    public float flightBrakeMaxDeceleration = 24f;
+    [Tooltip("Время нарастания торможения и снижения до максимума, секунды.")]
+    public float flightBrakeRampTime = 2.5f;
+    [Tooltip("Максимальная скорость снижения при удержании назад, м/с.")]
+    public float flightBrakeMaxSinkSpeed = 8f;
+
+    [Header("Flight — визуальный крен модели")]
+    [Tooltip("Максимальный крен визуальной модели при боковом подруливании, градусы.")]
+    public float flightMaxBankAngle = 20f;
+    [Tooltip("Плавность входа в крен и возврата из него.")]
+    public float flightBankSmooth = 6f;
 
     [Header("Advanced — тонкая настройка")]
     // public float maxStopSpeed = 0.5f;            // скорость покоя

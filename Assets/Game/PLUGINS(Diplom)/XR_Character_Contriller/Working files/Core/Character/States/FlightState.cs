@@ -12,8 +12,14 @@ namespace Core.Character.States
         private readonly BallCharacterConfig config;
 
         private Vector3 glideDirection = Vector3.forward;
-        private float targetSpeed;
         private bool isRisingAfterFlap;
+        private float flightElapsed;
+        private float brakeElapsed;
+        private float lookControlRemaining;
+
+        public bool IsPullingUp { get; private set; }
+        public bool IsBraking { get; private set; }
+        public float CurrentTurnSpeed { get; private set; }
 
         public FlightState(Rigidbody rb, BallCharacterConfig config)
         {
@@ -33,24 +39,38 @@ namespace Core.Character.States
             else
                 glideDirection = Vector3.forward;
 
-            float maxSpeed = Mathf.Max(0f, config.maxFlySpeed);
-            targetSpeed = Mathf.Clamp(
-                Mathf.Max(horizontalVelocity.magnitude, config.glideSpeed),
-                0f,
-                maxSpeed);
-
             isRisingAfterFlap = false;
+            IsPullingUp = false;
+            IsBraking = false;
+            brakeElapsed = 0f;
+            lookControlRemaining = 0f;
+            CurrentTurnSpeed = config.glideTurnSpeed;
+            flightElapsed = 0f;
             rb.useGravity = false;
             rb.linearDamping = config.flightDrag;
         }
 
         public void Flap(float impulse)
         {
+            // Взмах требует работы крыльев: часть горизонтального хода теряется.
+            Vector3 horizontalVelocity = HorizontalVelocity;
+            float speedAfterFlap = Mathf.Max(
+                0f,
+                horizontalVelocity.magnitude - Mathf.Max(0f, config.wingFlapSpeedLoss));
+            horizontalVelocity = horizontalVelocity.sqrMagnitude > 0.0001f
+                ? horizontalVelocity.normalized * speedAfterFlap
+                : Vector3.zero;
+            rb.linearVelocity = new Vector3(
+                horizontalVelocity.x,
+                rb.linearVelocity.y,
+                horizontalVelocity.z);
+
             // Во время взмаха возвращаем полную гравитацию, чтобы подъём имел
             // вершину даже при нулевом коэффициенте парения.
             rb.useGravity = true;
             rb.AddForce(Vector3.up * Mathf.Max(0f, impulse), ForceMode.VelocityChange);
             isRisingAfterFlap = rb.linearVelocity.y > 0f;
+            IsPullingUp = false;
         }
 
         public void Tick(
@@ -58,6 +78,9 @@ namespace Core.Character.States
             Vector3 viewDirection,
             float gravityScale,
             bool diving,
+            bool firstPerson,
+            bool directViewControl,
+            bool freeLook,
             float dt)
         {
             Vector3 horizontalVelocity = HorizontalVelocity;
@@ -66,38 +89,75 @@ namespace Core.Character.States
                 ? horizontalVelocity / currentSpeed
                 : glideDirection;
 
-            Vector3 desiredDirection = currentDirection;
-            if (control.sqrMagnitude > 0.0001f)
-            {
-                Vector3 flatView = new Vector3(viewDirection.x, 0f, viewDirection.z);
-                if (flatView.sqrMagnitude < 0.0001f)
-                    flatView = currentDirection;
-                flatView.Normalize();
+            float turnSpeedRatio = config.maxFlySpeed > 0.001f
+                ? Mathf.Clamp01(currentSpeed / config.maxFlySpeed)
+                : 1f;
+            float turnBlend = config.flightTurnSpeedBySpeed != null
+                ? Mathf.Clamp01(config.flightTurnSpeedBySpeed.Evaluate(turnSpeedRatio))
+                : turnSpeedRatio;
+            CurrentTurnSpeed = Mathf.Lerp(
+                Mathf.Max(0f, config.glideTurnSpeed),
+                Mathf.Max(0f, config.glideTurnSpeedAtMaxSpeed),
+                turnBlend);
 
-                Vector3 right = Quaternion.AngleAxis(90f, Vector3.up) * flatView;
-                Vector3 steering = flatView * Mathf.Clamp(control.z, -1f, 1f) +
-                                   right * Mathf.Clamp(control.x, -1f, 1f);
-                if (steering.sqrMagnitude > 0.0001f)
-                    desiredDirection = steering.normalized;
+            // После последнего движения мыши сохраняем её управление ещё
+            // несколько секунд: персонаж должен закончить доворот к курсу,
+            // прежде чем автолук камеры снова станет только наблюдателем.
+            if (directViewControl)
+                lookControlRemaining = Mathf.Max(0f, config.flightLookControlHoldTime);
+            else
+                lookControlRemaining = Mathf.Max(0f, lookControlRemaining - dt);
+
+            glideDirection = currentDirection;
+            if (!freeLook && (firstPerson || lookControlRemaining > 0f))
+            {
+                Vector3 desiredDirection = new Vector3(viewDirection.x, 0f, viewDirection.z);
+                if (desiredDirection.sqrMagnitude > 0.0001f)
+                {
+                    glideDirection = Vector3.RotateTowards(
+                        glideDirection,
+                        desiredDirection.normalized,
+                        CurrentTurnSpeed * Mathf.Deg2Rad * dt,
+                        0f).normalized;
+                }
             }
 
-            float turnStep = Mathf.Max(0f, config.glideTurnSpeed) * Mathf.Deg2Rad * dt;
-            glideDirection = Vector3.RotateTowards(
-                currentDirection,
-                desiredDirection,
-                turnStep,
-                0f).normalized;
+            float steeringInput = Mathf.Clamp(control.x, -1f, 1f);
+            if (Mathf.Abs(steeringInput) > 0.01f && glideDirection.sqrMagnitude > 0.0001f)
+            {
+                glideDirection = Quaternion.AngleAxis(
+                    steeringInput * CurrentTurnSpeed * dt,
+                    Vector3.up) * glideDirection;
+                glideDirection.Normalize();
+            }
 
+            flightElapsed += dt;
             float maxSpeed = Mathf.Max(0f, config.maxFlySpeed);
             currentSpeed = Mathf.Min(currentSpeed, maxSpeed);
-            currentSpeed = Mathf.MoveTowards(
-                currentSpeed,
-                targetSpeed,
-                Mathf.Max(0f, config.glideAcceleration) * dt);
+            float accelerationTime = Mathf.Max(0.01f, config.flightTimeToMaxSpeed);
+            float timeRatio = Mathf.Clamp01(flightElapsed / accelerationTime);
+            float speedRatio = config.flightSpeedOverTime != null
+                ? Mathf.Clamp01(config.flightSpeedOverTime.Evaluate(timeRatio))
+                : timeRatio;
+            float targetSpeed = maxSpeed * speedRatio;
+            IsBraking = !diving && control.z < -0.1f;
+            if (!IsBraking)
+                brakeElapsed = 0f;
 
-            Vector3 newHorizontalVelocity = glideDirection * currentSpeed;
+            if (!IsBraking && currentSpeed < targetSpeed)
+            {
+                // После отпускания назад планер продолжает набирать ход
+                // по той же кривой, без мгновенного скачка скорости.
+                float catchUpAcceleration = maxSpeed / accelerationTime * 2f;
+                currentSpeed = Mathf.MoveTowards(
+                    currentSpeed,
+                    targetSpeed,
+                    catchUpAcceleration * dt);
+            }
+
             float verticalVelocity = rb.linearVelocity.y;
 
+            IsPullingUp = false;
             if (diving)
             {
                 // Dart в полёте прерывает подъём и переводит персонажа
@@ -109,6 +169,30 @@ namespace Core.Character.States
                     -Mathf.Abs(config.glideDiveSpeed),
                     Mathf.Max(0f, config.glideDiveAcceleration) * dt);
             }
+            else if (IsBraking)
+            {
+                // Назад — аэродинамическое торможение, а не включение гравитации.
+                // Чем дольше удержание, тем сильнее теряем ход и высоту.
+                isRisingAfterFlap = false;
+                rb.useGravity = false;
+                brakeElapsed += dt;
+                float brakeRatio = Mathf.Clamp01(
+                    brakeElapsed / Mathf.Max(0.01f, config.flightBrakeRampTime));
+                float deceleration = Mathf.Lerp(
+                    Mathf.Max(0f, config.flightBrakeDeceleration),
+                    Mathf.Max(0f, config.flightBrakeMaxDeceleration),
+                    brakeRatio);
+                currentSpeed = Mathf.MoveTowards(currentSpeed, 0f, deceleration * dt);
+
+                float sinkSpeed = Mathf.Lerp(
+                    Mathf.Abs(config.glideSinkSpeed),
+                    Mathf.Abs(config.flightBrakeMaxSinkSpeed),
+                    brakeRatio);
+                verticalVelocity = Mathf.MoveTowards(
+                    verticalVelocity,
+                    -sinkSpeed,
+                    Mathf.Max(0f, config.glideVerticalAcceleration) * dt);
+            }
             else if (isRisingAfterFlap && verticalVelocity > 0f)
             {
                 // Взмах отрабатывает как обычный баллистический подъём.
@@ -119,15 +203,34 @@ namespace Core.Character.States
                 isRisingAfterFlap = false;
                 gravityScale = Mathf.Clamp01(gravityScale);
 
-                if (gravityScale <= 0.0001f)
+                float pullUpInput = Mathf.Clamp01(viewDirection.y);
+                IsPullingUp = pullUpInput > 0.01f && currentSpeed > config.pullUpMinSpeed;
+                if (IsPullingUp)
                 {
-                    // Нулевой коэффициент: физическая гравитация отключена,
-                    // высота теряется с заданной для персонажа скоростью.
-                    rb.useGravity = false;
+                    // Подъём носом не создаёт энергию: вертикальная скорость
+                    // покупается за горизонтальную, пока не достигнут предел.
                     verticalVelocity = Mathf.MoveTowards(
                         verticalVelocity,
-                        -Mathf.Abs(config.glideSinkSpeed),
-                        Mathf.Max(0f, config.glideVerticalAcceleration) * dt);
+                        Mathf.Max(0f, config.pullUpVerticalSpeed) * pullUpInput,
+                        Mathf.Max(0f, config.pullUpAcceleration) * pullUpInput * dt);
+                    currentSpeed = Mathf.MoveTowards(
+                        currentSpeed,
+                        Mathf.Max(0f, config.pullUpMinSpeed),
+                        Mathf.Max(0f, config.pullUpSpeedCost) * pullUpInput * dt);
+                }
+
+                if (gravityScale <= 0.0001f)
+                {
+                    // Нулевой коэффициент: физическая гравитация отключена.
+                    // Обычное парение снижается, а подъём носом сохраняет набор.
+                    rb.useGravity = false;
+                    if (!IsPullingUp)
+                    {
+                        verticalVelocity = Mathf.MoveTowards(
+                            verticalVelocity,
+                            -Mathf.Abs(config.glideSinkSpeed),
+                            Mathf.Max(0f, config.glideVerticalAcceleration) * dt);
+                    }
                 }
                 else if (gravityScale >= 0.9999f)
                 {
@@ -141,6 +244,12 @@ namespace Core.Character.States
                     rb.AddForce(Physics.gravity * gravityScale, ForceMode.Acceleration);
                 }
             }
+
+            Vector3 newHorizontalVelocity = glideDirection * currentSpeed;
+            if (newHorizontalVelocity.magnitude > maxSpeed)
+                newHorizontalVelocity = newHorizontalVelocity.normalized * maxSpeed;
+            if (newHorizontalVelocity.sqrMagnitude > 0.0001f)
+                glideDirection = newHorizontalVelocity.normalized;
 
             rb.linearVelocity = new Vector3(
                 newHorizontalVelocity.x,

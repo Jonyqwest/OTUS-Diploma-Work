@@ -9,6 +9,7 @@ namespace Core.Character.Events
         event Action SlideStarted;
         event Action SlideEndRequested;
         event Action SlideCancelled;
+        event Action WingFlapStarted;
 
     }
 }

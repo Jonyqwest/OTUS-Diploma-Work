@@ -140,3 +140,6 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Local reference projects used only for research
+/Reference Projects~/

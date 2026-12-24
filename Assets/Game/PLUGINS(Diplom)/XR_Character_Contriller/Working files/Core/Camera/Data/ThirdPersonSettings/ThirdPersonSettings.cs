@@ -10,6 +10,10 @@ public class ThirdPersonSettings : ScriptableObject
     public float Height = 2f;
     [Header("Плавность камеры")]
     public float SmoothTime = 1.02f;
+    [Tooltip("Плавность позиционного следования в полёте: меньше — камера быстрее догоняет персонажа.")]
+    public float FlightSmoothTime = 0.08f;
+    [Tooltip("Скорость плавного перехода между земной и полётной плавностью камеры.")]
+    public float FlightFollowBlendSpeed = 4f;
 
     // [Header("Задержка мыши")]
     // public float IdleMouseTimeout = 1.4f;

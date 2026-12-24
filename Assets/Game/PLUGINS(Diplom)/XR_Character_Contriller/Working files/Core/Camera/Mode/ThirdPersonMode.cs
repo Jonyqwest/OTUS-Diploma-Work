@@ -14,6 +14,7 @@ public class ThirdPersonMode : ICameraMode
     private ICameraDevice _device;
     private Vector3 lastStableForward = Vector3.forward;
     private Core.Character.Controllers.BallCharacterController _characterController;
+    private float _currentFollowSmoothTime;
 
     public void Enter(CameraContext context)
     {
@@ -22,6 +23,7 @@ public class ThirdPersonMode : ICameraMode
         ctx = context;
 
         settings = ctx.Settings.thirdPersonSettings;
+        _currentFollowSmoothTime = Mathf.Max(0.001f, settings.SmoothTime);
         cachedAutoLookPivot = ctx.AutoLook;
         cachedHeadPivot = ctx.HeadPivot;
         cachedCameraArm = ctx.Arm;
@@ -72,12 +74,21 @@ public class ThirdPersonMode : ICameraMode
         if (ctx.Target is null || ctx.RigRoot is null)
             return;
 
-        // 1. RigRoot следует за персонажем
+        // 1. RigRoot следует за персонажем. В полёте задержка уменьшается,
+        // но само значение SmoothTime переключается плавно, без рывка камеры.
+        bool isFlying = _characterController != null && _characterController.IsFlying;
+        float targetSmoothTime = isFlying ? settings.FlightSmoothTime : settings.SmoothTime;
+        float followBlend = 1f - Mathf.Exp(-Mathf.Max(0f, settings.FlightFollowBlendSpeed) * dt);
+        _currentFollowSmoothTime = Mathf.Lerp(
+            _currentFollowSmoothTime,
+            Mathf.Max(0.001f, targetSmoothTime),
+            followBlend);
+
         ctx.RigRoot.position = Vector3.SmoothDamp(
             ctx.RigRoot.position,
             GetDesiredRigPosition(dt),
             ref smoothVelocity,
-            settings.SmoothTime,
+            _currentFollowSmoothTime,
             Mathf.Infinity,
             dt
         );
@@ -142,13 +153,13 @@ public class ThirdPersonMode : ICameraMode
             return;
         }
 
-        // В режиме ходьбы, в полёте и при движении назад взгляд управляется
-        // только мышью: автовозврат камеры выключен — иначе стрейфы идут по дуге,
-        // прыжок дезориентирует, а при реверсе камера разворачивается к лицу.
+        // В ходьбе, обычном прыжке и при движении назад взгляд управляется
+        // только мышью. В полёте от третьего лица автодоводчик разрешён:
+        // камера плавно возвращается за фактическим направлением движения.
         if (_characterController != null &&
             (_characterController.WalkModeActive ||
              _characterController.ReverseLookBlock ||
-             !_characterController.IsGrounded))
+             (!_characterController.IsGrounded && !_characterController.IsFlying)))
         {
             desktopDevice.ResetPitchReturn();
             return;

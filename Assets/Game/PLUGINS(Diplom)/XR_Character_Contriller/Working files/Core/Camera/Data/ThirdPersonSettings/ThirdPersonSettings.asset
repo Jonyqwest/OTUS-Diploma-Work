@@ -12,10 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c8270a1280ab14c53b327b599b1ece19, type: 3}
   m_Name: ThirdPersonSettings
   m_EditorClassIdentifier: 
-  Distance: 7
+  Distance: 6
   Height: 1
-  SmoothTime: 1.4
-  ReturnSpeed: 2.2
+  SmoothTime: 1.2
+  FlightSmoothTime: 0.6
+  FlightFollowBlendSpeed: 20
+  ReturnSpeed: 3.2
   PitchReturnSpeed: 35
   PitchReturnSmoothTime: 5.25
   debugShowOrientationTargetShow: 0
