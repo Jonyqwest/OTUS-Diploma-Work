@@ -14,6 +14,7 @@ namespace Core.Character.States
         private readonly Rigidbody rb;
         private readonly Transform cameraAnchor;
         private readonly CapsuleCollider capsule;
+        private readonly SphereCollider sphere;
         private readonly Transform ownerRoot;
         private readonly float groundCheckDistance;
         private readonly Collider[] standUpHits = new Collider[16];
@@ -55,7 +56,7 @@ namespace Core.Character.States
                     capsule = rig.BallCapsul.GetComponent<CapsuleCollider>();
             }
 
-            SphereCollider sphere = controller.GetComponent<SphereCollider>();
+            sphere = controller.GetComponent<SphereCollider>();
             groundCheckDistance = sphere != null ? sphere.bounds.extents.y + 0.35f : 0.85f;
 
             if (capsule != null)
@@ -179,16 +180,16 @@ namespace Core.Character.States
             if (capsule == null)
                 return false;
 
-            // Проверяем только дополнительный объём между текущей и полной
-            // высотой. Пол и сама уменьшенная капсула сюда не попадают.
-            float currentTopCenter = Mathf.Max(0f, capsule.height * 0.5f - capsule.radius);
+            // Капсула отключена, поэтому проверяем дополнительный объём
+            // от верха базовой сферы до капсулы полного роста.
+            Vector3 bottom = sphere != null
+                ? sphere.bounds.center + Vector3.up * sphere.bounds.extents.y
+                : capsule.transform.TransformPoint(capsuleBaseCenter);
             float standingTopCenter = Mathf.Max(0f, capsuleBaseHeight * 0.5f - capsule.radius);
-            Vector3 bottom = capsule.transform.TransformPoint(
-                capsule.center + Vector3.up * currentTopCenter);
             Vector3 top = capsule.transform.TransformPoint(
                 capsuleBaseCenter + Vector3.up * standingTopCenter);
 
-            if ((top - bottom).sqrMagnitude < 0.000001f)
+            if (bottom.y >= top.y || (top - bottom).sqrMagnitude < 0.000001f)
                 return false;
 
             Vector3 scale = capsule.transform.lossyScale;
@@ -243,14 +244,7 @@ namespace Core.Character.States
             }
 
             if (capsule != null)
-            {
-                float height = Mathf.Lerp(
-                    capsuleBaseHeight,
-                    Mathf.Min(config.dartCrouchCapsuleHeight, capsuleBaseHeight),
-                    crouchBlend);
-                capsule.height = height;
-                capsule.center = capsuleBaseCenter + Vector3.up * ((height - capsuleBaseHeight) * 0.5f);
-            }
+                capsule.enabled = !crouched;
         }
 
         private void StopGroundModes()
@@ -280,6 +274,7 @@ namespace Core.Character.States
             {
                 capsule.height = capsuleBaseHeight;
                 capsule.center = capsuleBaseCenter;
+                capsule.enabled = true;
             }
         }
     }
