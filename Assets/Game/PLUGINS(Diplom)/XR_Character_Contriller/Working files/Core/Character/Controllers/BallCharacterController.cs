@@ -98,8 +98,11 @@ namespace Core.Character.Controllers
         public bool IsDiving { get; private set; }
         public bool IsCrouching => _dartModule != null && _dartModule.IsCrouching;
         public bool IsSliding => _dartModule != null && _dartModule.IsSliding;
+        // Диагональный walk-ввод физически достигает maxWalkSpeed * sqrt(2).
+        // Учитываем его только в пороге выбора анимации, физику не меняя.
         public Core.Character.Animation.AnimationLocomotionMode LocomotionMode =>
-            CurrentState == CharacterState.Dart
+            CurrentState == CharacterState.Dart &&
+            _speed.SpeedHorMagnitude <= _walkSpeed * Mathf.Sqrt(2f)
                 ? Core.Character.Animation.AnimationLocomotionMode.CrouchMove
                 : Core.Character.Animation.AnimationLocomotionMode.Automatic;
         public float SlideElapsed => _dartModule != null ? _dartModule.SlideElapsed : 0f;

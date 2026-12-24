@@ -25,6 +25,12 @@ namespace Core.Character.Animation
         [SerializeField] private float _speedSmooth = 12f;
         [SerializeField] private float _verticalSmooth = 12f;
 
+        [Header("Crouch Entry")]
+        [Tooltip("Время воспроизведения только Crouch Idle при входе в пригибание на ходу.")]
+        [SerializeField, Min(0f)] private float _crouchIdleEntryDuration = 0.01f;
+        private float _crouchIdleUntil;
+        private AnimationLocomotionMode _previousLocomotionMode;
+
         [Header("Ground")]
         [SerializeField] private bool _useRaycastGrounded = true;
         [SerializeField] private LayerMask _groundMask = ~0;
@@ -412,8 +418,22 @@ namespace Core.Character.Animation
             if (_animator == null)
                 return;
 
-            Vector3 targetMove = localVelocity;
-            if (_stateSource != null && _stateSource.TryGetLocomotionDirection(out Vector3 worldDir))
+            AnimationLocomotionMode mode = _stateSource != null
+                ? _stateSource.LocomotionMode
+                : AnimationLocomotionMode.Automatic;
+
+            if (mode != _previousLocomotionMode)
+            {
+                if (mode == AnimationLocomotionMode.CrouchMove && Speed > 0.1f)
+                    _crouchIdleUntil = Time.time + _crouchIdleEntryDuration;
+                _previousLocomotionMode = mode;
+            }
+
+            bool holdCrouchIdle = mode == AnimationLocomotionMode.CrouchMove &&
+                                  Time.time < _crouchIdleUntil;
+            Vector3 targetMove = holdCrouchIdle ? Vector3.zero : localVelocity;
+            if (!holdCrouchIdle && _stateSource != null &&
+                _stateSource.TryGetLocomotionDirection(out Vector3 worldDir))
             {
                 Vector3 localDir = MotionTransform.InverseTransformDirection(worldDir);
                 localDir.y = 0f;
@@ -435,7 +455,10 @@ namespace Core.Character.Animation
                             (Speed - _walkAnimFullSpeed) * (_runAnimRadius - walkPos) / runRange;
                     }
 
-                    float magnitude = Mathf.Clamp(mappedSpeed, 0f, _runAnimRadius);
+                    float maxRadius = mode == AnimationLocomotionMode.CrouchMove
+                        ? walkPos
+                        : _runAnimRadius;
+                    float magnitude = Mathf.Clamp(mappedSpeed, 0f, maxRadius);
                     targetMove = localDir.normalized * magnitude;
                 }
             }
@@ -459,9 +482,6 @@ namespace Core.Character.Animation
                 _animator.SetBool(IsFlyingHash, IsFlying);
             if (_hasLocomotionMode)
             {
-                AnimationLocomotionMode mode = _stateSource != null
-                    ? _stateSource.LocomotionMode
-                    : AnimationLocomotionMode.Automatic;
                 _animator.SetInteger(LocomotionModeHash, (int)mode);
                 if (_debugLocomotionMode != mode)
                 {
