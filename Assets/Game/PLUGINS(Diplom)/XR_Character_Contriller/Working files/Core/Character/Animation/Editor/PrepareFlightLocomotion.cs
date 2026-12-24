@@ -17,9 +17,13 @@ namespace Core.Character.Animation.EditorTools
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
         private const string ClipFolder =
             "Assets/Game/PLUGINS(Diplom)/AssetStores/Hara/Animations/AnimationsWing/";
-        private const string SessionKey = "HaraFlightLocomotionPreparedV2";
+        private const string SessionKey = "HaraFlightLocomotionPreparedV3";
         private const string FlapStateName = "WingFlap";
         private const string BrakeStateName = "FlightBraking";
+        private const string NormalStateName = "FlightNormal";
+        private const string SpeedupStateName = "FlightSpeedup";
+        private const float NormalSpeedThreshold = 14f;
+        private const float SpeedupThreshold = 40f;
 
         static PrepareFlightLocomotion()
         {
@@ -66,23 +70,31 @@ namespace Core.Character.Animation.EditorTools
                     return;
                 }
 
-                BlendTree tree = flight.motion as BlendTree;
-                if (tree == null || tree.name != "FlightBlend")
-                {
-                    tree = new BlendTree { name = "FlightBlend" };
-                    AssetDatabase.AddObjectToAsset(tree, controller);
-                    flight.motion = tree;
-                }
+                // Три отдельных состояния вместо Blend Tree: скорость выбирает
+                // анимацию напрямую, без смешивания соседних клипов.
+                BlendTree oldTree = flight.motion as BlendTree;
+                flight.motion = normalA;
+                flight.speed = 1f;
+                if (oldTree != null)
+                    UnityEngine.Object.DestroyImmediate(oldTree, true);
 
-                tree.blendType = BlendTreeType.Simple1D;
-                tree.blendParameter = "Speed";
-                tree.useAutomaticThresholds = false;
-                tree.children = new[]
-                {
-                    new ChildMotion { motion = normalA, threshold = 0f, timeScale = 1f },
-                    new ChildMotion { motion = normalB, threshold = 14f, timeScale = 1f },
-                    new ChildMotion { motion = speedup, threshold = 40f, timeScale = 1f }
-                };
+                AnimatorState normal = FindState(stateMachine, NormalStateName);
+                if (normal == null)
+                    normal = stateMachine.AddState(NormalStateName, new Vector3(660f, -80f, 0f));
+                normal.motion = normalB;
+                normal.speed = 1f;
+                normal.writeDefaultValues = true;
+
+                AnimatorState speedupState = FindState(stateMachine, SpeedupStateName);
+                if (speedupState == null)
+                    speedupState = stateMachine.AddState(SpeedupStateName, new Vector3(660f, -220f, 0f));
+                speedupState.motion = speedup;
+                speedupState.speed = 1f;
+                speedupState.writeDefaultValues = true;
+
+                ConfigureSpeedTransitions(flight, normal, speedupState);
+                EditorUtility.SetDirty(normal);
+                EditorUtility.SetDirty(speedupState);
 
                 AnimatorState wingFlap = FindState(stateMachine, FlapStateName);
                 if (wingFlap == null)
@@ -135,7 +147,6 @@ namespace Core.Character.Animation.EditorTools
                 ConfigureTransition(brakeReleased, 0.12f, false);
 
                 EditorUtility.SetDirty(braking);
-                EditorUtility.SetDirty(tree);
                 EditorUtility.SetDirty(flight);
                 EditorUtility.SetDirty(wingFlap);
                 EditorUtility.SetDirty(controller);
@@ -159,6 +170,43 @@ namespace Core.Character.Animation.EditorTools
 
             Debug.LogError($"[FlightLocomotion] Не найден AnimationClip: {path}");
             return null;
+        }
+
+        private static void ConfigureSpeedTransitions(
+            AnimatorState slow,
+            AnimatorState normal,
+            AnimatorState speedup)
+        {
+            AnimatorState[] states = { slow, normal, speedup };
+            foreach (AnimatorState from in states)
+            {
+                foreach (AnimatorState to in states)
+                {
+                    if (from != to)
+                        RemoveTransitions(from, to);
+                }
+            }
+
+            // Порядок важен: сначала проверяем самый высокий диапазон.
+            AddSpeedTransition(slow, speedup, AnimatorConditionMode.Greater, SpeedupThreshold);
+            AddSpeedTransition(slow, normal, AnimatorConditionMode.Greater, NormalSpeedThreshold);
+
+            AddSpeedTransition(normal, speedup, AnimatorConditionMode.Greater, SpeedupThreshold);
+            AddSpeedTransition(normal, slow, AnimatorConditionMode.Less, NormalSpeedThreshold);
+
+            AddSpeedTransition(speedup, slow, AnimatorConditionMode.Less, NormalSpeedThreshold);
+            AddSpeedTransition(speedup, normal, AnimatorConditionMode.Less, SpeedupThreshold);
+        }
+
+        private static void AddSpeedTransition(
+            AnimatorState from,
+            AnimatorState to,
+            AnimatorConditionMode mode,
+            float threshold)
+        {
+            AnimatorStateTransition transition = from.AddTransition(to);
+            transition.AddCondition(mode, threshold, "Speed");
+            ConfigureTransition(transition, 0f, false);
         }
 
         private static void EnsureTrigger(EditorAnimatorController controller, string name)
