@@ -21,7 +21,7 @@ namespace Core.Character.Animation.EditorTools
         private const string ProcessCopyPath = "Assets/Game/Animation/JumpOverProcess2.anim";
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
-        private const string SessionKey = "HaraJumpOverLandingPreparedV9";
+        private const string SessionKey = "HaraJumpOverLandingPreparedV10";
 
         static PrepareJumpOverLocomotion()
         {
@@ -204,7 +204,7 @@ namespace Core.Character.Animation.EditorTools
             settings.heightFromFeet = clipName != "JumpOverStart";
             settings.keepOriginalPositionXZ = false;
             settings.keepOriginalOrientation = true;
-            settings.loopTime = clipName == "JumpOverProcess2";
+            settings.loopTime = false;
             AnimationUtility.SetAnimationClipSettings(copy, settings);
             CenterHorizontalRoot(copy);
             CorrectLegPose(copy, clipName == "JumpOverEnd");
