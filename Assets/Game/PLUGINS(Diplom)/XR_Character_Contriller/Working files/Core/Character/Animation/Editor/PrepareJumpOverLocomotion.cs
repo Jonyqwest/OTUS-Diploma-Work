@@ -21,7 +21,7 @@ namespace Core.Character.Animation.EditorTools
         private const string ProcessCopyPath = "Assets/Game/Animation/JumpOverProcess2.anim";
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
-        private const string SessionKey = "HaraJumpOverLandingPreparedV10";
+        private const string SessionKey = "HaraJumpOverLandingPreparedV12";
 
         static PrepareJumpOverLocomotion()
         {
@@ -58,6 +58,8 @@ namespace Core.Character.Animation.EditorTools
 
                 AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
                 EnsureTrigger(controller, "JumpOverStart");
+                EnsureTrigger(controller, "JumpOverEnd");
+                EnsureBool(controller, "IsDiving");
                 AnimatorState flight = FindState(stateMachine, "Flight");
                 AnimatorState locomotion = FindState(stateMachine, "Locomotion");
                 if (flight == null || locomotion == null)
@@ -123,6 +125,33 @@ namespace Core.Character.Animation.EditorTools
                 endState.motion = end;
                 endState.speed = 1f;
                 endState.writeDefaultValues = true;
+
+                // Отдельное видимое состояние пикирования. Физика задаёт наклон
+                // корпуса вниз, поэтому используем текущий полётный Blend Tree.
+                AnimatorState diveState = FindState(stateMachine, "DartDive");
+                if (diveState == null)
+                    diveState = stateMachine.AddState("DartDive", new Vector3(700f, -180f, 0f));
+                diveState.motion = flight.motion;
+                diveState.speed = 1f;
+                diveState.writeDefaultValues = true;
+
+                RemoveTransitions(flight, diveState);
+                RemoveTransitions(flight, endState);
+                RemoveTransitions(diveState, flight);
+                RemoveTransitions(startState, endState);
+                RemoveTransitions(airState, endState);
+                RemoveTransitions(diveState, endState);
+
+                ConfigureDiveTransition(flight.AddTransition(diveState), true);
+                ConfigureLandingTransition(startState.AddTransition(endState));
+                ConfigureLandingTransition(airState.AddTransition(endState));
+                // Приземление должно быть приоритетнее выхода из пикирования.
+                ConfigureLandingTransition(diveState.AddTransition(endState));
+                // Если земля встретилась во время входа Flight -> DartDive,
+                // триггер не должен потеряться в промежуточном состоянии.
+                ConfigureLandingTransition(flight.AddTransition(endState));
+                ConfigureDiveTransition(diveState.AddTransition(flight), false);
+
                 RemoveTransitions(endState, locomotion);
 
                 // Приземление играется полностью, без досрочного выхода по скорости.
@@ -137,6 +166,8 @@ namespace Core.Character.Animation.EditorTools
                 EditorUtility.SetDirty(airState);
                 EditorUtility.SetDirty(endState);
                 EditorUtility.SetDirty(startState);
+                EditorUtility.SetDirty(diveState);
+                EditorUtility.SetDirty(flight);
                 EditorUtility.SetDirty(controller);
                 AssetDatabase.SaveAssets();
                 Debug.Log("[JumpOver] Старт и полное приземление прыжка на скорости подключены.");
@@ -151,6 +182,35 @@ namespace Core.Character.Animation.EditorTools
         {
             if (!Array.Exists(controller.parameters, parameter => parameter.name == name))
                 controller.AddParameter(name, AnimatorControllerParameterType.Trigger);
+        }
+
+        private static void EnsureBool(EditorAnimatorController controller, string name)
+        {
+            if (!Array.Exists(controller.parameters, parameter => parameter.name == name))
+                controller.AddParameter(name, AnimatorControllerParameterType.Bool);
+        }
+
+        private static void ConfigureLandingTransition(AnimatorStateTransition transition)
+        {
+            transition.hasExitTime = false;
+            transition.hasFixedDuration = true;
+            transition.duration = 0f;
+            transition.offset = 0f;
+            transition.interruptionSource = TransitionInterruptionSource.None;
+            transition.canTransitionToSelf = false;
+            transition.AddCondition(AnimatorConditionMode.If, 0f, "JumpOverEnd");
+        }
+
+        private static void ConfigureDiveTransition(AnimatorStateTransition transition, bool entering)
+        {
+            transition.hasExitTime = false;
+            transition.hasFixedDuration = true;
+            transition.duration = 0.1f;
+            transition.offset = 0f;
+            transition.interruptionSource = TransitionInterruptionSource.None;
+            transition.canTransitionToSelf = false;
+            transition.AddCondition(entering ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot,
+                0f, "IsDiving");
         }
 
         private static void ConfigureFlightTransition(AnimatorStateTransition transition)

@@ -1115,7 +1115,7 @@ MonoBehaviour:
     m_Value: 4
   densityMultiplier:
     m_OverrideState: 1
-    m_Value: 0.43
+    m_Value: 0.85
   densityCurve:
     m_OverrideState: 1
     m_Value:
@@ -1153,13 +1153,13 @@ MonoBehaviour:
       m_RotationOrder: 4
   shapeFactor:
     m_OverrideState: 1
-    m_Value: 0.641
+    m_Value: 0.532
   shapeScale:
     m_OverrideState: 1
-    m_Value: 10
+    m_Value: 40
   erosionFactor:
     m_OverrideState: 1
-    m_Value: 0.8
+    m_Value: 0.5
   erosionScale:
     m_OverrideState: 1
     m_Value: 200
@@ -1244,10 +1244,10 @@ MonoBehaviour:
     m_Value: 200
   bottomAltitude:
     m_OverrideState: 1
-    m_Value: 100
+    m_Value: 730
   altitudeRange:
     m_OverrideState: 1
-    m_Value: 1502.29
+    m_Value: 400
   shapeOffset:
     m_OverrideState: 1
     m_Value: {x: 0, y: 0, z: 0}
@@ -1256,7 +1256,7 @@ MonoBehaviour:
     m_Value: 0
   globalSpeed:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: 100
   globalOrientation:
     m_OverrideState: 1
     m_Value: 0

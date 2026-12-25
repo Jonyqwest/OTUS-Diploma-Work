@@ -1,4 +1,5 @@
 using Core.Character.Controllers;
+using Core.Character.Events;
 using UnityEngine;
 
 public class JumpControllModule : IControllModule
@@ -84,6 +85,15 @@ public class JumpControllModule : IControllModule
 
     private void HandleLanding()
     {
+        // Определяем тип до Exit: он сбрасывает полёт, пикирование и профиль
+        // текущего движения. Дальше событие несёт уже готовое решение.
+        LandingKind landingKind = Controller.IsDiving
+            ? LandingKind.DartDive
+            : !Controller.IsFlying &&
+              _currentJumpProfile == Controller.Runtime.jumpHorizontalProfile
+                ? LandingKind.JumpOver
+                : LandingKind.Normal;
+
         _jumpModule.OnGrounded();
         _jumpCount = 0;
         Controller.FlyControll.ResetTransient();
@@ -91,8 +101,8 @@ public class JumpControllModule : IControllModule
         if (Controller.CurrentState == BallCharacterController.CharacterState.Flight)
             Controller.FlyControll.Exit();
 
-        Debug.Log($"[Jump] Landed posY={Controller.Rigidbody.position.y:F2} vy={Controller.Rigidbody.linearVelocity.y:F2}");
-        Controller.NotifyJumpEnded();
+        Debug.Log($"[Jump] Landed kind={landingKind} posY={Controller.Rigidbody.position.y:F2} vy={Controller.Rigidbody.linearVelocity.y:F2}");
+        Controller.NotifyJumpEnded(landingKind);
     }
 
     private void HandleJumpPressed(MovementIntent intent)

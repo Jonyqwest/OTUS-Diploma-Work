@@ -24,7 +24,7 @@ namespace Core.Character.Controllers
 
         public event Action JumpStarted;
         public event Action JumpOverStarted;
-        public event Action JumpEnded;
+        public event Action<LandingKind> JumpEnded;
         public event Action SlideStarted;
         public event Action SlideEndRequested;
         public event Action SlideCancelled;
@@ -32,7 +32,7 @@ namespace Core.Character.Controllers
 
         internal void NotifyJumpStarted() => JumpStarted?.Invoke();
         internal void NotifyJumpOverStarted() => JumpOverStarted?.Invoke();
-        internal void NotifyJumpEnded() => JumpEnded?.Invoke();
+        internal void NotifyJumpEnded(LandingKind kind) => JumpEnded?.Invoke(kind);
         internal void NotifySlideStarted() => SlideStarted?.Invoke();
         internal void NotifySlideEndRequested() => SlideEndRequested?.Invoke();
         internal void NotifySlideCancelled() => SlideCancelled?.Invoke();

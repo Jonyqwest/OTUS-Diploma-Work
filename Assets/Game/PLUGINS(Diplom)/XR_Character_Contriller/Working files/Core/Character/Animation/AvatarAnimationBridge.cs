@@ -73,6 +73,7 @@ namespace Core.Character.Animation
         private bool _hasGrounded;
         private bool _hasFlying;
         private bool _hasFlightBraking;
+        private bool _hasDiving;
         private bool _hasLocomotionMode;
         private bool _hasJump;
         private bool _hasLand;
@@ -101,6 +102,7 @@ namespace Core.Character.Animation
         private static readonly int GroundedHash = Animator.StringToHash("Grounded");
         private static readonly int IsFlyingHash = Animator.StringToHash("IsFlying");
         private static readonly int FlightBrakingHash = Animator.StringToHash("FlightBraking");
+        private static readonly int IsDivingHash = Animator.StringToHash("IsDiving");
         private static readonly int LocomotionModeHash = Animator.StringToHash("LocomotionMode");
         private static readonly int JumpHash = Animator.StringToHash("Jump");
         private static readonly int LandHash = Animator.StringToHash("Land");
@@ -108,14 +110,12 @@ namespace Core.Character.Animation
         private static readonly int ActionHash = Animator.StringToHash("Action");
         private static readonly int JumpPhaseHash = Animator.StringToHash("JumpPhase");
         private static readonly int JumpStartStateHash = Animator.StringToHash("Base Layer.JumpStart");
-        private static readonly int LocomotionStateHash = Animator.StringToHash("Base Layer.Locomotion");
         private static readonly int SlideStartTriggerHash = Animator.StringToHash("SlideStart");
         private static readonly int SlideEndTriggerHash = Animator.StringToHash("SlideEnd");
         private static readonly int SlideCancelTriggerHash = Animator.StringToHash("SlideCancel");
         private static readonly int WingFlapTriggerHash = Animator.StringToHash("WingFlap");
         private static readonly int JumpOverStartTriggerHash = Animator.StringToHash("JumpOverStart");
-        private static readonly int JumpOverEndStateHash = Animator.StringToHash("Base Layer.JumpOverEnd");
-        private bool _jumpOverActive;
+        private static readonly int JumpOverEndTriggerHash = Animator.StringToHash("JumpOverEnd");
 
         private void Awake()
         {
@@ -266,8 +266,8 @@ namespace Core.Character.Animation
                         _animator.Play(JumpStartStateHash, 0, 0f);
                     break;
                 case AnimationEventType.Land:
-                    if (_animator != null)
-                        _animator.Play(LocomotionStateHash, 0, 0f);
+                    if (_animator != null && _hasLand)
+                        _animator.SetTrigger(LandHash);
                     Debug.Log($"[Anim] Land trigger (hasLand={_hasLand})");
                     break;
                 case AnimationEventType.Action:
@@ -497,6 +497,12 @@ namespace Core.Character.Animation
                                      controller.IsFlightBraking;
                 _animator.SetBool(FlightBrakingHash, flightBraking);
             }
+            if (_hasDiving)
+            {
+                bool diving = _stateSource is Controllers.BallCharacterController diveController &&
+                              diveController.IsDiving;
+                _animator.SetBool(IsDivingHash, diving);
+            }
             if (_hasLocomotionMode)
             {
                 _animator.SetInteger(LocomotionModeHash, (int)mode);
@@ -551,6 +557,7 @@ namespace Core.Character.Animation
             _hasGrounded = false;
             _hasFlying = false;
             _hasFlightBraking = false;
+            _hasDiving = false;
             _hasLocomotionMode = false;
             _hasJump = false;
             _hasLand = false;
@@ -572,6 +579,7 @@ namespace Core.Character.Animation
                     case "Grounded": _hasGrounded = true; break;
                     case "IsFlying": _hasFlying = true; break;
                     case "FlightBraking": _hasFlightBraking = true; break;
+                    case "IsDiving": _hasDiving = true; break;
                     case "LocomotionMode": _hasLocomotionMode = true; break;
                     case "Jump": _hasJump = true; break;
                     case "Land": _hasLand = true; break;
@@ -605,30 +613,32 @@ namespace Core.Character.Animation
         
         private void HandleJumped()
         {
-            _jumpOverActive = false;
             PushEvent(AnimationEventType.Jump);
         }
 
-        private void HandleLanded()
+        private void HandleLanded(LandingKind landingKind)
         {
             if (_animator != null)
-                _animator.ResetTrigger(JumpOverStartTriggerHash);
-
-            if (_jumpOverActive && _animator != null)
             {
-                _jumpOverActive = false;
-                _animator.Play(JumpOverEndStateHash, 0, 0f);
+                _animator.ResetTrigger(JumpOverStartTriggerHash);
+                _animator.ResetTrigger(JumpOverEndTriggerHash);
+            }
+
+            bool specialLanding = landingKind == LandingKind.JumpOver ||
+                                  landingKind == LandingKind.DartDive;
+            if (specialLanding && _animator != null)
+            {
+                // Состояние выбирается только видимыми переходами Animator.
+                _animator.SetTrigger(JumpOverEndTriggerHash);
                 return;
             }
 
-            _jumpOverActive = false;
             PushEvent(AnimationEventType.Land);
         }
 
         private void HandleJumpOverStarted()
         {
             if (_animator == null) return;
-            _jumpOverActive = true;
             _lastJumpTime = Time.time;
             _jumpDebugUntil = Time.time + 1f;
             _animator.ResetTrigger(JumpOverStartTriggerHash);
