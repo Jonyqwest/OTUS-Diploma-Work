@@ -17,9 +17,11 @@ namespace Core.Character.Animation.EditorTools
         private const string StartCopyPath = "Assets/Game/Animation/JumpOverStart.anim";
         private const string SourceEndPath = "Assets/Game/Animation/Jump OverEnd!.fbx";
         private const string EndCopyPath = "Assets/Game/Animation/JumpOverEnd.anim";
+        private const string SourceProcessPath = "Assets/Game/Animation/JumpOverProcess2.fbx";
+        private const string ProcessCopyPath = "Assets/Game/Animation/JumpOverProcess2.anim";
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
-        private const string SessionKey = "HaraJumpOverLandingPreparedV6";
+        private const string SessionKey = "HaraJumpOverLandingPreparedV9";
 
         static PrepareJumpOverLocomotion()
         {
@@ -41,8 +43,9 @@ namespace Core.Character.Animation.EditorTools
             try
             {
                 AnimationClip start = PrepareClip(SourceStartPath, StartCopyPath, "JumpOverStart");
+                AnimationClip process = PrepareClip(SourceProcessPath, ProcessCopyPath, "JumpOverProcess2");
                 AnimationClip end = PrepareClip(SourceEndPath, EndCopyPath, "JumpOverEnd");
-                if (start == null || end == null)
+                if (start == null || process == null || end == null)
                     return;
 
                 EditorAnimatorController controller =
@@ -56,11 +59,10 @@ namespace Core.Character.Animation.EditorTools
                 AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
                 EnsureTrigger(controller, "JumpOverStart");
                 AnimatorState flight = FindState(stateMachine, "Flight");
-                AnimatorState flightNormal = FindState(stateMachine, "FlightNormal");
                 AnimatorState locomotion = FindState(stateMachine, "Locomotion");
-                if (flight == null || flightNormal == null || locomotion == null)
+                if (flight == null || locomotion == null)
                 {
-                    Debug.LogError("[JumpOver] Не найдены состояния Flight, FlightNormal или Locomotion.");
+                    Debug.LogError("[JumpOver] Не найдены состояния Flight или Locomotion.");
                     return;
                 }
 
@@ -86,9 +88,9 @@ namespace Core.Character.Animation.EditorTools
                 if (airState == null)
                     airState = stateMachine.AddState("JumpOverAir", new Vector3(560f, -40f, 0f));
 
-                // Отдельное удержание горизонтального корпуса: на него не влияют
-                // пороги скорости и автоматические переходы обычного полёта.
-                airState.motion = flightNormal.motion;
+                // Зацикленная воздушная фаза вместо FlightNormal: остаёмся
+                // в ней до события контроллера о приземлении.
+                airState.motion = process;
                 airState.speed = 1f;
                 airState.writeDefaultValues = true;
 
@@ -202,7 +204,7 @@ namespace Core.Character.Animation.EditorTools
             settings.heightFromFeet = clipName != "JumpOverStart";
             settings.keepOriginalPositionXZ = false;
             settings.keepOriginalOrientation = true;
-            settings.loopTime = false;
+            settings.loopTime = clipName == "JumpOverProcess2";
             AnimationUtility.SetAnimationClipSettings(copy, settings);
             CenterHorizontalRoot(copy);
             CorrectLegPose(copy, clipName == "JumpOverEnd");
