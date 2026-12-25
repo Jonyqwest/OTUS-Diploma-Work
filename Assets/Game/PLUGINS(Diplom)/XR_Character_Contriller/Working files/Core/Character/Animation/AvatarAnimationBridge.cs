@@ -113,6 +113,7 @@ namespace Core.Character.Animation
         private static readonly int SlideEndTriggerHash = Animator.StringToHash("SlideEnd");
         private static readonly int SlideCancelTriggerHash = Animator.StringToHash("SlideCancel");
         private static readonly int WingFlapTriggerHash = Animator.StringToHash("WingFlap");
+        private static readonly int JumpOverStartStateHash = Animator.StringToHash("Base Layer.JumpOverStart");
 
         private void Awake()
         {
@@ -592,6 +593,7 @@ namespace Core.Character.Animation
         {
             if (_events == null) return;
             _events.JumpStarted         += HandleJumped;
+            _events.JumpOverStarted     += HandleJumpOverStarted;
             _events.JumpEnded           += HandleLanded;
             _events.SlideStarted        += HandleSlideStarted;
             _events.SlideEndRequested   += HandleSlideEndRequested;
@@ -601,6 +603,14 @@ namespace Core.Character.Animation
         
         private void HandleJumped()        => PushEvent(AnimationEventType.Jump);
         private void HandleLanded()        => PushEvent(AnimationEventType.Land);
+
+        private void HandleJumpOverStarted()
+        {
+            if (_animator == null) return;
+            _lastJumpTime = Time.time;
+            _jumpDebugUntil = Time.time + 1f;
+            _animator.Play(JumpOverStartStateHash, 0, 0f);
+        }
 
         private void HandleSlideStarted()
         {
@@ -637,6 +647,7 @@ namespace Core.Character.Animation
         {
             if (_events == null) return;
             _events.JumpStarted         -= HandleJumped;
+            _events.JumpOverStarted     -= HandleJumpOverStarted;
             _events.JumpEnded           -= HandleLanded;
             _events.SlideStarted        -= HandleSlideStarted;
             _events.SlideEndRequested   -= HandleSlideEndRequested;

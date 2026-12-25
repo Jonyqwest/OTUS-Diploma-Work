@@ -147,6 +147,11 @@ public class JumpControllModule : IControllModule
             intent,
             Controller.Runtime.characterConfig.jumpForce,
             _currentJumpProfile);
-        Controller.NotifyJumpStarted();
+
+        bool isJumpOver = _currentJumpProfile == Controller.Runtime.jumpHorizontalProfile;
+        if (isJumpOver)
+            Controller.NotifyJumpOverStarted();
+        else
+            Controller.NotifyJumpStarted();
     }
 }

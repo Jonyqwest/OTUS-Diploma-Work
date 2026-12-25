@@ -23,6 +23,7 @@ namespace Core.Character.Controllers
         public Transform CameraTarget => cameraAnchor != null ? cameraAnchor : transform;
 
         public event Action JumpStarted;
+        public event Action JumpOverStarted;
         public event Action JumpEnded;
         public event Action SlideStarted;
         public event Action SlideEndRequested;
@@ -30,6 +31,7 @@ namespace Core.Character.Controllers
         public event Action WingFlapStarted;
 
         internal void NotifyJumpStarted() => JumpStarted?.Invoke();
+        internal void NotifyJumpOverStarted() => JumpOverStarted?.Invoke();
         internal void NotifyJumpEnded() => JumpEnded?.Invoke();
         internal void NotifySlideStarted() => SlideStarted?.Invoke();
         internal void NotifySlideEndRequested() => SlideEndRequested?.Invoke();
