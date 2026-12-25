@@ -19,7 +19,7 @@ namespace Core.Character.Animation.EditorTools
         private const string EndCopyPath = "Assets/Game/Animation/JumpOverEnd.anim";
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
-        private const string SessionKey = "HaraJumpOverLandingPreparedV5";
+        private const string SessionKey = "HaraJumpOverLandingPreparedV6";
 
         static PrepareJumpOverLocomotion()
         {
@@ -54,6 +54,7 @@ namespace Core.Character.Animation.EditorTools
                 }
 
                 AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
+                EnsureTrigger(controller, "JumpOverStart");
                 AnimatorState flight = FindState(stateMachine, "Flight");
                 AnimatorState flightNormal = FindState(stateMachine, "FlightNormal");
                 AnimatorState locomotion = FindState(stateMachine, "Locomotion");
@@ -70,6 +71,16 @@ namespace Core.Character.Animation.EditorTools
                 startState.motion = start;
                 startState.speed = 1f;
                 startState.writeDefaultValues = true;
+
+                RemoveTransitions(locomotion, startState);
+                AnimatorStateTransition enter = locomotion.AddTransition(startState);
+                enter.hasExitTime = false;
+                enter.hasFixedDuration = true;
+                enter.duration = 0.15f;
+                enter.offset = 0f;
+                enter.interruptionSource = TransitionInterruptionSource.None;
+                enter.canTransitionToSelf = false;
+                enter.AddCondition(AnimatorConditionMode.If, 0f, "JumpOverStart");
 
                 AnimatorState airState = FindState(stateMachine, "JumpOverAir");
                 if (airState == null)
@@ -132,6 +143,12 @@ namespace Core.Character.Animation.EditorTools
             {
                 Debug.LogException(exception);
             }
+        }
+
+        private static void EnsureTrigger(EditorAnimatorController controller, string name)
+        {
+            if (!Array.Exists(controller.parameters, parameter => parameter.name == name))
+                controller.AddParameter(name, AnimatorControllerParameterType.Trigger);
         }
 
         private static void ConfigureFlightTransition(AnimatorStateTransition transition)
@@ -198,9 +215,10 @@ namespace Core.Character.Animation.EditorTools
 
         private static void AnimateStartHeight(AnimationClip clip)
         {
-            const float heightChange = 0.7f;
+            const float startHeight = -0.2f;
+            const float endHeight = 0.7f;
             float duration = Mathf.Max(0.01f, clip.length);
-            float slopeChange = heightChange / duration;
+            float slopeChange = (endHeight - startHeight) / duration;
 
             foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
             {
@@ -212,7 +230,7 @@ namespace Core.Character.Animation.EditorTools
                 for (int i = 0; i < keys.Length; i++)
                 {
                     float progress = Mathf.Clamp01(keys[i].time / duration);
-                    keys[i].value += heightChange * progress;
+                    keys[i].value += Mathf.Lerp(startHeight, endHeight, progress);
                     keys[i].inTangent += slopeChange;
                     keys[i].outTangent += slopeChange;
                 }
