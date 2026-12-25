@@ -114,6 +114,8 @@ namespace Core.Character.Animation
         private static readonly int SlideCancelTriggerHash = Animator.StringToHash("SlideCancel");
         private static readonly int WingFlapTriggerHash = Animator.StringToHash("WingFlap");
         private static readonly int JumpOverStartStateHash = Animator.StringToHash("Base Layer.JumpOverStart");
+        private static readonly int JumpOverEndStateHash = Animator.StringToHash("Base Layer.JumpOverEnd");
+        private bool _jumpOverActive;
 
         private void Awake()
         {
@@ -601,12 +603,29 @@ namespace Core.Character.Animation
             _events.WingFlapStarted     += HandleWingFlapStarted;
         }
         
-        private void HandleJumped()        => PushEvent(AnimationEventType.Jump);
-        private void HandleLanded()        => PushEvent(AnimationEventType.Land);
+        private void HandleJumped()
+        {
+            _jumpOverActive = false;
+            PushEvent(AnimationEventType.Jump);
+        }
+
+        private void HandleLanded()
+        {
+            if (_jumpOverActive && _animator != null)
+            {
+                _jumpOverActive = false;
+                _animator.Play(JumpOverEndStateHash, 0, 0f);
+                return;
+            }
+
+            _jumpOverActive = false;
+            PushEvent(AnimationEventType.Land);
+        }
 
         private void HandleJumpOverStarted()
         {
             if (_animator == null) return;
+            _jumpOverActive = true;
             _lastJumpTime = Time.time;
             _jumpDebugUntil = Time.time + 1f;
             _animator.Play(JumpOverStartStateHash, 0, 0f);

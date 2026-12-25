@@ -13,11 +13,13 @@ namespace Core.Character.Animation.EditorTools
     [InitializeOnLoad]
     public static class PrepareJumpOverLocomotion
     {
-        private const string SourcePath = "Assets/Game/Animation/Jump Over!.fbx";
-        private const string CopyPath = "Assets/Game/Animation/JumpOverStart.anim";
+        private const string SourceStartPath = "Assets/Game/Animation/Jump Over!.fbx";
+        private const string StartCopyPath = "Assets/Game/Animation/JumpOverStart.anim";
+        private const string SourceEndPath = "Assets/Game/Animation/Jump OverEnd!.fbx";
+        private const string EndCopyPath = "Assets/Game/Animation/JumpOverEnd.anim";
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
-        private const string SessionKey = "HaraJumpOverStartPreparedV1";
+        private const string SessionKey = "HaraJumpOverLandingPreparedV5";
 
         static PrepareJumpOverLocomotion()
         {
@@ -38,8 +40,9 @@ namespace Core.Character.Animation.EditorTools
         {
             try
             {
-                AnimationClip start = PrepareStartClip();
-                if (start == null)
+                AnimationClip start = PrepareClip(SourceStartPath, StartCopyPath, "JumpOverStart");
+                AnimationClip end = PrepareClip(SourceEndPath, EndCopyPath, "JumpOverEnd");
+                if (start == null || end == null)
                     return;
 
                 EditorAnimatorController controller =
@@ -51,11 +54,12 @@ namespace Core.Character.Animation.EditorTools
                 }
 
                 AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
-                AnimatorState jump = FindState(stateMachine, "JumpStart");
                 AnimatorState flight = FindState(stateMachine, "Flight");
-                if (jump == null || flight == null)
+                AnimatorState flightNormal = FindState(stateMachine, "FlightNormal");
+                AnimatorState locomotion = FindState(stateMachine, "Locomotion");
+                if (flight == null || flightNormal == null || locomotion == null)
                 {
-                    Debug.LogError("[JumpOver] Не найдены состояния JumpStart или Flight.");
+                    Debug.LogError("[JumpOver] Не найдены состояния Flight, FlightNormal или Locomotion.");
                     return;
                 }
 
@@ -67,11 +71,26 @@ namespace Core.Character.Animation.EditorTools
                 startState.speed = 1f;
                 startState.writeDefaultValues = true;
 
-                RemoveTransitions(startState, jump);
-                RemoveTransitions(startState, flight);
+                AnimatorState airState = FindState(stateMachine, "JumpOverAir");
+                if (airState == null)
+                    airState = stateMachine.AddState("JumpOverAir", new Vector3(560f, -40f, 0f));
 
-                // Пока отдельной середины нет, продолжаем текущей воздушной анимацией.
-                AnimatorStateTransition airborne = startState.AddTransition(jump);
+                // Отдельное удержание горизонтального корпуса: на него не влияют
+                // пороги скорости и автоматические переходы обычного полёта.
+                airState.motion = flightNormal.motion;
+                airState.speed = 1f;
+                airState.writeDefaultValues = true;
+
+                RemoveTransitions(startState, airState);
+                RemoveTransitions(startState, flight);
+                RemoveTransitions(airState, flight);
+                AnimatorState obsoleteJump = FindState(stateMachine, "JumpStart");
+                if (obsoleteJump != null)
+                    RemoveTransitions(startState, obsoleteJump);
+
+                // После идеального старта остаёмся в горизонтальном положении
+                // до команды контроллера о приземлении.
+                AnimatorStateTransition airborne = startState.AddTransition(airState);
                 airborne.hasExitTime = true;
                 airborne.exitTime = 0.95f;
                 airborne.hasFixedDuration = true;
@@ -79,17 +98,35 @@ namespace Core.Character.Animation.EditorTools
                 airborne.offset = 0f;
                 airborne.interruptionSource = TransitionInterruptionSource.None;
 
-                AnimatorStateTransition toFlight = startState.AddTransition(flight);
-                toFlight.hasExitTime = false;
-                toFlight.hasFixedDuration = true;
-                toFlight.duration = 0f;
-                toFlight.interruptionSource = TransitionInterruptionSource.None;
-                toFlight.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
+                AnimatorStateTransition startToFlight = startState.AddTransition(flight);
+                ConfigureFlightTransition(startToFlight);
+                AnimatorStateTransition airToFlight = airState.AddTransition(flight);
+                ConfigureFlightTransition(airToFlight);
 
+                AnimatorState endState = FindState(stateMachine, "JumpOverEnd");
+                if (endState == null)
+                    endState = stateMachine.AddState("JumpOverEnd", new Vector3(700f, 120f, 0f));
+
+                endState.motion = end;
+                endState.speed = 1f;
+                endState.writeDefaultValues = true;
+                RemoveTransitions(endState, locomotion);
+
+                // Приземление играется полностью, без досрочного выхода по скорости.
+                AnimatorStateTransition landed = endState.AddTransition(locomotion);
+                landed.hasExitTime = true;
+                landed.exitTime = 1f;
+                landed.hasFixedDuration = true;
+                landed.duration = 0.1f;
+                landed.offset = 0f;
+                landed.interruptionSource = TransitionInterruptionSource.None;
+
+                EditorUtility.SetDirty(airState);
+                EditorUtility.SetDirty(endState);
                 EditorUtility.SetDirty(startState);
                 EditorUtility.SetDirty(controller);
                 AssetDatabase.SaveAssets();
-                Debug.Log("[JumpOver] Старт прыжка на скорости подключён. Середина и завершение будут добавлены отдельными клипами.");
+                Debug.Log("[JumpOver] Старт и полное приземление прыжка на скорости подключены.");
             }
             catch (Exception exception)
             {
@@ -97,111 +134,110 @@ namespace Core.Character.Animation.EditorTools
             }
         }
 
-        private static AnimationClip PrepareStartClip()
+        private static void ConfigureFlightTransition(AnimatorStateTransition transition)
         {
-            ModelImporter importer = AssetImporter.GetAtPath(SourcePath) as ModelImporter;
+            transition.hasExitTime = false;
+            transition.hasFixedDuration = true;
+            transition.duration = 0f;
+            transition.interruptionSource = TransitionInterruptionSource.None;
+            transition.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
+        }
+
+        private static AnimationClip PrepareClip(string sourcePath, string copyPath, string clipName)
+        {
+            ModelImporter importer = AssetImporter.GetAtPath(sourcePath) as ModelImporter;
             if (importer == null)
             {
-                Debug.LogError($"[JumpOver] Не найден ModelImporter: {SourcePath}");
+                Debug.LogError($"[JumpOver] Не найден ModelImporter: {sourcePath}");
                 return null;
             }
 
-            // Этот Mixamo-риг использует префикс mixamorig6. Автоматический
-            // маппинг не полагаем на угадывание таких имён: фиксируем кости явно.
+            // Имена в потоке анимации не обязаны совпадать с Transform иерархии.
+            // Оставляем Unity рабочий автоматический маппинг исходного Mixamo-рига.
             HumanDescription description = importer.humanDescription;
-            description.human = CreateHumanMap();
+            description.human = new HumanBone[0];
             importer.humanDescription = description;
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            importer.autoGenerateAvatarMappingIfUnspecified = false;
+            importer.autoGenerateAvatarMappingIfUnspecified = true;
             importer.SaveAndReimport();
 
-            AnimationClip source = FindAnimationClip(SourcePath);
+            AnimationClip source = FindAnimationClip(sourcePath);
             if (source == null || !source.humanMotion)
             {
-                Debug.LogError($"[JumpOver] Клип не стал Humanoid. Проверь Avatar: {SourcePath}");
+                Debug.LogError($"[JumpOver] Клип не стал Humanoid. Проверь Avatar: {sourcePath}");
                 return null;
             }
 
-            AnimationClip copy = AssetDatabase.LoadAssetAtPath<AnimationClip>(CopyPath);
+            AnimationClip copy = AssetDatabase.LoadAssetAtPath<AnimationClip>(copyPath);
             if (copy == null)
             {
-                copy = new AnimationClip { name = "JumpOverStart" };
-                AssetDatabase.CreateAsset(copy, CopyPath);
+                copy = new AnimationClip { name = clipName };
+                AssetDatabase.CreateAsset(copy, copyPath);
             }
 
             EditorUtility.CopySerialized(source, copy);
-            copy.name = "JumpOverStart";
+            copy.name = clipName;
 
             AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(copy);
-            settings.level = -0.1f;
-            settings.keepOriginalPositionY = false;
-            settings.heightFromFeet = true;
+            settings.level = clipName == "JumpOverEnd" ? -0.8f : -0.1f;
+            settings.keepOriginalPositionY = clipName == "JumpOverStart";
+            settings.heightFromFeet = clipName != "JumpOverStart";
             settings.keepOriginalPositionXZ = false;
             settings.keepOriginalOrientation = true;
             settings.loopTime = false;
             AnimationUtility.SetAnimationClipSettings(copy, settings);
             CenterHorizontalRoot(copy);
-            CorrectLegPose(copy);
+            CorrectLegPose(copy, clipName == "JumpOverEnd");
+            if (clipName == "JumpOverStart")
+                AnimateStartHeight(copy);
 
             EditorUtility.SetDirty(copy);
             return copy;
         }
 
-        private static HumanBone[] CreateHumanMap()
+        private static void AnimateStartHeight(AnimationClip clip)
         {
-            string[,] bones =
-            {
-                { "Hips", "Hips" },
-                { "LeftUpperLeg", "LeftUpLeg" },
-                { "RightUpperLeg", "RightUpLeg" },
-                { "LeftLowerLeg", "LeftLeg" },
-                { "RightLowerLeg", "RightLeg" },
-                { "LeftFoot", "LeftFoot" },
-                { "RightFoot", "RightFoot" },
-                { "Spine", "Spine" },
-                { "Chest", "Spine1" },
-                { "UpperChest", "Spine2" },
-                { "Neck", "Neck" },
-                { "Head", "Head" },
-                { "LeftShoulder", "LeftShoulder" },
-                { "RightShoulder", "RightShoulder" },
-                { "LeftUpperArm", "LeftArm" },
-                { "RightUpperArm", "RightArm" },
-                { "LeftLowerArm", "LeftForeArm" },
-                { "RightLowerArm", "RightForeArm" },
-                { "LeftHand", "LeftHand" },
-                { "RightHand", "RightHand" },
-                { "LeftToes", "LeftToeBase" },
-                { "RightToes", "RightToeBase" }
-            };
+            const float heightChange = 0.7f;
+            float duration = Mathf.Max(0.01f, clip.length);
+            float slopeChange = heightChange / duration;
 
-            HumanBone[] map = new HumanBone[bones.GetLength(0)];
-            for (int i = 0; i < map.Length; i++)
+            foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
             {
-                map[i] = new HumanBone
+                if (binding.propertyName != "RootT.y")
+                    continue;
+
+                AnimationCurve curve = AnimationUtility.GetEditorCurve(clip, binding);
+                Keyframe[] keys = curve.keys;
+                for (int i = 0; i < keys.Length; i++)
                 {
-                    humanName = bones[i, 0],
-                    boneName = "mixamorig6:" + bones[i, 1],
-                    limit = new HumanLimit { useDefaultValues = true }
-                };
+                    float progress = Mathf.Clamp01(keys[i].time / duration);
+                    keys[i].value += heightChange * progress;
+                    keys[i].inTangent += slopeChange;
+                    keys[i].outTangent += slopeChange;
+                }
+
+                curve.keys = keys;
+                AnimationUtility.SetEditorCurve(clip, binding, curve);
             }
-            return map;
         }
 
-        private static void CorrectLegPose(AnimationClip clip)
+        private static void CorrectLegPose(AnimationClip clip, bool preserveLandingRoll)
         {
             foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
             {
                 string property = binding.propertyName;
                 bool isLeftSpread = property == "Left Upper Leg In-Out";
                 bool isRightSpread = property == "Right Upper Leg In-Out";
-                bool isUpperTwist = property == "Left Upper Leg Twist In-Out" ||
-                                    property == "Right Upper Leg Twist In-Out";
-                bool isLowerTwist = property == "Left Lower Leg Twist In-Out" ||
-                                    property == "Right Lower Leg Twist In-Out";
-                bool isKnee = property == "Left Lower Leg Stretch" ||
-                              property == "Right Lower Leg Stretch";
+                bool isUpperTwist = !preserveLandingRoll &&
+                                    (property == "Left Upper Leg Twist In-Out" ||
+                                     property == "Right Upper Leg Twist In-Out");
+                bool isLowerTwist = !preserveLandingRoll &&
+                                    (property == "Left Lower Leg Twist In-Out" ||
+                                     property == "Right Lower Leg Twist In-Out");
+                bool isKnee = !preserveLandingRoll &&
+                              (property == "Left Lower Leg Stretch" ||
+                               property == "Right Lower Leg Stretch");
 
                 if (!isLeftSpread && !isRightSpread && !isUpperTwist && !isLowerTwist && !isKnee)
                     continue;
