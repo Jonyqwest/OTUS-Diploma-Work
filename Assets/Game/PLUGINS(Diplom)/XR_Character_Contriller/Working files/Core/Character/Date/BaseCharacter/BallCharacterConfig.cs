@@ -56,6 +56,10 @@ public class BallCharacterConfig : ScriptableObject
         new Keyframe(0f, 0f),
         new Keyframe(0.5f, 0.25f),
         new Keyframe(1f, 1f));
+    [Tooltip("Время удержания A/D для выхода на полную силу поворота, секунды.")]
+    public float flightSteeringTimeToMax = 1.5f;
+    [Tooltip("Накопление силы поворота: X — доля времени удержания, Y — доля текущей скорости поворота.")]
+    public AnimationCurve flightSteeringPowerOverHoldTime = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
     [Tooltip("Сколько секунд после остановки мыши полёт продолжает доворачиваться к её курсу.")]
     public float flightLookControlHoldTime = 3f;
     [Tooltip("Скорость потери высоты при парении с нулевым коэффициентом гравитации, м/с.")]
@@ -72,6 +76,11 @@ public class BallCharacterConfig : ScriptableObject
     public float wingFlapSpeedLoss = 1.5f;
     [Tooltip("Максимальная частота взмахов крыльями, взмахов/сек. 0 отключает взмахи.")]
     public float wingFlapFrequency = 1f;
+
+    [Tooltip("Время проигрывания падения перед началом подъёма, секунды.")]
+    public float slipFallDuration = 0.4f;
+    [Tooltip("Время подъёма после поскальзывания с заблокированным управлением, секунды.")]
+    public float slipRecoveryDuration = 1f;
 
     [Header("Flight — обмен скорости на высоту")]
     [Tooltip("Минимальная горизонтальная скорость, на которой можно поднять нос, м/с.")]

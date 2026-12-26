@@ -112,9 +112,7 @@ public class FlyControllModule : IControllModule
         // поэтому LookPivot не отменяет ручной поворот следующим кадром.
         if (!intent.freeLook)
         {
-            float steeringLookYaw = Mathf.Clamp(control.x, -1f, 1f) *
-                                    _flightState.CurrentTurnSpeed * dt;
-            Controller.AddSteeringLookYaw(steeringLookYaw);
+            Controller.AddSteeringLookYaw(_flightState.CurrentSteeringYawSpeed * dt);
         }
 
         float targetBank = Controller.IsFirstPerson

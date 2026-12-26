@@ -16,10 +16,13 @@ namespace Core.Character.States
         private float flightElapsed;
         private float brakeElapsed;
         private float lookControlRemaining;
+        private float steeringHoldTime;
+        private float steeringDirection;
 
         public bool IsPullingUp { get; private set; }
         public bool IsBraking { get; private set; }
         public float CurrentTurnSpeed { get; private set; }
+        public float CurrentSteeringYawSpeed { get; private set; }
 
         public FlightState(Rigidbody rb, BallCharacterConfig config)
         {
@@ -44,7 +47,10 @@ namespace Core.Character.States
             IsBraking = false;
             brakeElapsed = 0f;
             lookControlRemaining = 0f;
+            steeringHoldTime = 0f;
+            steeringDirection = 0f;
             CurrentTurnSpeed = config.glideTurnSpeed;
+            CurrentSteeringYawSpeed = 0f;
             flightElapsed = 0f;
             rb.useGravity = false;
             rb.linearDamping = config.flightDrag;
@@ -123,10 +129,28 @@ namespace Core.Character.States
             }
 
             float steeringInput = Mathf.Clamp(control.x, -1f, 1f);
-            if (Mathf.Abs(steeringInput) > 0.01f && glideDirection.sqrMagnitude > 0.0001f)
+            float currentSteeringDirection = Mathf.Abs(steeringInput) > 0.01f
+                ? Mathf.Sign(steeringInput)
+                : 0f;
+            if (currentSteeringDirection == 0f || currentSteeringDirection != steeringDirection)
+                steeringHoldTime = 0f;
+            else
+                steeringHoldTime += dt;
+            steeringDirection = currentSteeringDirection;
+
+            float steeringHoldRatio = steeringDirection == 0f
+                ? 0f
+                : Mathf.Clamp01(
+                    steeringHoldTime / Mathf.Max(0.01f, config.flightSteeringTimeToMax));
+            float steeringPower = config.flightSteeringPowerOverHoldTime != null
+                ? Mathf.Clamp01(config.flightSteeringPowerOverHoldTime.Evaluate(steeringHoldRatio))
+                : steeringHoldRatio;
+            CurrentSteeringYawSpeed = steeringInput * CurrentTurnSpeed * steeringPower;
+
+            if (Mathf.Abs(CurrentSteeringYawSpeed) > 0.0001f && glideDirection.sqrMagnitude > 0.0001f)
             {
                 glideDirection = Quaternion.AngleAxis(
-                    steeringInput * CurrentTurnSpeed * dt,
+                    CurrentSteeringYawSpeed * dt,
                     Vector3.up) * glideDirection;
                 glideDirection.Normalize();
             }

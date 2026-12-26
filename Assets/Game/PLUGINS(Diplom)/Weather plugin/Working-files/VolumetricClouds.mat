@@ -121,7 +121,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _CloudNearPlane: 663.78143
+    - _CloudNearPlane: 2199.631
     - _CloudsUpscaleMode: 0
     - _Cull: 2
     - _Cutoff: 0.5
@@ -138,16 +138,16 @@ Material:
     - _ErosionOcclusion: 0.1
     - _ErosionScale: 200
     - _Exposure: 1.3
-    - _FadeInDistance: 120.00001
-    - _FadeInStart: 80
+    - _FadeInDistance: 150
+    - _FadeInStart: 100
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _HighestCloudAltitude: 6381230
+    - _HighestCloudAltitude: 6380800
     - _HorizonFogInfill: 0.9
-    - _LowestCloudAltitude: 6380830
+    - _LowestCloudAltitude: 6380300
     - _MaxStep: 24
-    - _MaxStepSize: 50
+    - _MaxStepSize: 62.5
     - _MediumWindSpeed: 1
     - _Metallic: 0
     - _MicroErosionFactor: 0.5

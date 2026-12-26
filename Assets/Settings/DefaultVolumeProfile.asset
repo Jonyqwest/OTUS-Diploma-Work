@@ -1244,10 +1244,10 @@ MonoBehaviour:
     m_Value: 200
   bottomAltitude:
     m_OverrideState: 1
-    m_Value: 2730
+    m_Value: 2200
   altitudeRange:
     m_OverrideState: 1
-    m_Value: 400
+    m_Value: 500
   shapeOffset:
     m_OverrideState: 1
     m_Value: {x: 0, y: 0, z: 0}

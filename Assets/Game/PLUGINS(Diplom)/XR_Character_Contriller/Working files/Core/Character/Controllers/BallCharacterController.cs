@@ -29,6 +29,8 @@ namespace Core.Character.Controllers
         public event Action SlideEndRequested;
         public event Action SlideCancelled;
         public event Action WingFlapStarted;
+        public event Action SlipStarted;
+        public event Action SlipRecoveryStarted;
 
         internal void NotifyJumpStarted() => JumpStarted?.Invoke();
         internal void NotifyJumpOverStarted() => JumpOverStarted?.Invoke();
@@ -37,6 +39,11 @@ namespace Core.Character.Controllers
         internal void NotifySlideEndRequested() => SlideEndRequested?.Invoke();
         internal void NotifySlideCancelled() => SlideCancelled?.Invoke();
         internal void NotifyWingFlapStarted() => WingFlapStarted?.Invoke();
+        internal void NotifySlipStarted() => SlipStarted?.Invoke();
+        internal void NotifySlipRecoveryStarted() => SlipRecoveryStarted?.Invoke();
+
+        /// <summary>Запускает падение и последующий подъём с блокировкой управления.</summary>
+        public void TriggerSlip() => _slipControll.Trigger();
 
         /// <summary>Текущая фаза прыжка (для аниматора: подъём/падение).</summary>
         public JumpPhase JumpPhase => _jumpControll != null ? _jumpControll.Phase : JumpPhase.Grounded;
@@ -59,6 +66,7 @@ namespace Core.Character.Controllers
             _flyControll.ResetTransient();
             _jumpControll.Reset();
             _dartModule?.Reset();
+            _slipControll.Reset();
         }
 
         public enum CharacterState
@@ -68,7 +76,8 @@ namespace Core.Character.Controllers
             Jumping,
             Slide,
             Flight,
-            Dart
+            Dart,
+            Slipped
         }
         public CharacterState CurrentState = CharacterState.Grounded;
 
@@ -108,6 +117,7 @@ namespace Core.Character.Controllers
         public float FlightBankAngle => _flyControll != null ? _flyControll.FlightBankAngle : 0f;
         public bool IsCrouching => _dartModule != null && _dartModule.IsCrouching;
         public bool IsSliding => _dartModule != null && _dartModule.IsSliding;
+        public bool IsSlipping => _slipControll != null && _slipControll.IsActive;
         // Диагональный walk-ввод физически достигает maxWalkSpeed * sqrt(2).
         // Учитываем его только в пороге выбора анимации, физику не меняя.
         public Core.Character.Animation.AnimationLocomotionMode LocomotionMode =>
@@ -169,7 +179,10 @@ namespace Core.Character.Controllers
         private RunControllModule _runControll;
         private JumpControllModule _jumpControll;
         private FlyControllModule _flyControll;
+        private SlipControllModule _slipControll;
         internal FlyControllModule FlyControll => _flyControll;
+        internal JumpControllModule JumpControl => _jumpControll;
+        internal DartModule DartControl => _dartModule;
         
         
         private void Awake()
@@ -178,6 +191,7 @@ namespace Core.Character.Controllers
             _runControll = new (this);
             _jumpControll = new(this);
             _flyControll = new(this);
+            _slipControll = new(this);
             
             // _rig = transform.parent;
 
@@ -236,6 +250,12 @@ namespace Core.Character.Controllers
         //// 🔑 Разруливает каждый кадр 
         public void ApplyMovement(ref MovementIntent intent, float dt)
         {
+            if (_slipControll.Tick(dt))
+            {
+                CalculateSpeed();
+                return;
+            }
+
             WalkModeActive = intent.walkMode;
 
             Vector3 movementControl = intent.moveRun.sqrMagnitude > 0.0001f
@@ -363,10 +383,38 @@ namespace Core.Character.Controllers
 
         private void OnCollisionEnter(Collision collision)
         {
+            TryKnockDownBySlide(collision);
+
             // Любой физический удар прерывает планирование: стена, земля,
             // препятствие или другой персонаж. Дальше работает обычное падение.
             if (CurrentState == CharacterState.Flight)
                 _flyControll.Exit();
+        }
+
+        private void OnCollisionStay(Collision collision)
+        {
+            // Подкат может начаться уже рядом с юнитом, после первого кадра контакта.
+            TryKnockDownBySlide(collision);
+        }
+
+        private void TryKnockDownBySlide(Collision collision)
+        {
+            if (!IsSliding)
+                return;
+
+            BallCharacterController target = collision.collider.GetComponentInParent<BallCharacterController>();
+            if (target == null)
+            {
+                AvatarFacade facade = collision.collider.GetComponentInParent<AvatarFacade>();
+                if (facade != null && facade.Driver is BallCharacterController npc)
+                    target = npc;
+            }
+
+            if (target == null || target == this)
+                return;
+
+            // Повторный вызов во время падения игнорируется самим SlipControllModule.
+            target.TriggerSlip();
         }
         
         

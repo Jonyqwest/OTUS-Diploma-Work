@@ -18,6 +18,8 @@ namespace Core.Character.Events
         event Action SlideEndRequested;
         event Action SlideCancelled;
         event Action WingFlapStarted;
+        event Action SlipStarted;
+        event Action SlipRecoveryStarted;
 
     }
 }

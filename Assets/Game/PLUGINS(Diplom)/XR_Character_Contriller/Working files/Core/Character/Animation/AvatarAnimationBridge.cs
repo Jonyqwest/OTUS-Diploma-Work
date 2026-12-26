@@ -116,6 +116,8 @@ namespace Core.Character.Animation
         private static readonly int WingFlapTriggerHash = Animator.StringToHash("WingFlap");
         private static readonly int JumpOverStartTriggerHash = Animator.StringToHash("JumpOverStart");
         private static readonly int JumpOverEndTriggerHash = Animator.StringToHash("JumpOverEnd");
+        private static readonly int SlipStartTriggerHash = Animator.StringToHash("SlipStart");
+        private static readonly int SlipRecoverTriggerHash = Animator.StringToHash("SlipRecover");
 
         private void Awake()
         {
@@ -609,6 +611,8 @@ namespace Core.Character.Animation
             _events.SlideEndRequested   += HandleSlideEndRequested;
             _events.SlideCancelled      += HandleSlideCancelled;
             _events.WingFlapStarted     += HandleWingFlapStarted;
+            _events.SlipStarted         += HandleSlipStarted;
+            _events.SlipRecoveryStarted += HandleSlipRecoveryStarted;
         }
         
         private void HandleJumped()
@@ -676,6 +680,20 @@ namespace Core.Character.Animation
             _animator.SetTrigger(WingFlapTriggerHash);
         }
 
+        private void HandleSlipStarted()
+        {
+            if (_animator == null) return;
+            _animator.ResetTrigger(SlipRecoverTriggerHash);
+            _animator.SetTrigger(SlipStartTriggerHash);
+        }
+
+        private void HandleSlipRecoveryStarted()
+        {
+            if (_animator == null) return;
+            _animator.ResetTrigger(SlipStartTriggerHash);
+            _animator.SetTrigger(SlipRecoverTriggerHash);
+        }
+
         private void Unsubscribe()
         {
             if (_events == null) return;
@@ -686,6 +704,8 @@ namespace Core.Character.Animation
             _events.SlideEndRequested   -= HandleSlideEndRequested;
             _events.SlideCancelled      -= HandleSlideCancelled;
             _events.WingFlapStarted     -= HandleWingFlapStarted;
+            _events.SlipStarted         -= HandleSlipStarted;
+            _events.SlipRecoveryStarted -= HandleSlipRecoveryStarted;
         }
     }
 }
