@@ -69,6 +69,18 @@ namespace Core.Character.Animation
         [SerializeField] private float _groundCheckDistance = 1.5f;
         [SerializeField] private float _groundCheckOffset = 0.1f;
 
+        [Header("Foot Grounding")]
+        [Tooltip("Ставить ступни на пол: поднимать тело и подгибать ногу, если подошва уходит под землю.")]
+        [SerializeField] private bool _footGrounding = true;
+        private FootGrounding _feet;
+        private bool _feetSearched;
+
+        [Header("Wings")]
+        [Tooltip("Складывать крылья вдоль стен, пола и потолка, чтобы они не проходили насквозь.")]
+        [SerializeField] private bool _wingObstacleAvoidance = true;
+        private WingObstacleAvoidance _wings;
+        private bool _wingsSearched;
+
         [Header("Upper Body Orientation")]
         [Tooltip("Доворачивать корпус и голову к направлению газа, не меняя направление ног.")]
         [SerializeField] private bool _upperBodyOrientation = true;
@@ -188,6 +200,9 @@ namespace Core.Character.Animation
         // Состояния, из которых в контроллере есть переход JumpOverEnd.
         private static readonly int[] RollLandingStates = StateHashes(
             "JumpOverStart", "JumpOverAir", "Flight", "DartDive");
+        // Ступни стоят на полу; в подкате, кувырке и падении ногами управляет только клип.
+        private static readonly int[] PlantedStates = StateHashes(
+            "Locomotion", "CrouchLocomotion", "JumpStart", "JumpAir");
         private static readonly int[] SlideStates = StateHashes("SlideStart", "SlideHold", "SlideEnd");
         private static readonly int SlideStartTriggerHash = Animator.StringToHash("SlideStart");
         private static readonly int SlideEndTriggerHash = Animator.StringToHash("SlideEnd");
@@ -282,6 +297,11 @@ namespace Core.Character.Animation
             _spineBone = null;
             _chestBone = null;
             _headBone = null;
+            // Аватар сменился: кости и точки подошвы нужно найти заново.
+            _feet?.Reset();
+            _feet = null;
+            _feetSearched = false;
+            ReleaseWings();
 
             if (_animator == null || !_animator.isHuman)
                 return;
@@ -447,6 +467,58 @@ namespace Core.Character.Animation
         private void LateUpdate()
         {
             ApplyUpperBodyOrientation(Mathf.Max(Time.deltaTime, 0.0001f));
+            ApplyFootGrounding(Time.deltaTime);
+            ApplyWingObstacles(Time.deltaTime);
+        }
+
+        // Последними: посадка на пол двигает всю модель вместе с крыльями.
+        private void ApplyWingObstacles(float dt)
+        {
+            if (!_wingObstacleAvoidance)
+            {
+                ReleaseWings();
+                return;
+            }
+
+            if (!_wingsSearched)
+            {
+                _wingsSearched = true;
+                AvatarFacade facade = GetComponentInParent<AvatarFacade>();
+                Rigidbody body = _stateSource is Controllers.BallCharacterController controller
+                    ? controller.Rigidbody
+                    : null;
+                _wings = WingObstacleAvoidance.Create(
+                    _animator,
+                    facade != null ? facade.transform : transform,
+                    body != null ? body.transform : null);
+            }
+            _wings?.Apply(dt);
+        }
+
+        private void ReleaseWings()
+        {
+            _wings?.Dispose();
+            _wings = null;
+            _wingsSearched = false;
+        }
+
+        private void ApplyFootGrounding(float dt)
+        {
+            if (!(_stateSource is Controllers.BallCharacterController controller) || controller.Rigidbody == null)
+                return;
+
+            if (!_feetSearched)
+            {
+                _feetSearched = true;
+                _feet = FootGrounding.Create(_animator, controller.Rigidbody.transform);
+            }
+            if (_feet == null)
+                return;
+
+            if (_footGrounding)
+                _feet.Apply(IsGrounded, IsInState(PlantedStates), _groundMask, dt);
+            else
+                _feet.Reset();
         }
 
         private void LogJumpState()
@@ -804,7 +876,11 @@ namespace Core.Character.Animation
             Subscribe();
         }
         private void OnEnable()  => Subscribe();
-        private void OnDisable() => Unsubscribe();
+        private void OnDisable()
+        {
+            Unsubscribe();
+            ReleaseWings();
+        }
 
         private void Subscribe()
         {

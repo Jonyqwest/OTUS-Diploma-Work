@@ -9,6 +9,7 @@ public class CameraSystem
     CamConfigurator currentSettings;
 
     float positionSmooth = 1f;
+    readonly CameraObstacleAvoidance obstacles = new CameraObstacleAvoidance();
 
     public CameraSystem(CameraRig rig)
     {
@@ -25,6 +26,7 @@ public class CameraSystem
 
     public void SetMode(ICameraMode mode, Transform target)
     {
+        obstacles.Detach();
         currentMode?.Exit();
 
         currentMode = mode;
@@ -40,6 +42,10 @@ public class CameraSystem
             HeadPivot = rig.headPivot,
             Arm = rig.Arm
         });
+
+        // В шлеме положением головы управляет игрок, двигать за него камеру нельзя.
+        if (mode is ThirdPersonMode && currentDevice is DesktopCameraDevice)
+            obstacles.Attach(target, rig.Arm);
     }
 
     public void InitConfig(CamConfigurator settings)
@@ -70,6 +76,9 @@ public class CameraSystem
         // 3) применяем поворот головы
         currentMode?.Tick(dt);
         rig.ApplyDevice(currentDevice);
+
+        // 4) камера уже на своём месте — убираем её из стен
+        obstacles.Tick(dt);
     }
 
     private void BindingComponents()
