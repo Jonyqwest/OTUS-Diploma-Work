@@ -8,7 +8,10 @@ public class JumpModule
     private JumpState state;
 
     private JumpProfile currentProfile;
-    private const float JumpStartDelay = 0.3f;
+    // Замах до отрыва. Клипы JumpStart/JumpOverStart стартуют со смещением,
+    // подобранным под это время (см. PrepareLocomotionSync и
+    // PrepareJumpOverLocomotion): менять их нужно вместе.
+    public const float JumpStartDelay = 0.1f;
     private float jumpTimer;
     private bool _cutApplied;
     private bool _impulseApplied;
@@ -23,6 +26,9 @@ public class JumpModule
     }
 
     public JumpPhase Phase => state.phase;
+
+    /// <summary>Прыжок принят, но импульса ещё не было: идёт замах на земле.</summary>
+    public bool IsImpulsePending => state.phase != JumpPhase.Grounded && !_impulseApplied;
 
     // ----------------------------------
     // PUBLIC API
@@ -122,7 +128,11 @@ public class JumpModule
     private void ApplyStartImpulse()
     {
         _impulseApplied = true;
-        rb.AddForce(Vector3.up * strange, ForceMode.VelocityChange);
+        // Задаём скорость отрыва, а не прибавляем к падению: на спуске
+        // прыжок терял высоту на величину скорости скатывания.
+        Vector3 velocity = rb.linearVelocity;
+        velocity.y = Mathf.Max(0f, velocity.y) + strange;
+        rb.linearVelocity = velocity;
 
         float forwardPush = currentProfile.type == JumpType.JumpUp
             ? currentProfile.idleForwardPush
@@ -130,7 +140,6 @@ public class JumpModule
         rb.linearVelocity += rb.transform.forward * forwardPush;
         state.lockedDirection = rb.linearVelocity;
 
-        Debug.Log($"[Jump] Start impulse={strange} vy={rb.linearVelocity.y:F2} posY={rb.position.y:F2}");
     }
 
     // ----------------------------------

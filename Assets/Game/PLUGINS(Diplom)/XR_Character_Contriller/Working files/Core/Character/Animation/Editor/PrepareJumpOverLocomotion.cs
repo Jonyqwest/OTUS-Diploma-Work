@@ -19,9 +19,28 @@ namespace Core.Character.Animation.EditorTools
         private const string EndCopyPath = "Assets/Game/Animation/JumpOverEnd.anim";
         private const string SourceProcessPath = "Assets/Game/Animation/JumpOverProcess2.fbx";
         private const string ProcessCopyPath = "Assets/Game/Animation/JumpOverProcess2.anim";
+        private const string DiveClipPath =
+            "Assets/Game/PLUGINS(Diplom)/AssetStores/Hara/Animations/AnimationsWing/Anim@Fly_speedup_wing.fbx";
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
-        private const string SessionKey = "HaraJumpOverLandingPreparedV12";
+        private const string SessionKey = "HaraJumpOverLandingPreparedV14";
+
+        // Толчок ногой в клипе — на 0.28 с. Начинаем позже и чуть быстрее, чтобы он
+        // совпал с импульсом физики через JumpModule.JumpStartDelay.
+        private const float TakeoffClipTime = 0.28f;
+        private const float StartPlaybackSpeed = 1.2f;
+        // До этого момента JumpOverEnd показывает падение в воздухе. Его уже
+        // отработала физика, поэтому после касания начинаем сразу с опоры.
+        private const float LandingContactTime = 0.45f;
+        // Отрицательное смещение поднимает тело: таз в нырке на той же высоте,
+        // что и в толчке, руки касаются пола в момент физического касания.
+        private const float LandingLevel = -0.05f;
+        private const float AirLevel = -0.8f;
+        // Клип полёта вниз головой длится 0.53 с, а прыжок в воздухе — около 0.85 с:
+        // на обычной скорости тело доходило до крайней позы и застывало.
+        private const float AirPlaybackSpeed = 0.62f;
+        private const float FlightBlendDuration = 0.3f;
+        private const float DiveBlendDuration = 0.25f;
 
         static PrepareJumpOverLocomotion()
         {
@@ -73,15 +92,19 @@ namespace Core.Character.Animation.EditorTools
                     startState = stateMachine.AddState("JumpOverStart", new Vector3(420f, 120f, 0f));
 
                 startState.motion = start;
-                startState.speed = 1f;
+                startState.speed = StartPlaybackSpeed;
                 startState.writeDefaultValues = true;
 
                 RemoveTransitions(locomotion, startState);
-                AnimatorStateTransition enter = locomotion.AddTransition(startState);
+                RemoveAnyStateTransitions(stateMachine, startState);
+                // Из любого состояния: прыжок во время кувырка или подката раньше
+                // оставался без анимации, а триггер срабатывал с опозданием.
+                AnimatorStateTransition enter = stateMachine.AddAnyStateTransition(startState);
                 enter.hasExitTime = false;
                 enter.hasFixedDuration = true;
-                enter.duration = 0.15f;
-                enter.offset = 0f;
+                enter.duration = 0.1f;
+                enter.offset = Mathf.Clamp01(
+                    (TakeoffClipTime - JumpModule.JumpStartDelay * StartPlaybackSpeed) / start.length);
                 enter.interruptionSource = TransitionInterruptionSource.None;
                 enter.canTransitionToSelf = false;
                 enter.AddCondition(AnimatorConditionMode.If, 0f, "JumpOverStart");
@@ -93,7 +116,7 @@ namespace Core.Character.Animation.EditorTools
                 // Зацикленная воздушная фаза вместо FlightNormal: остаёмся
                 // в ней до события контроллера о приземлении.
                 airState.motion = process;
-                airState.speed = 1f;
+                airState.speed = AirPlaybackSpeed;
                 airState.writeDefaultValues = true;
 
                 RemoveTransitions(startState, airState);
@@ -107,9 +130,9 @@ namespace Core.Character.Animation.EditorTools
                 // до команды контроллера о приземлении.
                 AnimatorStateTransition airborne = startState.AddTransition(airState);
                 airborne.hasExitTime = true;
-                airborne.exitTime = 0.95f;
+                airborne.exitTime = 0.85f;
                 airborne.hasFixedDuration = true;
-                airborne.duration = 0.08f;
+                airborne.duration = 0.15f;
                 airborne.offset = 0f;
                 airborne.interruptionSource = TransitionInterruptionSource.None;
 
@@ -126,12 +149,14 @@ namespace Core.Character.Animation.EditorTools
                 endState.speed = 1f;
                 endState.writeDefaultValues = true;
 
-                // Отдельное видимое состояние пикирования. Физика задаёт наклон
-                // корпуса вниз, поэтому используем текущий полётный Blend Tree.
+                // Отдельное видимое состояние пикирования. Наклон корпуса вниз
+                // задаёт физика, а клип — со сложенными назад крыльями: на клипе
+                // медленного полёта персонаж пикировал и одновременно махал крыльями.
                 AnimatorState diveState = FindState(stateMachine, "DartDive");
                 if (diveState == null)
                     diveState = stateMachine.AddState("DartDive", new Vector3(700f, -180f, 0f));
-                diveState.motion = flight.motion;
+                AnimationClip diveClip = FindAnimationClip(DiveClipPath);
+                diveState.motion = diveClip != null ? diveClip : flight.motion;
                 diveState.speed = 1f;
                 diveState.writeDefaultValues = true;
 
@@ -142,24 +167,26 @@ namespace Core.Character.Animation.EditorTools
                 RemoveTransitions(airState, endState);
                 RemoveTransitions(diveState, endState);
 
-                ConfigureDiveTransition(flight.AddTransition(diveState), true);
-                ConfigureLandingTransition(startState.AddTransition(endState));
-                ConfigureLandingTransition(airState.AddTransition(endState));
+                ConfigureLandingTransition(startState.AddTransition(endState), end);
+                ConfigureLandingTransition(airState.AddTransition(endState), end);
                 // Приземление должно быть приоритетнее выхода из пикирования.
-                ConfigureLandingTransition(diveState.AddTransition(endState));
+                AnimatorStateTransition diveLanding = diveState.AddTransition(endState);
+                ConfigureLandingTransition(diveLanding, end);
+                // Из пикирования до позы кувырка дальше, чем из прыжка.
+                diveLanding.duration = 0.16f;
                 // Если земля встретилась во время входа Flight -> DartDive,
                 // триггер не должен потеряться в промежуточном состоянии.
-                ConfigureLandingTransition(flight.AddTransition(endState));
-                ConfigureDiveTransition(diveState.AddTransition(flight), false);
+                ConfigureLandingTransition(flight.AddTransition(endState), end);
+                ConfigureDiveTransitions(stateMachine, diveState, flight, locomotion);
 
                 RemoveTransitions(endState, locomotion);
 
                 // Приземление играется полностью, без досрочного выхода по скорости.
                 AnimatorStateTransition landed = endState.AddTransition(locomotion);
                 landed.hasExitTime = true;
-                landed.exitTime = 1f;
+                landed.exitTime = 0.9f;
                 landed.hasFixedDuration = true;
-                landed.duration = 0.1f;
+                landed.duration = 0.2f;
                 landed.offset = 0f;
                 landed.interruptionSource = TransitionInterruptionSource.None;
 
@@ -190,22 +217,79 @@ namespace Core.Character.Animation.EditorTools
                 controller.AddParameter(name, AnimatorControllerParameterType.Bool);
         }
 
-        private static void ConfigureLandingTransition(AnimatorStateTransition transition)
+        private static void ConfigureLandingTransition(
+            AnimatorStateTransition transition, AnimationClip landing)
         {
             transition.hasExitTime = false;
             transition.hasFixedDuration = true;
-            transition.duration = 0f;
-            transition.offset = 0f;
+            transition.duration = 0.1f;
+            transition.offset = Mathf.Clamp01(LandingContactTime / landing.length);
             transition.interruptionSource = TransitionInterruptionSource.None;
             transition.canTransitionToSelf = false;
             transition.AddCondition(AnimatorConditionMode.If, 0f, "JumpOverEnd");
+        }
+
+        /// <summary>
+        /// Пикирование начинается сразу из любого полётного состояния и возвращает
+        /// в то, которое соответствует скорости. Безусловный выход в Locomotion,
+        /// из-за которого долгое пикирование сменялось бегом в воздухе, убираем.
+        /// </summary>
+        private static void ConfigureDiveTransitions(
+            AnimatorStateMachine stateMachine,
+            AnimatorState dive,
+            AnimatorState flight,
+            AnimatorState locomotion)
+        {
+            AnimatorState normal = FindState(stateMachine, "FlightNormal");
+            AnimatorState speedup = FindState(stateMachine, "FlightSpeedup");
+            AnimatorState flap = FindState(stateMachine, "WingFlap");
+            foreach (AnimatorState from in new[] { flight, normal, speedup, flap })
+            {
+                if (from == null)
+                    continue;
+
+                RemoveTransitions(from, dive);
+                ConfigureDiveTransition(from.AddTransition(dive), true);
+                // Пикирование важнее смены клипа по скорости.
+                MoveTransitionFirst(from, dive);
+                EditorUtility.SetDirty(from);
+            }
+
+            RemoveTransitions(dive, locomotion);
+            AnimatorStateTransition interrupted = dive.AddTransition(locomotion);
+            interrupted.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsFlying");
+            interrupted.hasExitTime = false;
+            interrupted.hasFixedDuration = true;
+            interrupted.duration = 0.2f;
+            interrupted.canTransitionToSelf = false;
+
+            foreach (AnimatorState to in new[] { speedup, normal, flight })
+            {
+                if (to == null)
+                    continue;
+
+                RemoveTransitions(dive, to);
+                AnimatorStateTransition exit = dive.AddTransition(to);
+                ConfigureDiveTransition(exit, false);
+                exit.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
+                if (to != flight)
+                    exit.AddCondition(AnimatorConditionMode.Greater, to == speedup ? 38f : 14f, "Speed");
+            }
+        }
+
+        private static void MoveTransitionFirst(AnimatorState from, AnimatorState to)
+        {
+            AnimatorStateTransition[] transitions = from.transitions;
+            Array.Sort(transitions, (a, b) =>
+                (b.destinationState == to).CompareTo(a.destinationState == to));
+            from.transitions = transitions;
         }
 
         private static void ConfigureDiveTransition(AnimatorStateTransition transition, bool entering)
         {
             transition.hasExitTime = false;
             transition.hasFixedDuration = true;
-            transition.duration = 0.1f;
+            transition.duration = DiveBlendDuration;
             transition.offset = 0f;
             transition.interruptionSource = TransitionInterruptionSource.None;
             transition.canTransitionToSelf = false;
@@ -217,8 +301,9 @@ namespace Core.Character.Animation.EditorTools
         {
             transition.hasExitTime = false;
             transition.hasFixedDuration = true;
-            transition.duration = 0f;
+            transition.duration = FlightBlendDuration;
             transition.interruptionSource = TransitionInterruptionSource.None;
+            transition.canTransitionToSelf = false;
             transition.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
         }
 
@@ -259,11 +344,19 @@ namespace Core.Character.Animation.EditorTools
             copy.name = clipName;
 
             AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(copy);
-            settings.level = clipName == "JumpOverEnd" ? -0.8f : -0.1f;
-            settings.keepOriginalPositionY = clipName == "JumpOverStart";
-            settings.heightFromFeet = clipName != "JumpOverStart";
+            // Высоту нельзя считать от ступней: в нырке и перекате ноги выше таза,
+            // и тело проваливалось под пол либо зависало над ним. В воздухе высоту
+            // даёт физика, в перекате — собственная траектория клипа.
+            bool isLanding = clipName == "JumpOverEnd";
+            settings.level = isLanding ? LandingLevel : clipName == "JumpOverStart" ? -0.1f : AirLevel;
+            settings.keepOriginalPositionY = clipName != "JumpOverProcess2";
+            settings.heightFromFeet = false;
+            settings.loopBlendPositionY = isLanding;
             settings.keepOriginalPositionXZ = false;
             settings.keepOriginalOrientation = true;
+            // Поворот оставляем в позе. Иначе Mecanim выделяет из него курс, а тот
+            // не определён, когда тело вниз головой: таз прокручивался на 180° за кадр.
+            settings.loopBlendOrientation = true;
             settings.loopTime = false;
             AnimationUtility.SetAnimationClipSettings(copy, settings);
             CenterHorizontalRoot(copy);
@@ -380,6 +473,15 @@ namespace Core.Character.Animation.EditorTools
                     return child.state;
             }
             return null;
+        }
+
+        private static void RemoveAnyStateTransitions(AnimatorStateMachine stateMachine, AnimatorState to)
+        {
+            foreach (AnimatorStateTransition transition in stateMachine.anyStateTransitions)
+            {
+                if (transition.destinationState == to)
+                    stateMachine.RemoveAnyStateTransition(transition);
+            }
         }
 
         private static void RemoveTransitions(AnimatorState from, AnimatorState to)

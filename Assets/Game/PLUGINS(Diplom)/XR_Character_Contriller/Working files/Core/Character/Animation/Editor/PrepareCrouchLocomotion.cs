@@ -16,8 +16,14 @@ namespace Core.Character.Animation.EditorTools
         private const string AnimationFolder = "Assets/Game/Animation/";
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
-        private const string SessionKey = "HaraCrouchLocomotionPreparedBackAndSpeedV3";
-        private const float CrouchMovePlaybackSpeed = 12f;
+        private const string SessionKey = "HaraCrouchLocomotionPreparedMatchedStrideV5";
+        // Темп, при котором каждый клип проходит около 3.5 м/с: скорость стопы в
+        // опоре измерена по самим клипам. Точную подгонку под скорость тела делает
+        // параметр LocomotionRate (AvatarAnimationBridge._crouchClipSpeed).
+        private const float CrouchForwardPlaybackSpeed = 1f;
+        private const float CrouchBackPlaybackSpeed = 1.9f;
+        private const float CrouchLeftPlaybackSpeed = 2.1f;
+        private const float CrouchRightPlaybackSpeed = 2.5f;
         private const float CrouchIdlePlaybackSpeed = 1.5f;
         private const string StateName = "CrouchLocomotion";
 
@@ -80,8 +86,6 @@ namespace Core.Character.Animation.EditorTools
                     {
                         name = "CrouchBlend",
                         blendType = BlendTreeType.FreeformCartesian2D,
-                        blendParameter = "MoveX",
-                        blendParameterY = "MoveZ",
                         useAutomaticThresholds = false
                     };
                     AssetDatabase.AddObjectToAsset(tree, controller);
@@ -89,16 +93,22 @@ namespace Core.Character.Animation.EditorTools
                 }
 
                 tree.blendType = BlendTreeType.FreeformCartesian2D;
-                tree.blendParameter = "MoveX";
-                tree.blendParameterY = "MoveZ";
+                // Свои параметры, а не MoveX/MoveZ бега: во время перехода обе смеси
+                // видны сразу, и общий параметр мгновенно менял позу уходящей.
+                EnsureFloat(controller, "CrouchX");
+                EnsureFloat(controller, "CrouchZ");
+                tree.blendParameter = "CrouchX";
+                tree.blendParameterY = "CrouchZ";
                 tree.useAutomaticThresholds = false;
+                // cycleOffset ставит левую ногу всех клипов в одну фазу: иначе
+                // на диагоналях смешиваются противоположные шаги.
                 tree.children = new[]
                 {
                     new ChildMotion { motion = idle, position = Vector2.zero, timeScale = CrouchIdlePlaybackSpeed },
-                    new ChildMotion { motion = walk, position = new Vector2(0f, 2f), timeScale = CrouchMovePlaybackSpeed },
-                    new ChildMotion { motion = back, position = new Vector2(0f, -2f), timeScale = CrouchMovePlaybackSpeed },
-                    new ChildMotion { motion = left, position = new Vector2(-2f, 0f), timeScale = CrouchMovePlaybackSpeed },
-                    new ChildMotion { motion = right, position = new Vector2(2f, 0f), timeScale = CrouchMovePlaybackSpeed }
+                    new ChildMotion { motion = walk, position = new Vector2(0f, 2f), timeScale = CrouchForwardPlaybackSpeed, cycleOffset = 0.30f },
+                    new ChildMotion { motion = back, position = new Vector2(0f, -2f), timeScale = CrouchBackPlaybackSpeed, cycleOffset = 0.77f },
+                    new ChildMotion { motion = left, position = new Vector2(-2f, 0f), timeScale = CrouchLeftPlaybackSpeed, cycleOffset = 0.81f },
+                    new ChildMotion { motion = right, position = new Vector2(2f, 0f), timeScale = CrouchRightPlaybackSpeed, cycleOffset = 0.72f }
                 };
                 crouch.speed = 1f;
                 crouch.writeDefaultValues = true;
@@ -114,7 +124,7 @@ namespace Core.Character.Animation.EditorTools
 
                 AnimatorStateTransition toFlight = crouch.AddTransition(flight);
                 toFlight.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
-                ConfigureTransition(toFlight, 0f);
+                ConfigureTransition(toFlight, 0.15f);
 
                 AnimatorStateTransition airborne = crouch.AddTransition(locomotion);
                 airborne.AddCondition(AnimatorConditionMode.IfNot, 0f, "Grounded");
@@ -236,6 +246,12 @@ namespace Core.Character.Animation.EditorTools
                     return clip;
             }
             return null;
+        }
+
+        private static void EnsureFloat(EditorAnimatorController controller, string name)
+        {
+            if (!Array.Exists(controller.parameters, parameter => parameter.name == name))
+                controller.AddParameter(name, AnimatorControllerParameterType.Float);
         }
 
         private static void EnsureInt(EditorAnimatorController controller, string name)

@@ -16,6 +16,15 @@ public class ThirdPersonMode : ICameraMode
     private Core.Character.Controllers.BallCharacterController _characterController;
     private float _currentFollowSmoothTime;
 
+    // Поворот от A/D копится шагами физики (50 Гц). Камера проходит тот же угол,
+    // но плавно: иначе на части кадров она стояла, на остальных прыгала.
+    private const float SteeringSmoothTime = 0.06f;
+    private const float ReturnSmoothTime = 0.12f;
+    private const float ReturnStopTime = 0.1f;
+    private float _steeringBacklog;   // сколько градусов от A/D камера ещё не прошла
+    private float _steeringVelocity;
+    private float _returnVelocity;
+
     public void Enter(CameraContext context)
     {
         
@@ -23,6 +32,7 @@ public class ThirdPersonMode : ICameraMode
         ctx = context;
 
         settings = ctx.Settings.thirdPersonSettings;
+        _steeringBacklog = _steeringVelocity = _returnVelocity = 0f;
         _currentFollowSmoothTime = Mathf.Max(0.001f, settings.SmoothTime);
         cachedAutoLookPivot = ctx.AutoLook;
         cachedHeadPivot = ctx.HeadPivot;
@@ -116,6 +126,10 @@ public class ThirdPersonMode : ICameraMode
 
     private void HandleAutoLookReturn(float dt)
     {
+        // На паузе SmoothDamp с нулевым шагом времени портит скорость (NaN).
+        if (dt <= 0f)
+            return;
+
         if (cachedAutoLookPivot is null ||
             cachedHeadPivot is null ||
             debugTargetSphere is null ||
@@ -135,12 +149,8 @@ public class ThirdPersonMode : ICameraMode
             desktopDevice.ResetPitchReturn();
 
             // A/D поворачивает базу взгляда, а локальный yaw мыши остаётся
-            // относительным доруливанием и потому не сбрасывает поворот персонажа.
-            if (Mathf.Abs(steeringLookYaw) > 0.0001f)
-            {
-                cachedAutoLookPivot.rotation =
-                    Quaternion.AngleAxis(steeringLookYaw, Vector3.up) * cachedAutoLookPivot.rotation;
-            }
+            // относительным доруливанием и не сбрасывает поворот персонажа.
+            FollowSteering(steeringLookYaw, dt);
 
             var targetForward = _device.OrientalRotation * ctx.AutoLook.forward;
             targetForward.y = 0;
@@ -162,6 +172,7 @@ public class ThirdPersonMode : ICameraMode
              (!_characterController.IsGrounded && !_characterController.IsFlying)))
         {
             desktopDevice.ResetPitchReturn();
+            FollowSteering(steeringLookYaw, dt);
             return;
         }
 
@@ -177,7 +188,8 @@ public class ThirdPersonMode : ICameraMode
         // 1) Берём forward направления движения (из сферы)
         Vector3 movementForward = GetForwardFromDebugSphere(
             cachedAutoLookPivot.position,
-            debugTargetSphere.transform.position
+            debugTargetSphere.transform.position,
+            ctx.Target.position
         );
 
         movementPivotController.SetMovementForward(movementForward);
@@ -206,26 +218,62 @@ public class ThirdPersonMode : ICameraMode
 
         currentForward.Normalize();
 
-        // 5) Deadzone по углу чтобы не было вечной дрожи
-        float angle = Vector3.Angle(currentForward, correctedTargetForward);
-        if (angle < settings.MinAngleToRotate)
-            return;
+        // 5) Скорость поворота от A/D передаём автоповороту, чтобы не было толчка.
+        _returnVelocity += _steeringVelocity;
+        _steeringVelocity = 0f;
 
-        // 6) Плавный поворот
-        Vector3 newForward = Vector3.RotateTowards(
-            currentForward,
-            correctedTargetForward,
-            settings.ReturnSpeed * dt,
-            0f
-        );
+        // 6) Плавный разгон и остановка вместо постоянной скорости с мёртвой зоной:
+        // на медленном повороте та чередовала «стоим» и «догоняем».
+        float angle = Vector3.SignedAngle(currentForward, correctedTargetForward, Vector3.up);
+        float step = Mathf.SmoothDamp(
+            0f, angle, ref _returnVelocity, ReturnSmoothTime, settings.ReturnSpeed * Mathf.Rad2Deg, dt);
+        RotateAutoLook(step);
 
-        cachedAutoLookPivot.rotation = Quaternion.LookRotation(newForward, Vector3.up);
+        // 7) Запоминаем, какая часть оставшегося угла пришла от A/D: если игрок
+        // тронет мышь, корпус не отскочит к отставшему взгляду.
+        float left = angle - step;
+        _steeringBacklog = _characterController != null && _characterController.IsFlying
+            ? 0f
+            : Mathf.Clamp(_steeringBacklog + steeringLookYaw - step, Mathf.Min(0f, left), Mathf.Max(0f, left));
+        _characterController?.ReportSteeringLookLag(_steeringBacklog);
     }
 
-    private Vector3 GetForwardFromDebugSphere(Vector3 pivotWorldPos, Vector3 debugSphereWorldPos)
+    /// <summary>Автоповорот отключён: камера проходит только поворот от A/D.</summary>
+    private void FollowSteering(float steeringLookYaw, float dt)
     {
-        Vector3 dir = debugSphereWorldPos - pivotWorldPos;
-        dir.y = 0f;
+        // Остаток автоповорота докатывается, а не замирает посреди движения.
+        _returnVelocity *= Mathf.Exp(-dt / ReturnStopTime);
+
+        _steeringBacklog += steeringLookYaw;
+        float step = Mathf.SmoothDamp(
+            0f, _steeringBacklog, ref _steeringVelocity, SteeringSmoothTime,
+            settings.ReturnSpeed * Mathf.Rad2Deg, dt);
+        _steeringBacklog -= step;
+
+        RotateAutoLook(step + _returnVelocity * dt);
+        _characterController?.ReportSteeringLookLag(_steeringBacklog);
+    }
+
+    private void RotateAutoLook(float yaw)
+    {
+        if (Mathf.Abs(yaw) > 0.00001f)
+            cachedAutoLookPivot.rotation = Quaternion.AngleAxis(yaw, Vector3.up) * cachedAutoLookPivot.rotation;
+    }
+
+    private Vector3 GetForwardFromDebugSphere(
+        Vector3 pivotWorldPos, Vector3 debugSphereWorldPos, Vector3 targetWorldPos)
+    {
+        Vector3 ahead = debugSphereWorldPos - targetWorldPos;
+        ahead.y = 0f;
+        Vector3 lag = targetWorldPos - pivotWorldPos;
+        lag.y = 0f;
+        // Камера отстаёт от персонажа. При движении назад и крутом развороте она
+        // оказывается впереди него, и направление переворачивалось бы на 180°.
+        float along = Vector3.Dot(lag, ahead.normalized);
+        if (along < 0f)
+            lag -= ahead.normalized * along;
+
+        Vector3 dir = lag + ahead;
 
         if (dir.sqrMagnitude < settings.MinDistanceToUseTarget * settings.MinDistanceToUseTarget)
         {

@@ -170,7 +170,7 @@ MonoBehaviour:
   _jumpVerticalThreshold: 0.5
   _speedSmooth: 12
   _verticalSmooth: 12
-  _crouchIdleEntryDuration: 0.5
+  _crouchIdleEntryDuration: 0
   _useRaycastGrounded: 1
   _groundMask:
     serializedVersion: 2

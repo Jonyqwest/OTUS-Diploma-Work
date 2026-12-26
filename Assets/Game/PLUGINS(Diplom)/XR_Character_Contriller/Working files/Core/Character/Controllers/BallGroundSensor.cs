@@ -1,8 +1,11 @@
 using UnityEngine;
 
+// Раньше InputRouter.FixedUpdate: логика персонажа читает уже сведённые контакты.
+[DefaultExecutionOrder(-50)]
 public class BallGroundSensor : MonoBehaviour
 {
     GroundModule ground;
+    Rigidbody body;
 
     [Header("Bump Sensors")]
     public Transform frontSensor;
@@ -43,6 +46,16 @@ public class BallGroundSensor : MonoBehaviour
         // Настраиваем
         bump.sensorType = type;
         bump.ground = ground;
+    }
+
+    void Awake()
+    {
+        body = GetComponent<Rigidbody>();
+    }
+
+    void FixedUpdate()
+    {
+        ground?.ResolveContacts(Time.fixedDeltaTime, body != null && body.IsSleeping());
     }
 
     void OnCollisionEnter(Collision collision)

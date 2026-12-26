@@ -92,8 +92,40 @@ namespace Core.Character.Controllers
             return yaw;
         }
 
+        // Камера проходит поворот от A/D плавно, поэтому взгляд в интенте немного
+        // отстаёт от курса. Помним отставание на момент, когда взгляд был прочитан.
+        private float _steeringLookTotal;
+        private float _steeringLookApplied;
+        private float _steeringLookAppliedAtRead;
+        private int _steeringLagFrame = -10;
+
+        /// <summary>Камера сообщает, какую часть поворота от A/D она ещё не прошла.</summary>
+        public void ReportSteeringLookLag(float lag)
+        {
+            // Взгляд читается в Update, то есть до этого вызова в LateUpdate:
+            // ближайший шаг физики увидит камеру в прошлом положении.
+            bool wasReporting = Time.frameCount - _steeringLagFrame <= 1;
+            float applied = _steeringLookTotal - _pendingSteeringLookYaw - lag;
+            _steeringLookAppliedAtRead = wasReporting ? _steeringLookApplied : applied;
+            _steeringLookApplied = applied;
+            _steeringLagFrame = Time.frameCount;
+        }
+
+        private Vector3 AddMissingSteering(Vector3 viewDirection)
+        {
+            // Камера не сообщает отставание (VR, первое лицо) — взгляд уже точный.
+            if (Time.frameCount - _steeringLagFrame > 1)
+                return viewDirection;
+            return Quaternion.AngleAxis(
+                _steeringLookTotal - _steeringLookAppliedAtRead, Vector3.up) * viewDirection;
+        }
+
         /// <summary>Добавляет поворот базы взгляда от A/D, как в рулевой модели бега.</summary>
-        public void AddSteeringLookYaw(float yaw) => _pendingSteeringLookYaw += yaw;
+        public void AddSteeringLookYaw(float yaw)
+        {
+            _pendingSteeringLookYaw += yaw;
+            _steeringLookTotal += yaw;
+        }
         [Tooltip("От первого лица — классический FPS-контрол (стрейфы A/D, силы в пространстве взгляда), без рулевой модели.")]
         public bool IsFirstPerson;
         [Tooltip("Активен ли сейчас режим ходьбы (C). Камера использует это, чтобы не доворачивать взгляд.")]
@@ -112,6 +144,9 @@ namespace Core.Character.Controllers
 
         public bool IsGrounded => _groundMod != null && _groundMod.IsGrounded;
         public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
+        /// <summary>Полёт запрошен в воздухе и включится на вершине прыжка.</summary>
+        public bool IsFlightPending => _flyControll != null && _flyControll.FlightRequested &&
+                                       !IsFlying && !IsGrounded && JumpPhase != JumpPhase.Grounded;
         public bool IsDiving => _flyControll != null && _flyControll.IsDiving;
         public bool IsFlightBraking => IsFlying && _flyControll != null && _flyControll.IsBraking;
         public float FlightBankAngle => _flyControll != null ? _flyControll.FlightBankAngle : 0f;
@@ -122,6 +157,7 @@ namespace Core.Character.Controllers
         // Учитываем его только в пороге выбора анимации, физику не меняя.
         public Core.Character.Animation.AnimationLocomotionMode LocomotionMode =>
             CurrentState == CharacterState.Dart &&
+            JumpPhase == JumpPhase.Grounded && // замах прыжка не перебиваем приседом
             _speed.SpeedHorMagnitude <= _walkSpeed * Mathf.Sqrt(2f)
                 ? Core.Character.Animation.AnimationLocomotionMode.CrouchMove
                 : Core.Character.Animation.AnimationLocomotionMode.Automatic;
@@ -470,7 +506,7 @@ namespace Core.Character.Controllers
             if (viewDirection.sqrMagnitude < 0.0001f)
                 viewDirection = Orientation;
             else
-                viewDirection.Normalize();
+                viewDirection = AddMissingSteering(viewDirection.normalized);
 
             if (!_hasLastViewDirection)
                 Orientation = viewDirection;
@@ -568,11 +604,11 @@ namespace Core.Character.Controllers
                 // На W + A/D прежняя схема стабильнее и не даёт двойного сглаживания.
                 if (!intent.freeLook && hasSteeringInput && !hasForwardInput)
                 {
-                    _pendingSteeringLookYaw += Vector3.SignedAngle(
+                    AddSteeringLookYaw(Vector3.SignedAngle(
                         orientationBeforeSteering,
                         Orientation,
                         Vector3.up
-                    );
+                    ));
                 }
             }
 

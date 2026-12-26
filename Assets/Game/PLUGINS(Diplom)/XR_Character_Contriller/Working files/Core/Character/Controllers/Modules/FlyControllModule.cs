@@ -13,6 +13,12 @@ public class FlyControllModule : IControllModule
     public bool FlightRequested => _flightRequested;
     public bool IsDiving { get; private set; }
     public bool IsBraking => _flightState != null && _flightState.IsBraking;
+    /// <summary>
+    /// Столкновение с землёй завершает полёт раньше, чем обрабатывается
+    /// приземление: без этой отметки кувырок после пикирования не включался.
+    /// </summary>
+    public bool WasDivingAtImpact => Time.time - _diveExitTime < 0.1f;
+    private float _diveExitTime = -10f;
     public float FlightBankAngle { get; private set; }
 
     public FlyControllModule(BallCharacterController controller) => Controller = controller;
@@ -63,6 +69,8 @@ public class FlyControllModule : IControllModule
             ? BallCharacterController.CharacterState.Grounded
             : BallCharacterController.CharacterState.Jumping;
         ResetTransient();
+        if (IsDiving)
+            _diveExitTime = Time.time;
         IsDiving = false;
         FlightBankAngle = 0f;
         Controller.Orientation.y = 0f;

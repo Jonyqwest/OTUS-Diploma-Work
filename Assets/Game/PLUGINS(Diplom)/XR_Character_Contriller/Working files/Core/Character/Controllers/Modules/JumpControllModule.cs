@@ -35,7 +35,9 @@ public class JumpControllModule : IControllModule
         Controller.GroundMod.Tick();
         Controller.FlyControll.TickCooldown(dt);
 
-        if (Controller.GroundMod.State.justLanded)
+        // Касание земли во время замаха — не приземление: иначе оно
+        // отменяло уже принятый прыжок и нажатие пропадало.
+        if (Controller.GroundMod.State.justLanded && !_jumpModule.IsImpulsePending)
             HandleLanding();
 
         if (intent.JumpPressedDequeue())
@@ -60,7 +62,12 @@ public class JumpControllModule : IControllModule
             // обязан отработать на максимум до включения планирования.
             intent.jumpHeld = true;
             if (!Controller.GroundMod.IsGrounded && Controller.Rigidbody.linearVelocity.y <= 0f)
+            {
+                // Прыжок с разбега закончился полётом: мягкая посадка после него
+                // не должна превращаться в кувырок этого прыжка.
+                _currentJumpProfile = null;
                 Controller.FlyControll.Enter(intent.viewDirection);
+            }
         }
 
         // Доруливание в прыжке идёт относительно взгляда (LookPivot),
@@ -72,6 +79,7 @@ public class JumpControllModule : IControllModule
 
         if (Controller.CurrentState != BallCharacterController.CharacterState.Flight)
         {
+            bool impulsePending = _jumpModule.IsImpulsePending;
             _jumpModule.Tick(
                 intent,
                 dt,
@@ -80,6 +88,8 @@ public class JumpControllModule : IControllModule
                 Controller.Runtime.characterConfig.airSteeringAuthority,
                 Controller.Runtime.characterConfig.airControl
             );
+            if (impulsePending && !_jumpModule.IsImpulsePending)
+                Controller.GroundMod.NotifyJumped();
         }
     }
 
@@ -87,7 +97,7 @@ public class JumpControllModule : IControllModule
     {
         // Определяем тип до Exit: он сбрасывает полёт, пикирование и профиль
         // текущего движения. Дальше событие несёт уже готовое решение.
-        LandingKind landingKind = Controller.IsDiving
+        LandingKind landingKind = Controller.IsDiving || Controller.FlyControll.WasDivingAtImpact
             ? LandingKind.DartDive
             : !Controller.IsFlying &&
               _currentJumpProfile == Controller.Runtime.jumpHorizontalProfile
@@ -96,12 +106,13 @@ public class JumpControllModule : IControllModule
 
         _jumpModule.OnGrounded();
         _jumpCount = 0;
+        // Иначе каждое следующее касание считалось приземлением JumpOver.
+        _currentJumpProfile = null;
         Controller.FlyControll.ResetTransient();
 
         if (Controller.CurrentState == BallCharacterController.CharacterState.Flight)
             Controller.FlyControll.Exit();
 
-        Debug.Log($"[Jump] Landed kind={landingKind} posY={Controller.Rigidbody.position.y:F2} vy={Controller.Rigidbody.linearVelocity.y:F2}");
         Controller.NotifyJumpEnded(landingKind);
     }
 

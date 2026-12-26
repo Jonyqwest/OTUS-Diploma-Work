@@ -17,6 +17,8 @@ namespace Core.Character.Animation.EditorTools
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
 
+        private const string SessionKey = "HaraSoccerTacklePreparedV3";
+
         private static readonly ClipSpec[] Clips =
         {
             new ClipSpec("SoccerTackleStaet(noModel).fbx", "SoccerTackleStart.anim", "SlideStart", false),
@@ -26,7 +28,19 @@ namespace Core.Character.Animation.EditorTools
 
         static PrepareSoccerTackle()
         {
-            EditorApplication.delayCall += Prepare;
+            EditorApplication.delayCall += PrepareOnce;
+        }
+
+        // Раз за сессию, как остальные Prepare*-скрипты. Раньше контроллер
+        // перезаписывался при каждом входе в Play Mode, прямо во время игры.
+        private static void PrepareOnce()
+        {
+            if (SessionState.GetBool(SessionKey, false) ||
+                EditorApplication.isPlayingOrWillChangePlaymode)
+                return;
+
+            SessionState.SetBool(SessionKey, true);
+            Prepare();
         }
 
         [MenuItem("Tools/Animation/Prepare Soccer Tackle")]
@@ -76,20 +90,20 @@ namespace Core.Character.Animation.EditorTools
 
                     AnimatorStateTransition enter = stateMachine.AddAnyStateTransition(start);
                     enter.AddCondition(AnimatorConditionMode.If, 0f, "SlideStart");
-                    ConfigureTransition(enter, false, 0f);
+                    ConfigureTransition(enter, false, 0f, 0.08f);
                     enter.canTransitionToSelf = false;
 
-                    ConfigureTransition(start.AddTransition(hold), true, 1f, 0.08f);
+                    ConfigureTransition(start.AddTransition(hold), true, 0.85f, 0.15f);
 
                     AnimatorStateTransition finish = hold.AddTransition(end);
                     finish.AddCondition(AnimatorConditionMode.If, 0f, "SlideEnd");
-                    ConfigureTransition(finish, false, 0f, 0.12f);
+                    ConfigureTransition(finish, false, 0f, 0.25f);
 
-                    ConfigureTransition(end.AddTransition(locomotion), true, 1f, 0.08f);
+                    ConfigureTransition(end.AddTransition(locomotion), true, 0.85f, 0.2f);
 
                     AnimatorStateTransition cancel = stateMachine.AddAnyStateTransition(locomotion);
                     cancel.AddCondition(AnimatorConditionMode.If, 0f, "SlideCancel");
-                    ConfigureTransition(cancel, false, 0f);
+                    ConfigureTransition(cancel, false, 0f, 0.16f);
                     cancel.canTransitionToSelf = false;
                 }
 
@@ -169,6 +183,9 @@ namespace Core.Character.Animation.EditorTools
             settings.keepOriginalOrientation = false;
             settings.orientationOffsetY = spec.StateName == "SlideHold" || spec.StateName == "SlideEnd" ? 90f : 0f;
             settings.loopTime = spec.Loop;
+            // Удержание — три кадра с разными краями: без сведения цикла тело
+            // дёргалось на стыке каждые 0.1 с.
+            settings.loopBlend = spec.Loop;
             AnimationUtility.SetAnimationClipSettings(copy, settings);
             CenterHorizontalRoot(copy);
             EditorUtility.SetDirty(copy);

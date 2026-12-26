@@ -4,6 +4,9 @@ using UnityEngine;
 
 namespace Core.Character.Animation
 {
+    // После поворота и переноса модели (-50/-40), но в том же Update: параметры
+    // попадают в Animator в этом же кадре, а не в следующем, как из LateUpdate.
+    [DefaultExecutionOrder(100)]
     public class AvatarAnimationBridge : MonoBehaviour
     {
         [Header("Animator")]
@@ -13,11 +16,40 @@ namespace Core.Character.Animation
         [SerializeField] private MonoBehaviour _stateSourceBehaviour;
 
         [Header("Locomotion Blend")]
-        [SerializeField] private float _runAnimRadius = 6f;
-        [Tooltip("Реальная скорость, при которой анимация ходьбы играет на полную (должна совпадать с maxWalkSpeed конфига).")]
-        [SerializeField] private float _walkAnimFullSpeed = 6f;
-        [Tooltip("Реальная скорость, при которой анимация бега играет на полную. Выше — бег без дальнейшего переключения.")]
-        [SerializeField] private float _runAnimFullSpeed = 12f;
+        [Tooltip("Скорость клипов при темпе 1, м/с: с ней стопа в опоре движется относительно корпуса. " +
+                 "Это свойство анимаций, а не настройка персонажа: по нему подбираются смесь и темп шага.")]
+        [SerializeField] private GaitClip _walkClip = new GaitClip(1.8f, 0.9f);
+        [SerializeField] private GaitClip _runClip = new GaitClip(9.8f, 0.625f);
+        [SerializeField] private GaitClip _backSlowClip = new GaitClip(1.8f, 1.8f);
+        [SerializeField] private GaitClip _backFastClip = new GaitClip(3.6f, 0.9f);
+        [Tooltip("Общая скорость клипов пригибания: PrepareCrouchLocomotion выравнивает их через timeScale.")]
+        [SerializeField] private float _crouchClipSpeed = 3.5f;
+        [Tooltip("Пределы темпа шага: вне их ноги выглядят замедленными или мельтешат.")]
+        [SerializeField] private Vector2 _playbackRateLimits = new Vector2(0.6f, 1.8f);
+        [Tooltip("Скорость поворота корпуса, при которой наклон в вираж максимален, градусов/сек.")]
+        [SerializeField] private float _leanFullTurnRate = 180f;
+        [Tooltip("Доля клипов виража (Run/Walk L/R) при максимальном наклоне.")]
+        [SerializeField, Range(0f, 1f)] private float _maxLean = 0.6f;
+        [SerializeField] private float _leanSmooth = 6f;
+
+        // Метки blend tree Locomotion/CrouchBlend.
+        private const float WalkMark = 2f;
+        private const float RunMark = 6f;
+        private const float IdleClipDuration = 1.133f;
+
+        [Serializable]
+        private struct GaitClip
+        {
+            public float Speed;
+            public float Duration;
+            public float Stride => Speed * Duration;
+
+            public GaitClip(float speed, float duration)
+            {
+                Speed = speed;
+                Duration = duration;
+            }
+        }
 
         [Header("Motion")]
         [SerializeField] private bool _autoDetectJumpLand = true;
@@ -44,6 +76,10 @@ namespace Core.Character.Animation
         [SerializeField] private float _maxHeadYaw = 35f;
         [SerializeField] private float _orientationSmooth = 12f;
 
+        [Header("Debug")]
+        [Tooltip("Писать состояния аниматора в консоль. Логи каждый кадр сами вызывают рывки в редакторе.")]
+        [SerializeField] private bool _logStates;
+
         public event Action<AnimationEventType> EventRaised;
         
         public float Speed { get; private set; }
@@ -60,8 +96,41 @@ namespace Core.Character.Animation
         
         private IAnimationStateSource _stateSource;
         private Vector3 _lastPosition;
-        private float _moveX;
-        private float _moveZ;
+        private Vector2 _planarVelocity;
+        // Предел скорости изменения точки смеси. Физика может сменить скорость за
+        // один шаг (12 → 3 м/с при пригибании), поза за один кадр — нет.
+        private const float GaitBlendRate = 18f;
+        private const float CrouchBlendRate = 12f;
+        // Поворот на месте: скорость вращения, при которой шаг полный, и доля
+        // шага ходьбы. Без него тело вращалось на приклеенных к полу ступнях.
+        private const float TurnStepFullRate = 60f;
+        private const float TurnStepAmount = 0.6f;
+        private const float TurnStepSmooth = 8f;
+        private float _turnStep;
+        private const float PlaybackRateChange = 8f;
+        // Длина цикла клипов Fly_idle и Fly_normalA, сек.
+        private const float WingCycleDuration = 0.8333f;
+        // Взмах по нажатию: крылья бьют чаще обычного полёта.
+        private const float WingFlapDuration = 0.4f;
+        private const float WingFlapRate = 1.5f;
+        // В этой фазе крылья подняты: удар вниз приходится на первые 0.1 с.
+        private const float WingFlapPhase = 0.6f;
+        // Столкновение завершает полёт на шаг физики раньше, чем приходит событие
+        // приземления: без паузы тело вставало на ноги вместо кувырка.
+        private const float FlightExitDelay = 0.05f;
+        private float _wingFlapUntil = -1f;
+        private float _flyingUntil = -1f;
+        private float _divingUntil = -1f;
+        private bool _hasWingFlap;
+        private float _wingPhase;
+        private bool _hasWingPhase;
+        private float _playbackRate = 1f;
+        private Vector2 _gaitBlend;
+        private Vector2 _crouchBlend;
+        private bool _hasCrouchBlend;
+        private float _lean;
+        private float _lastYaw;
+        private bool _hasPlaybackRate;
         private bool _initialized;
         private bool _prevGrounded = true;
         private bool? _externalGrounded;
@@ -98,6 +167,9 @@ namespace Core.Character.Animation
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int MoveXHash = Animator.StringToHash("MoveX");
         private static readonly int MoveZHash = Animator.StringToHash("MoveZ");
+        private static readonly int WingPhaseHash = Animator.StringToHash("WingPhase");
+        private static readonly int CrouchXHash = Animator.StringToHash("CrouchX");
+        private static readonly int CrouchZHash = Animator.StringToHash("CrouchZ");
         private static readonly int VerticalSpeedHash = Animator.StringToHash("VerticalSpeed");
         private static readonly int GroundedHash = Animator.StringToHash("Grounded");
         private static readonly int IsFlyingHash = Animator.StringToHash("IsFlying");
@@ -109,11 +181,21 @@ namespace Core.Character.Animation
         private static readonly int ActionIdHash = Animator.StringToHash("ActionId");
         private static readonly int ActionHash = Animator.StringToHash("Action");
         private static readonly int JumpPhaseHash = Animator.StringToHash("JumpPhase");
-        private static readonly int JumpStartStateHash = Animator.StringToHash("Base Layer.JumpStart");
+        private static readonly int PlaybackRateHash = Animator.StringToHash("LocomotionRate");
+        private static readonly int[] AirStates = StateHashes(
+            "JumpStart", "JumpAir", "JumpOverStart", "JumpOverAir",
+            "Flight", "FlightNormal", "FlightSpeedup", "FlightBraking", "WingFlap", "DartDive");
+        // Состояния, из которых в контроллере есть переход JumpOverEnd.
+        private static readonly int[] RollLandingStates = StateHashes(
+            "JumpOverStart", "JumpOverAir", "Flight", "DartDive");
+        private static readonly int[] SlideStates = StateHashes("SlideStart", "SlideHold", "SlideEnd");
         private static readonly int SlideStartTriggerHash = Animator.StringToHash("SlideStart");
         private static readonly int SlideEndTriggerHash = Animator.StringToHash("SlideEnd");
         private static readonly int SlideCancelTriggerHash = Animator.StringToHash("SlideCancel");
-        private static readonly int WingFlapTriggerHash = Animator.StringToHash("WingFlap");
+        private static readonly int WingFlapActiveHash = Animator.StringToHash("WingFlapActive");
+        // Состояния, где крылья уже машут по общей фазе.
+        private static readonly int[] FlappingStates = StateHashes(
+            "JumpAir", "Flight", "FlightBraking", "WingFlap");
         private static readonly int JumpOverStartTriggerHash = Animator.StringToHash("JumpOverStart");
         private static readonly int JumpOverEndTriggerHash = Animator.StringToHash("JumpOverEnd");
         private static readonly int SlipStartTriggerHash = Animator.StringToHash("SlipStart");
@@ -264,13 +346,19 @@ namespace Core.Character.Animation
                         break;
                     _lastJumpTime = Time.time;
                     _jumpDebugUntil = Time.time + 1f;
-                    if (_animator != null)
-                        _animator.Play(JumpStartStateHash, 0, 0f);
+                    ResetGroundTriggers();
+                    // Крылья прыжка с места не видны ещё 0.25 с: после отрыва они
+                    // должны начинать с удара вниз, как в начале клипа.
+                    if (!IsInState(AirStates))
+                        _wingPhase = Mathf.Repeat(-0.25f / WingCycleDuration, 1f);
+                    if (_animator != null && _hasJump)
+                        _animator.SetTrigger(JumpHash);
                     break;
                 case AnimationEventType.Land:
-                    if (_animator != null && _hasLand)
+                    // Из наземных состояний переход Land не срабатывает, и триггер
+                    // остаётся взведённым: следующий прыжок обрывался на первом кадре.
+                    if (_animator != null && _hasLand && IsInState(AirStates))
                         _animator.SetTrigger(LandHash);
-                    Debug.Log($"[Anim] Land trigger (hasLand={_hasLand})");
                     break;
                 case AnimationEventType.Action:
                     if (_animator != null)
@@ -286,7 +374,7 @@ namespace Core.Character.Animation
             EventRaised?.Invoke(type);
         }
 
-        private void LateUpdate()
+        private void Update()
         {
             if (!_initialized)
             {
@@ -310,7 +398,7 @@ namespace Core.Character.Animation
                 Vector3 worldVelocity = controller.Rigidbody.linearVelocity;
                 rawSpeed = new Vector3(worldVelocity.x, 0f, worldVelocity.z).magnitude;
                 rawVertical = worldVelocity.y;
-                localVelocity = MotionTransform.InverseTransformDirection(worldVelocity);
+                localVelocity = Quaternion.Inverse(MotionTransform.rotation) * worldVelocity;
 
                 // Назад в полёте означает взмахи на малой скорости, даже если
                 // физический планер ещё продолжает терять набранный ход.
@@ -324,7 +412,7 @@ namespace Core.Character.Animation
                 Vector3 delta = MotionTransform.position - _lastPosition;
                 rawSpeed = new Vector3(delta.x, 0f, delta.z).magnitude / dt;
                 rawVertical = delta.y / dt;
-                localVelocity = MotionTransform.InverseTransformDirection(delta / dt);
+                localVelocity = Quaternion.Inverse(MotionTransform.rotation) * (delta / dt);
             }
 
             _lastPosition = MotionTransform.position;
@@ -351,8 +439,14 @@ namespace Core.Character.Animation
             IsGrounded = grounded;
 
             ApplyAnimator(localVelocity, dt);
-            ApplyUpperBodyOrientation(dt);
-            LogJumpState();
+            if (_logStates)
+                LogJumpState();
+        }
+
+        // Кости правим после того, как Animator записал позу этого кадра.
+        private void LateUpdate()
+        {
+            ApplyUpperBodyOrientation(Mathf.Max(Time.deltaTime, 0.0001f));
         }
 
         private void LogJumpState()
@@ -371,8 +465,7 @@ namespace Core.Character.Animation
 
         private void ApplyUpperBodyOrientation(float dt)
         {
-            if (!_upperBodyOrientation || !(_stateSource is Controllers.BallCharacterController controller) ||
-                controller.IsSliding)
+            if (!_upperBodyOrientation || !(_stateSource is Controllers.BallCharacterController controller))
                 return;
 
             Vector3 targetDirection = controller.Orientation;
@@ -385,6 +478,9 @@ namespace Core.Character.Animation
                 targetDirection.normalized,
                 Vector3.up
             );
+            // Лёжа корпус не доворачиваем, но и убираем доворот плавно, а не скачком.
+            if (controller.IsSliding || controller.IsSlipping)
+                targetYaw = 0f;
 
             float targetBodyYaw = Mathf.Clamp(
                 targetYaw * 0.65f,
@@ -444,55 +540,62 @@ namespace Core.Character.Animation
 
             bool holdCrouchIdle = mode == AnimationLocomotionMode.CrouchMove &&
                                   Time.time < _crouchIdleUntil;
-            Vector3 targetMove = holdCrouchIdle ? Vector3.zero : localVelocity;
-            if (!holdCrouchIdle && _stateSource != null &&
-                _stateSource.TryGetLocomotionDirection(out Vector3 worldDir))
+            // Одно сглаживание на все параметры походки. Направление и величина —
+            // из реальной скорости тела, а не из ввода: ноги идут туда же, куда шар.
+            Vector2 targetVelocity = holdCrouchIdle
+                ? Vector2.zero
+                : new Vector2(localVelocity.x, localVelocity.z);
+            _planarVelocity = Vector2.Lerp(
+                _planarVelocity, targetVelocity, 1f - Mathf.Exp(-_speedSmooth * dt));
+
+            // Обе смеси считаем всегда: при переходе между бегом и пригибанием
+            // уходящая поза должна оставаться собой.
+            Vector2 crouchTarget = ResolveCrouch(_planarVelocity, out float crouchRate);
+            Vector2 gaitTarget = ResolveGait(_planarVelocity, dt, out float gaitRate);
+            _crouchBlend = Vector2.MoveTowards(_crouchBlend, crouchTarget, CrouchBlendRate * dt);
+            _gaitBlend = Vector2.MoveTowards(_gaitBlend, gaitTarget, GaitBlendRate * dt);
+
+            bool crouchMove = mode == AnimationLocomotionMode.CrouchMove;
+            _playbackRate = Mathf.MoveTowards(
+                _playbackRate, crouchMove ? crouchRate : gaitRate, PlaybackRateChange * dt);
+            bool flapping = Time.time < _wingFlapUntil;
+            if (_hasWingFlap)
+                _animator.SetBool(WingFlapActiveHash, flapping);
+            _wingPhase = Mathf.Repeat(
+                _wingPhase + dt * (flapping ? WingFlapRate : 1f) / WingCycleDuration, 1f);
+            if (_hasWingPhase)
+                _animator.SetFloat(WingPhaseHash, _wingPhase);
+            // Старый контроллер без CrouchX/CrouchZ: смеси делят MoveX/MoveZ.
+            Vector2 move = crouchMove && !_hasCrouchBlend ? _crouchBlend : _gaitBlend;
+            if (_hasCrouchBlend)
             {
-                Vector3 localDir = MotionTransform.InverseTransformDirection(worldDir);
-                localDir.y = 0f;
-                if (localDir.sqrMagnitude > 0.0001f)
-                {
-                    // Маппинг реальной скорости в пространство blend-tree (ходьба на
-                    // метке 2, бег на метке _runAnimRadius): переключение ходьба→бег
-                    // привязано к конфигу, а не зашито на 2/6 м/с.
-                    float walkPos = 2f;
-                    float mappedSpeed;
-                    if (Speed <= _walkAnimFullSpeed)
-                    {
-                        mappedSpeed = Speed * (walkPos / Mathf.Max(0.01f, _walkAnimFullSpeed));
-                    }
-                    else
-                    {
-                        float runRange = Mathf.Max(0.01f, _runAnimFullSpeed - _walkAnimFullSpeed);
-                        mappedSpeed = walkPos +
-                            (Speed - _walkAnimFullSpeed) * (_runAnimRadius - walkPos) / runRange;
-                    }
-
-                    float maxRadius = mode == AnimationLocomotionMode.CrouchMove
-                        ? walkPos
-                        : _runAnimRadius;
-                    float magnitude = Mathf.Clamp(mappedSpeed, 0f, maxRadius);
-                    targetMove = localDir.normalized * magnitude;
-                }
+                _animator.SetFloat(CrouchXHash, _crouchBlend.x);
+                _animator.SetFloat(CrouchZHash, _crouchBlend.y);
             }
-
-            float smooth = 1f - Mathf.Exp(-_speedSmooth * dt);
-            _moveX = Mathf.Lerp(_moveX, targetMove.x, smooth);
-            _moveZ = Mathf.Lerp(_moveZ, targetMove.z, smooth);
 
             if (_hasSpeed)
                 _animator.SetFloat(SpeedHash, Speed);
             if (_hasMoveX)
-                _animator.SetFloat(MoveXHash, _moveX);
+                _animator.SetFloat(MoveXHash, move.x);
             if (_hasMoveZ)
-                _animator.SetFloat(MoveZHash, _moveZ);
+                _animator.SetFloat(MoveZHash, move.y);
+            if (_hasPlaybackRate)
+                _animator.SetFloat(PlaybackRateHash, _playbackRate);
 
             if (_hasVerticalSpeed)
                 _animator.SetFloat(VerticalSpeedHash, VerticalSpeed);
             if (_hasGrounded)
                 _animator.SetBool(GroundedHash, IsGrounded);
             if (_hasFlying)
-                _animator.SetBool(IsFlyingHash, IsFlying);
+            {
+                // Полёт запрошен, но физика ждёт вершину прыжка. Поза начинает
+                // переход сразу, иначе тело успевает уйти в нырок вниз головой.
+                bool pending = _stateSource is Controllers.BallCharacterController pendingController &&
+                               pendingController.IsFlightPending;
+                if (IsFlying || pending)
+                    _flyingUntil = Time.time + FlightExitDelay;
+                _animator.SetBool(IsFlyingHash, Time.time < _flyingUntil);
+            }
             if (_hasFlightBraking)
             {
                 bool flightBraking = _stateSource is Controllers.BallCharacterController controller &&
@@ -503,7 +606,9 @@ namespace Core.Character.Animation
             {
                 bool diving = _stateSource is Controllers.BallCharacterController diveController &&
                               diveController.IsDiving;
-                _animator.SetBool(IsDivingHash, diving);
+                if (diving)
+                    _divingUntil = Time.time + FlightExitDelay;
+                _animator.SetBool(IsDivingHash, Time.time < _divingUntil);
             }
             if (_hasLocomotionMode)
             {
@@ -514,13 +619,105 @@ namespace Core.Character.Animation
                     _locomotionDebugUntil = Time.time + 1f;
                     _nextLocomotionDebug = 0f;
                 }
-                LogLocomotionState(mode);
+                if (_logStates)
+                    LogLocomotionState(mode);
             }
 
             // Фаза прыжка: 0 = Grounded, 1 = RisingMin, 2 = Rising, 3 = Falling.
             // Позволяет аниматору отличать подъём от падения.
             if (_hasJumpPhase && _stateSource is Controllers.BallCharacterController jumpController)
                 _animator.SetInteger(JumpPhaseHash, (int)jumpController.JumpPhase);
+        }
+
+        /// <summary>
+        /// Точка blend tree и темп, при которых шаг смеси проходит ровно столько,
+        /// сколько тело. Клипы Walk/Run L/R — это тот же шаг вперёд с наклоном
+        /// в вираж, а не стрейф, поэтому ось X задаёт поворот корпуса.
+        /// </summary>
+        private Vector2 ResolveGait(Vector2 velocity, float dt, out float playbackRate)
+        {
+            float yaw = MotionTransform.eulerAngles.y;
+            float turnRate = Mathf.DeltaAngle(_lastYaw, yaw) / dt;
+            _lastYaw = yaw;
+            float targetLean = Mathf.Clamp(turnRate / Mathf.Max(1f, _leanFullTurnRate), -1f, 1f) * _maxLean;
+            _lean = Mathf.Lerp(_lean, targetLean, 1f - Mathf.Exp(-_leanSmooth * dt));
+
+            float speed = velocity.magnitude;
+            bool backward = velocity.y < -0.35f * speed;
+            GaitClip slow = backward ? _backSlowClip : _walkClip;
+            GaitClip fast = backward ? _backFastClip : _runClip;
+
+            float mark;
+            float stride;
+            float duration;
+            if (speed <= slow.Speed)
+            {
+                float blend = speed / slow.Speed;
+                mark = WalkMark * blend;
+                stride = slow.Stride * blend;
+                duration = Mathf.Lerp(IdleClipDuration, slow.Duration, blend);
+            }
+            else
+            {
+                float blend = Mathf.InverseLerp(slow.Speed, fast.Speed, speed);
+                mark = Mathf.Lerp(WalkMark, RunMark, blend);
+                stride = Mathf.Lerp(slow.Stride, fast.Stride, blend);
+                duration = Mathf.Lerp(slow.Duration, fast.Duration, blend);
+            }
+
+            // Почти стоим — играет idle, его темп менять нельзя.
+            playbackRate = speed < 0.1f
+                ? 1f
+                : Mathf.Clamp(speed * duration / Mathf.Max(0.001f, stride),
+                    _playbackRateLimits.x, _playbackRateLimits.y);
+
+            // Переступание нужно, только пока тело почти стоит: на ходу ноги и так шагают.
+            float standing = 1f - Mathf.Clamp01(speed / (0.5f * slow.Speed));
+            float targetStep = Mathf.Clamp(turnRate / TurnStepFullRate, -1f, 1f) * standing;
+            _turnStep = Mathf.Lerp(_turnStep, targetStep, 1f - Mathf.Exp(-TurnStepSmooth * dt));
+            Vector2 turnStep = new Vector2(_turnStep * TurnStepAmount * WalkMark, 0f);
+
+            if (backward)
+                return new Vector2(0f, -mark) + turnStep;
+
+            float leanAngle = _lean * Mathf.PI * 0.5f;
+            return new Vector2(Mathf.Sin(leanAngle), Mathf.Cos(leanAngle)) * mark + turnStep;
+        }
+
+        /// <summary>Пригибание: клипы настоящие стрейфовые, направление берём как есть.</summary>
+        private Vector2 ResolveCrouch(Vector2 velocity, out float playbackRate)
+        {
+            float speed = velocity.magnitude;
+            float ratio = speed / Mathf.Max(0.01f, _crouchClipSpeed);
+            playbackRate = speed < 0.1f
+                ? 1f
+                : Mathf.Clamp(ratio, _playbackRateLimits.x, _playbackRateLimits.y);
+            // Полная амплитуда шага уже на половине скорости клипа, дальше растёт темп.
+            return Vector2.ClampMagnitude(
+                velocity / Mathf.Max(0.01f, _crouchClipSpeed * 0.5f), 1f) * WalkMark;
+        }
+
+        private static int[] StateHashes(params string[] names) =>
+            Array.ConvertAll(names, Animator.StringToHash);
+
+        private bool IsInState(int[] states)
+        {
+            if (_animator == null)
+                return false;
+            return Array.IndexOf(states, _animator.GetCurrentAnimatorStateInfo(0).shortNameHash) >= 0 ||
+                   (_animator.IsInTransition(0) &&
+                    Array.IndexOf(states, _animator.GetNextAnimatorStateInfo(0).shortNameHash) >= 0);
+        }
+
+        /// <summary>Новый прыжок не должен унаследовать неистраченные наземные триггеры.</summary>
+        private void ResetGroundTriggers()
+        {
+            if (_animator == null) return;
+            _animator.ResetTrigger(LandHash);
+            _animator.ResetTrigger(JumpOverEndTriggerHash);
+            _animator.ResetTrigger(SlideStartTriggerHash);
+            _animator.ResetTrigger(SlideEndTriggerHash);
+            _animator.ResetTrigger(SlideCancelTriggerHash);
         }
 
         private void LogLocomotionState(AnimationLocomotionMode mode)
@@ -553,8 +750,12 @@ namespace Core.Character.Animation
         private void CacheParameters()
         {
             _hasSpeed = false;
+            _hasPlaybackRate = false;
             _hasMoveX = false;
             _hasMoveZ = false;
+            _hasCrouchBlend = false;
+            _hasWingPhase = false;
+            _hasWingFlap = false;
             _hasVerticalSpeed = false;
             _hasGrounded = false;
             _hasFlying = false;
@@ -576,7 +777,11 @@ namespace Core.Character.Animation
                 {
                     case "Speed": _hasSpeed = true; break;
                     case "MoveX": _hasMoveX = true; break;
+                    case "LocomotionRate": _hasPlaybackRate = true; break;
                     case "MoveZ": _hasMoveZ = true; break;
+                    case "WingPhase": _hasWingPhase = true; break;
+                    case "WingFlapActive": _hasWingFlap = true; break;
+                    case "CrouchZ": _hasCrouchBlend = true; break;
                     case "VerticalSpeed": _hasVerticalSpeed = true; break;
                     case "Grounded": _hasGrounded = true; break;
                     case "IsFlying": _hasFlying = true; break;
@@ -630,7 +835,7 @@ namespace Core.Character.Animation
 
             bool specialLanding = landingKind == LandingKind.JumpOver ||
                                   landingKind == LandingKind.DartDive;
-            if (specialLanding && _animator != null)
+            if (specialLanding && IsInState(RollLandingStates))
             {
                 // Состояние выбирается только видимыми переходами Animator.
                 _animator.SetTrigger(JumpOverEndTriggerHash);
@@ -645,7 +850,8 @@ namespace Core.Character.Animation
             if (_animator == null) return;
             _lastJumpTime = Time.time;
             _jumpDebugUntil = Time.time + 1f;
-            _animator.ResetTrigger(JumpOverStartTriggerHash);
+            ResetGroundTriggers();
+            _animator.ResetTrigger(JumpHash);
             _animator.SetTrigger(JumpOverStartTriggerHash);
         }
 
@@ -655,14 +861,12 @@ namespace Core.Character.Animation
             _animator.ResetTrigger(SlideEndTriggerHash);
             _animator.ResetTrigger(SlideCancelTriggerHash);
             _animator.SetTrigger(SlideStartTriggerHash);
-            Debug.Log("[Anim] SlideStart trigger");
         }
 
         private void HandleSlideEndRequested()
         {
             if (_animator == null) return;
             _animator.SetTrigger(SlideEndTriggerHash);
-            Debug.Log("[Anim] SlideEnd trigger");
         }
 
         private void HandleSlideCancelled()
@@ -670,14 +874,18 @@ namespace Core.Character.Animation
             if (_animator == null) return;
             _animator.ResetTrigger(SlideStartTriggerHash);
             _animator.ResetTrigger(SlideEndTriggerHash);
-            _animator.SetTrigger(SlideCancelTriggerHash);
+            // Прыжок из подката уже сменил состояние: отмена не должна его сбить.
+            if (IsInState(SlideStates) && Time.time - _lastJumpTime > 0.3f)
+                _animator.SetTrigger(SlideCancelTriggerHash);
         }
 
         private void HandleWingFlapStarted()
         {
             if (_animator == null) return;
-            _animator.ResetTrigger(WingFlapTriggerHash);
-            _animator.SetTrigger(WingFlapTriggerHash);
+            // Крылья уже машут — только ускоряем, иначе они прыгнули бы в другую фазу.
+            if (!IsInState(FlappingStates))
+                _wingPhase = WingFlapPhase;
+            _wingFlapUntil = Time.time + WingFlapDuration;
         }
 
         private void HandleSlipStarted()

@@ -17,7 +17,12 @@ namespace Core.Character.Animation.EditorTools
         private const string CopyPath = "Assets/Game/Animation/SweepFall.anim";
         private const string ControllerPath =
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
-        private const string SessionKey = "HaraSweepFallPreparedV1";
+        // Подъём с земли из подката начинается с той же позы, в которой заканчивается падение.
+        private const string GetUpPath = "Assets/Game/Animation/SoccerTackleEnd.anim";
+        // Тело касается земли на 0.73 с клипа, а подъём физика разрешает через
+        // slipFallDuration (0.4 с): без ускорения падение обрывалось в воздухе.
+        private const float FallPlaybackSpeed = 1.5f;
+        private const string SessionKey = "HaraSweepFallPreparedV2";
 
         static PrepareSlipLocomotion()
         {
@@ -70,8 +75,11 @@ namespace Core.Character.Animation.EditorTools
                 EditorUtility.CopySerialized(source, copy);
                 copy.name = "SweepFall";
                 AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(copy);
-                settings.heightFromFeet = true;
-                settings.keepOriginalPositionY = false;
+                // Ноги в падении выше таза: отсчёт от ступней топил тело под пол.
+                settings.heightFromFeet = false;
+                settings.keepOriginalPositionY = true;
+                settings.loopBlendPositionY = true;
+                settings.loopBlendOrientation = true;
                 settings.keepOriginalPositionXZ = true;
                 settings.keepOriginalOrientation = true;
                 settings.loopTime = false;
@@ -99,24 +107,43 @@ namespace Core.Character.Animation.EditorTools
                     fall = stateMachine.AddState("SweepFall", new Vector3(850f, 280f, 0f));
 
                 fall.motion = copy;
-                fall.speed = 1f;
+                fall.speed = FallPlaybackSpeed;
                 fall.writeDefaultValues = true;
 
                 RemoveAnyStateTransitions(stateMachine, fall);
                 AnimatorStateTransition enter = stateMachine.AddAnyStateTransition(fall);
                 enter.hasExitTime = false;
                 enter.hasFixedDuration = true;
-                enter.duration = 0.05f;
+                enter.duration = 0.12f;
                 enter.offset = 0f;
                 enter.interruptionSource = TransitionInterruptionSource.None;
                 enter.canTransitionToSelf = false;
                 enter.AddCondition(AnimatorConditionMode.If, 0f, "SlipStart");
 
+                AnimationClip getUpClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(GetUpPath);
+                AnimatorState getUp = FindState(stateMachine, "SlipRecover");
+                if (getUp == null && getUpClip != null)
+                    getUp = stateMachine.AddState("SlipRecover", new Vector3(850f, 390f, 0f));
+                if (getUp != null)
+                {
+                    getUp.motion = getUpClip;
+                    getUp.speed = 1f;
+                    getUp.writeDefaultValues = true;
+                    RemoveTransitions(getUp, locomotion);
+                    AnimatorStateTransition stand = getUp.AddTransition(locomotion);
+                    stand.hasExitTime = true;
+                    stand.exitTime = 0.85f;
+                    stand.hasFixedDuration = true;
+                    stand.duration = 0.25f;
+                    EditorUtility.SetDirty(getUp);
+                    RemoveTransitions(fall, getUp);
+                }
+
                 RemoveTransitions(fall, locomotion);
-                AnimatorStateTransition recover = fall.AddTransition(locomotion);
+                AnimatorStateTransition recover = fall.AddTransition(getUp != null ? getUp : locomotion);
                 recover.hasExitTime = false;
                 recover.hasFixedDuration = true;
-                recover.duration = 0.15f;
+                recover.duration = 0.3f;
                 recover.offset = 0f;
                 recover.interruptionSource = TransitionInterruptionSource.None;
                 recover.canTransitionToSelf = false;

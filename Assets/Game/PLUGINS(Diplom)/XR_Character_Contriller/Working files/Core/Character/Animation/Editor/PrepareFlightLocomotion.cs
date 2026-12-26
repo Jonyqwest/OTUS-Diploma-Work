@@ -17,13 +17,28 @@ namespace Core.Character.Animation.EditorTools
             "Assets/Game/PLUGINS(Diplom)/XR_Character_Contriller/Working files/Core/Character/Animation/HaraLocomotion.controller";
         private const string ClipFolder =
             "Assets/Game/PLUGINS(Diplom)/AssetStores/Hara/Animations/AnimationsWing/";
-        private const string SessionKey = "HaraFlightLocomotionPreparedV3";
+        private const string SessionKey = "HaraFlightLocomotionPreparedV5";
         private const string FlapStateName = "WingFlap";
         private const string BrakeStateName = "FlightBraking";
         private const string NormalStateName = "FlightNormal";
         private const string SpeedupStateName = "FlightSpeedup";
         private const float NormalSpeedThreshold = 14f;
-        private const float SpeedupThreshold = 40f;
+        // Чуть ниже maxFlySpeed (40): точное равенство пределу не достигается,
+        // и состояние максимальной скорости не включалось никогда.
+        private const float SpeedupThreshold = 38f;
+        // Возврат на ступень ниже — с запасом, иначе на границе клипы мигают.
+        private const float SpeedHysteresis = 2f;
+        private const float SpeedBlendDuration = 0.25f;
+        // Взмах — тот же горизонтальный клип, что и медленный полёт, с ускоренными крыльями.
+        // Вертикальный Fly_idle ставил корпус на дыбы и снова ронял вперёд.
+        // Фазу и темп крыльев ведёт AvatarAnimationBridge через WingPhase.
+        private const string FlapActiveParameter = "WingFlapActive";
+        private const string WingPhaseParameter = "WingPhase";
+        private const float FlapBlendDuration = 0.15f;
+        // Торможение действительно поднимает корпус почти вертикально: 45° за
+        // 0.12 с выглядели рывком.
+        private const float BrakeBlendDuration = 0.3f;
+        private const float LandBlendDuration = 0.2f;
 
         static PrepareFlightLocomotion()
         {
@@ -59,7 +74,8 @@ namespace Core.Character.Animation.EditorTools
                     return;
                 }
 
-                EnsureTrigger(controller, "WingFlap");
+                EnsureBool(controller, FlapActiveParameter);
+                EnsureFloat(controller, WingPhaseParameter);
                 EnsureBool(controller, "FlightBraking");
                 AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
                 AnimatorState flight = FindState(stateMachine, "Flight");
@@ -99,25 +115,35 @@ namespace Core.Character.Animation.EditorTools
                 AnimatorState wingFlap = FindState(stateMachine, FlapStateName);
                 if (wingFlap == null)
                     wingFlap = stateMachine.AddState(FlapStateName, new Vector3(420f, 80f, 0f));
-                wingFlap.motion = flap;
+                wingFlap.motion = normalA;
                 wingFlap.speed = 1f;
+                wingFlap.timeParameter = WingPhaseParameter;
+                wingFlap.timeParameterActive = true;
                 wingFlap.writeDefaultValues = true;
 
                 RemoveAnyStateTransitions(stateMachine, wingFlap);
+                RemoveTransitions(wingFlap, speedupState);
+                RemoveTransitions(wingFlap, normal);
                 RemoveTransitions(wingFlap, flight);
                 RemoveTransitions(wingFlap, locomotion);
 
                 AnimatorStateTransition enter = stateMachine.AddAnyStateTransition(wingFlap);
                 enter.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
-                enter.AddCondition(AnimatorConditionMode.If, 0f, "WingFlap");
-                ConfigureTransition(enter, 0.08f, false);
-
-                AnimatorStateTransition completed = wingFlap.AddTransition(flight);
-                ConfigureTransition(completed, 0.12f, true, 0.9f);
+                enter.AddCondition(AnimatorConditionMode.If, 0f, FlapActiveParameter);
+                // При торможении крылья уже машут, отдельный взмах не нужен.
+                enter.AddCondition(AnimatorConditionMode.IfNot, 0f, "FlightBraking");
+                ConfigureTransition(enter, FlapBlendDuration, false);
 
                 AnimatorStateTransition interrupted = wingFlap.AddTransition(locomotion);
                 interrupted.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsFlying");
-                ConfigureTransition(interrupted, 0.08f, false);
+                ConfigureTransition(interrupted, LandBlendDuration, false);
+
+                // Из взмаха — сразу в полёт текущей скорости, а не через медленный.
+                AddReturnTransitions(wingFlap, flight, normal, speedupState, transition =>
+                {
+                    transition.AddCondition(AnimatorConditionMode.IfNot, 0f, FlapActiveParameter);
+                    ConfigureTransition(transition, SpeedBlendDuration, false);
+                });
 
                 // Торможение использует ту же анимацию взмахов, что и взлёт
                 // с места, но остаётся активным всё время удержания кнопки назад.
@@ -129,22 +155,25 @@ namespace Core.Character.Animation.EditorTools
                 braking.writeDefaultValues = true;
 
                 RemoveAnyStateTransitions(stateMachine, braking);
+                RemoveTransitions(braking, speedupState);
+                RemoveTransitions(braking, normal);
                 RemoveTransitions(braking, flight);
                 RemoveTransitions(braking, locomotion);
 
                 AnimatorStateTransition brakeEnter = stateMachine.AddAnyStateTransition(braking);
                 brakeEnter.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
                 brakeEnter.AddCondition(AnimatorConditionMode.If, 0f, "FlightBraking");
-                ConfigureTransition(brakeEnter, 0.12f, false);
+                ConfigureTransition(brakeEnter, BrakeBlendDuration, false);
 
                 AnimatorStateTransition brakeInterrupted = braking.AddTransition(locomotion);
                 brakeInterrupted.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsFlying");
-                ConfigureTransition(brakeInterrupted, 0.08f, false);
+                ConfigureTransition(brakeInterrupted, LandBlendDuration, false);
 
-                AnimatorStateTransition brakeReleased = braking.AddTransition(flight);
-                brakeReleased.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
-                brakeReleased.AddCondition(AnimatorConditionMode.IfNot, 0f, "FlightBraking");
-                ConfigureTransition(brakeReleased, 0.12f, false);
+                AddReturnTransitions(braking, flight, normal, speedupState, transition =>
+                {
+                    transition.AddCondition(AnimatorConditionMode.IfNot, 0f, "FlightBraking");
+                    ConfigureTransition(transition, BrakeBlendDuration, false);
+                });
 
                 EditorUtility.SetDirty(braking);
                 EditorUtility.SetDirty(flight);
@@ -192,10 +221,31 @@ namespace Core.Character.Animation.EditorTools
             AddSpeedTransition(slow, normal, AnimatorConditionMode.Greater, NormalSpeedThreshold);
 
             AddSpeedTransition(normal, speedup, AnimatorConditionMode.Greater, SpeedupThreshold);
-            AddSpeedTransition(normal, slow, AnimatorConditionMode.Less, NormalSpeedThreshold);
+            AddSpeedTransition(normal, slow, AnimatorConditionMode.Less, NormalSpeedThreshold - SpeedHysteresis);
 
-            AddSpeedTransition(speedup, slow, AnimatorConditionMode.Less, NormalSpeedThreshold);
-            AddSpeedTransition(speedup, normal, AnimatorConditionMode.Less, SpeedupThreshold);
+            AddSpeedTransition(speedup, slow, AnimatorConditionMode.Less, NormalSpeedThreshold - SpeedHysteresis);
+            AddSpeedTransition(speedup, normal, AnimatorConditionMode.Less, SpeedupThreshold - SpeedHysteresis);
+        }
+
+        private static void AddReturnTransitions(
+            AnimatorState from,
+            AnimatorState slow,
+            AnimatorState normal,
+            AnimatorState speedup,
+            Action<AnimatorStateTransition> configure)
+        {
+            // Порядок важен: сначала самый высокий диапазон, последний — без порога.
+            foreach (AnimatorState to in new[] { speedup, normal, slow })
+            {
+                AnimatorStateTransition transition = from.AddTransition(to);
+                transition.AddCondition(AnimatorConditionMode.If, 0f, "IsFlying");
+                if (to != slow)
+                {
+                    transition.AddCondition(AnimatorConditionMode.Greater,
+                        to == speedup ? SpeedupThreshold : NormalSpeedThreshold, "Speed");
+                }
+                configure(transition);
+            }
         }
 
         private static void AddSpeedTransition(
@@ -206,13 +256,13 @@ namespace Core.Character.Animation.EditorTools
         {
             AnimatorStateTransition transition = from.AddTransition(to);
             transition.AddCondition(mode, threshold, "Speed");
-            ConfigureTransition(transition, 0f, false);
+            ConfigureTransition(transition, SpeedBlendDuration, false);
         }
 
-        private static void EnsureTrigger(EditorAnimatorController controller, string name)
+        private static void EnsureFloat(EditorAnimatorController controller, string name)
         {
             if (!Array.Exists(controller.parameters, parameter => parameter.name == name))
-                controller.AddParameter(name, AnimatorControllerParameterType.Trigger);
+                controller.AddParameter(name, AnimatorControllerParameterType.Float);
         }
 
         private static void EnsureBool(EditorAnimatorController controller, string name)
