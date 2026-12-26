@@ -117,6 +117,17 @@ public class FirstPersonMode : ICameraMode
 
         ctx.RigRoot.position = ctx.Target.position;
 
+        // В полёте A/D и стрелки поворачивают базу взгляда вместе с курсом.
+        // Yaw мыши остаётся локальным доруливанием относительно этой базы.
+        float steeringLookYaw = characterController != null
+            ? characterController.ConsumeSteeringLookYaw()
+            : 0f;
+        if (Mathf.Abs(steeringLookYaw) > 0.0001f && ctx.AutoLook != null)
+        {
+            ctx.AutoLook.rotation =
+                Quaternion.AngleAxis(steeringLookYaw, Vector3.up) * ctx.AutoLook.rotation;
+        }
+
         // LookPivot — конечная истина о взгляде (мировой forward головы,
         // включая snap-turn XR Origin). Старый путь через device — только fallback.
         var targetForward = lookPivotController != null

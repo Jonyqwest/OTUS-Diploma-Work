@@ -121,7 +121,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _CloudNearPlane: 44.487423
+    - _CloudNearPlane: 6959.6367
     - _CloudsUpscaleMode: 0
     - _Cull: 2
     - _Cutoff: 0.5
@@ -143,9 +143,9 @@ Material:
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
-    - _HighestCloudAltitude: 6379230
+    - _HighestCloudAltitude: 6381230
     - _HorizonFogInfill: 0.9
-    - _LowestCloudAltitude: 6378830
+    - _LowestCloudAltitude: 6380830
     - _MaxStep: 24
     - _MaxStepSize: 50
     - _MediumWindSpeed: 1
@@ -176,7 +176,7 @@ Material:
     - _SunSize: 0.04
     - _SunSizeConvergence: 5
     - _Surface: 0
-    - _VerticalErosionWindDisplacement: -0.32362455
+    - _VerticalErosionWindDisplacement: 0
     - _VerticalShapeNoiseOffset: 0
     - _VerticalShapeWindDisplacement: 0
     - _WorkflowMode: 1
@@ -190,13 +190,13 @@ Material:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _GroundColor: {r: 0.36899996, g: 0.34899998, b: 0.34099993, a: 1}
-    - _HorizonFogParams: {r: 0, g: 20000, b: 32000, a: 1}
+    - _HorizonFogParams: {r: 1, g: 3000, b: 10000, a: 1}
     - _ScatteringTint: {r: 1, g: 1, b: 1, a: 0.25}
     - _ShapeNoiseOffset: {r: 0, g: 0, b: 0, a: 0}
     - _SkyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _WindDirection: {r: -1, g: -0, b: 0, a: 0}
-    - _WindVector: {r: -129.44981, g: 0, b: 0, a: 0}
+    - _WindVector: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &4204168956660823475

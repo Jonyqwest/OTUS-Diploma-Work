@@ -110,7 +110,7 @@ public class FlyControllModule : IControllModule
         // Повторяем рабочую связку бега: A/D поворачивает и траекторию,
         // и базу взгляда. Локальный yaw мыши остаётся относительным,
         // поэтому LookPivot не отменяет ручной поворот следующим кадром.
-        if (!Controller.IsFirstPerson && !intent.freeLook)
+        if (!intent.freeLook)
         {
             float steeringLookYaw = Mathf.Clamp(control.x, -1f, 1f) *
                                     _flightState.CurrentTurnSpeed * dt;

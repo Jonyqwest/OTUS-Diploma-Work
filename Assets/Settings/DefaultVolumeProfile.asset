@@ -1244,7 +1244,7 @@ MonoBehaviour:
     m_Value: 200
   bottomAltitude:
     m_OverrideState: 1
-    m_Value: 730
+    m_Value: 2730
   altitudeRange:
     m_OverrideState: 1
     m_Value: 400
