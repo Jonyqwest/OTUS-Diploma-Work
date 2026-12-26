@@ -121,7 +121,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _CloudNearPlane: 6959.6367
+    - _CloudNearPlane: 663.78143
     - _CloudsUpscaleMode: 0
     - _Cull: 2
     - _Cutoff: 0.5

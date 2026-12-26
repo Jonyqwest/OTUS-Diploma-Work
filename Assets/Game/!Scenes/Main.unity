@@ -6979,7 +6979,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8951631508277212282, guid: bd9a35e4d654847ab82921a21f7d7e33, type: 3}
       propertyPath: GeoCoord
-      value: 35.2852724491188, 81.37370918689825
+      value: -46.06456616659725, 167.10035334944925
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

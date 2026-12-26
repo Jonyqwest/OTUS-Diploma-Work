@@ -27,6 +27,11 @@ public class FirstPersonMode : ICameraMode
     private Core.Character.Controllers.BallCharacterController characterController;
     private float divePitch;
     private float divePitchVelocity;
+    private float flightRoll;
+    private float flightRollVelocity;
+    private float flightRollHoldTime;
+    private float flightRollHoldDirection;
+    private float previousDesktopYaw;
 
     private Vector3 lastStableForward = Vector3.forward;
 
@@ -50,6 +55,11 @@ public class FirstPersonMode : ICameraMode
             : null;
         divePitch = 0f;
         divePitchVelocity = 0f;
+        flightRoll = 0f;
+        flightRollVelocity = 0f;
+        flightRollHoldTime = 0f;
+        flightRollHoldDirection = 0f;
+        previousDesktopYaw = _device != null ? _device.HeadRotation.eulerAngles.y : 0f;
         // movementPivotController = ctx.RigRoot.GetComponentInChildren<MovementPivotController>();
         movementPivotController = ctx.MovementPivot.GetComponent<MovementPivotController>();
         lookPivotController = ctx.RigRoot.GetComponentInChildren<LookPivotController>();
@@ -140,10 +150,19 @@ public class FirstPersonMode : ICameraMode
             targetForward = targetForward.normalized;
         movementPivotController.SetMovementForward(targetForward);
         movementPivotController?.Tick(dt);
-        UpdateDiveLook(dt);
+
+        float mouseLookYaw = 0f;
+        if (_device is DesktopCameraDevice)
+        {
+            float currentDesktopYaw = _device.HeadRotation.eulerAngles.y;
+            mouseLookYaw = Mathf.DeltaAngle(previousDesktopYaw, currentDesktopYaw);
+            previousDesktopYaw = currentDesktopYaw;
+        }
+
+        UpdateDiveLook(dt, steeringLookYaw, mouseLookYaw);
     }
 
-    private void UpdateDiveLook(float dt)
+    private void UpdateDiveLook(float dt, float steeringYaw, float mouseYaw)
     {
         if (cachedCameraArm == null)
             return;
@@ -181,6 +200,77 @@ public class FirstPersonMode : ICameraMode
             Mathf.Infinity,
             dt);
 
+        bool rollEnabled = config == null || config.DesktopFlightRollEnabled;
+        float maxRoll = config != null ? config.DesktopFlightRollMaxAngle : 3f;
+        float referenceYawSpeed = config != null
+            ? config.DesktopFlightRollReferenceYawSpeed
+            : 90f;
+        float rollSmoothTime = config != null ? config.DesktopFlightRollSmoothTime : 0.25f;
+        bool desktopFlight = rollEnabled &&
+                             _device is DesktopCameraDevice &&
+                             characterController != null &&
+                             characterController.Rigidbody != null &&
+                             characterController.IsFlying;
+        float speedRoll = 0f;
+        float holdRatio = 0f;
+
+        if (desktopFlight)
+        {
+            float steeringDirection = Mathf.Abs(steeringYaw) > 0.0001f
+                ? Mathf.Sign(steeringYaw)
+                : 0f;
+            if (steeringDirection == 0f || steeringDirection != flightRollHoldDirection)
+                flightRollHoldTime = 0f;
+            else
+                flightRollHoldTime += dt;
+            flightRollHoldDirection = steeringDirection;
+
+            Vector3 velocity = characterController.Rigidbody.linearVelocity;
+            float horizontalSpeed = new Vector2(velocity.x, velocity.z).magnitude;
+            float maxFlySpeed = Mathf.Max(
+                0.01f,
+                characterController.Runtime.characterConfig.maxFlySpeed);
+            float speedRatio = Mathf.Clamp01(horizontalSpeed / maxFlySpeed);
+            speedRoll = config != null && config.DesktopFlightRollBySpeed != null
+                ? Mathf.Clamp01(config.DesktopFlightRollBySpeed.Evaluate(speedRatio))
+                : speedRatio;
+
+            float timeToMax = config != null ? config.DesktopFlightRollTimeToMax : 1.5f;
+            holdRatio = flightRollHoldDirection == 0f
+                ? 0f
+                : Mathf.Clamp01(flightRollHoldTime / Mathf.Max(0.01f, timeToMax));
+        }
+        else
+        {
+            flightRollHoldTime = 0f;
+            flightRollHoldDirection = 0f;
+        }
+
+        float holdRoll = config != null && config.DesktopFlightRollOverHoldTime != null
+            ? Mathf.Clamp01(config.DesktopFlightRollOverHoldTime.Evaluate(holdRatio))
+            : holdRatio;
+        float targetRoll = -flightRollHoldDirection * holdRoll *
+                           Mathf.Max(0f, maxRoll) * speedRoll;
+
+        // Мышь сохраняет короткий отклик, но тоже усиливается с ростом скорости.
+        if (desktopFlight)
+        {
+            float mouseYawSpeed = mouseYaw / Mathf.Max(0.0001f, dt);
+            float mouseRatio = Mathf.Clamp(
+                mouseYawSpeed / Mathf.Max(0.01f, referenceYawSpeed),
+                -1f,
+                1f);
+            targetRoll -= mouseRatio * Mathf.Max(0f, maxRoll) * speedRoll;
+            targetRoll = Mathf.Clamp(targetRoll, -maxRoll, maxRoll);
+        }
+        flightRoll = Mathf.SmoothDampAngle(
+            flightRoll,
+            targetRoll,
+            ref flightRollVelocity,
+            Mathf.Max(0.01f, rollSmoothTime),
+            Mathf.Infinity,
+            dt);
+
         // CameraSystem применит поворот устройства после этого метода. Делаем
         // это здесь заранее, чтобы взять правую ось камеры текущего кадра.
         if (cachedHeadPivot != null && _device != null)
@@ -204,6 +294,8 @@ public class FirstPersonMode : ICameraMode
 
         cachedCameraArm.rotation =
             Quaternion.AngleAxis(divePitch, head.right) * cachedCameraArm.rotation;
+        cachedCameraArm.rotation =
+            Quaternion.AngleAxis(flightRoll, head.forward) * cachedCameraArm.rotation;
     }
      
 }
