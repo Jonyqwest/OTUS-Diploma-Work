@@ -129290,6 +129290,10 @@ PrefabInstance:
         animation clip 'RunA_L_wing'\n\tFrom animation clip 'RunA_R_wing'\n\tFrom
         animation clip 'Fly_narmalA_wing'\n\tand more ..."
       objectReference: {fileID: 0}
+    - target: {fileID: 7534651044544571002, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
+      propertyPath: _currentViewMode
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 8030317134437012799, guid: 7e0e120ddde934d51b3032712f7c4a21, type: 3}
       propertyPath: m_Name
       value: Unit Hara

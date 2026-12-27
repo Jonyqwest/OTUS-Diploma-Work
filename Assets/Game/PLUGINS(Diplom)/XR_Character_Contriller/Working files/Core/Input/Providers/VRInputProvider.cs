@@ -57,6 +57,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     public float maxHoldTime = 1f;
 
     private float _maxDistanceBetweenHeadBodyMagnitude = 2f;
+    private bool _waitingForInitialHeadSync = true;
     
     // состояние
     private float prevHeadY;
@@ -142,6 +143,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     public void SetHead(Transform head)
     {
         _header = head;
+        _waitingForInitialHeadSync = true;
         if (_header)
             lastHeadLocalPosition = _header.localPosition;
     }
@@ -197,10 +199,17 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         float walkSpeed = _bodyСontroller != null ? _bodyСontroller.Runtime.characterConfig.maxWalkSpeed : 4.4f;
         bool coastingWithoutInput = !hasStickInput && !intent.walkMode && bodySpeed > walkSpeed;
 
-        Vector3 walkDeltaWorld = Vector3.zero;
-        walkDeltaWorld = _header.position - _body.position;
+        Vector3 walkDeltaWorld = _header.position - _body.position;
         walkDeltaWorld.y = 0;
-        if (!coastingWithoutInput && walkDeltaWorld.sqrMagnitude > 0.0001f)
+
+        // Во время стартового перелёта большая разница координат — не шаг игрока.
+        // Ждём первой синхронизации, после неё обычная roomscale-ходьба не ограничивается.
+        float syncRadius = Mathf.Max(0.01f, _maxDistanceBetweenHeadBodyMagnitude);
+        bool headWithinSyncRadius = walkDeltaWorld.sqrMagnitude <= syncRadius * syncRadius;
+        if (_waitingForInitialHeadSync && headWithinSyncRadius)
+            _waitingForInitialHeadSync = false;
+
+        if (!_waitingForInitialHeadSync && !coastingWithoutInput && walkDeltaWorld.sqrMagnitude > 0.0001f)
         {
             //Переводим в пространство ориентации
             Vector3 moveRelative = VectorUtility.WorldToOrientationSpace(walkDeltaWorld, fwd);

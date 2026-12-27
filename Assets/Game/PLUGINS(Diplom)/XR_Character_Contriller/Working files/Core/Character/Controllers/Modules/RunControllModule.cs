@@ -15,11 +15,19 @@ public class RunControllModule :IControllModule
     private Rigidbody _rb => Controller.Rigidbody;
     private GroundModule _groundMod => Controller.GroundMod;
     private Vector3 _lastPosition;
+    private bool _hasLastPosition;
 
     
     
     public void Run(MovementIntent intent, float dt)
     {
+        // Первый кадр — только точка отсчёта: мировая позиция тела не является его перемещением.
+        if (!_hasLastPosition)
+        {
+            _lastPosition = _rb.position;
+            _hasLastPosition = true;
+        }
+
         //ограничиваем по скорости (только горизонталь, вертикаль не трогаем — иначе подскоки/зависания)
             if (_speed.SpeedHorMagnitude > Controller.Runtime.characterConfig.maxRunSpeed)
             {
