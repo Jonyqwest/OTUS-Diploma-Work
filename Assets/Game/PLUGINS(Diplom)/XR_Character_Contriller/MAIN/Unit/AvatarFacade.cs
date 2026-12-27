@@ -79,6 +79,14 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
 
     public void SetFirstPersonView() => _avatarPartsVisuals?.SetFirstPersonView();
     public void SetThirdPersonView() => _avatarPartsVisuals?.SetThirdPersonView();
+
+    private void FixedUpdate()
+    {
+        // У NPC BallCharacterController выключен, пока им не управляет игрок.
+        // Поэтому таймер падения обновляет фасад, а не ждёт пользовательский ввод.
+        if (_driver is BallCharacterController ball && !ball.isActiveAndEnabled && ball.IsSlipping)
+            ball.TickUncontrolled(Time.fixedDeltaTime);
+    }
     
     public void SetDriverCapsuleVisible(bool isVisible)
     {

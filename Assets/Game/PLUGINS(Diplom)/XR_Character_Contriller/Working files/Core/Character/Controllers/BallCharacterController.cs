@@ -286,6 +286,9 @@ namespace Core.Character.Controllers
         //// 🔑 Разруливает каждый кадр 
         public void ApplyMovement(ref MovementIntent intent, float dt)
         {
+            if (IsSliding)
+                KnockDownOverlappedUnits();
+
             if (_slipControll.Tick(dt))
             {
                 CalculateSpeed();
@@ -417,6 +420,13 @@ namespace Core.Character.Controllers
             _jumpControll.Run(ref intent, dt);
         }
 
+        /// <summary>Таймер падения для NPC, у которых отключён обычный ввод контроллера.</summary>
+        public void TickUncontrolled(float dt)
+        {
+            if (_slipControll.Tick(dt))
+                CalculateSpeed();
+        }
+
         private void OnCollisionEnter(Collision collision)
         {
             TryKnockDownBySlide(collision);
@@ -451,6 +461,36 @@ namespace Core.Character.Controllers
 
             // Повторный вызов во время падения игнорируется самим SlipControllModule.
             target.TriggerSlip();
+        }
+
+        private static readonly Collider[] SlideHitBuffer = new Collider[16];
+
+        private void KnockDownOverlappedUnits()
+        {
+            // У NPC видимая капсула и Rigidbody-драйвер не связаны иерархией,
+            // поэтому одних OnCollisionEnter/Stay недостаточно.
+            Vector3 center = _sphereCollider != null
+                ? _sphereCollider.transform.TransformPoint(_sphereCollider.center)
+                : transform.position;
+            float radius = _sphereCollider != null ? _sphereCollider.radius : 0.5f;
+            float scale = Mathf.Max(
+                Mathf.Abs(transform.lossyScale.x),
+                Mathf.Abs(transform.lossyScale.y),
+                Mathf.Abs(transform.lossyScale.z));
+            float contactRadius = radius * scale + 0.75f;
+
+            int count = Physics.OverlapSphereNonAlloc(
+                center, contactRadius, SlideHitBuffer, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = SlideHitBuffer[i];
+                if (hit == null)
+                    continue;
+
+                AvatarFacade facade = hit.GetComponentInParent<AvatarFacade>();
+                if (facade != null && facade.Driver is BallCharacterController npc && npc != this)
+                    npc.TriggerSlip();
+            }
         }
         
         
