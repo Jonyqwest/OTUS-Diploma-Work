@@ -11,7 +11,7 @@ public sealed class CameraObstacleAvoidance
 {
     // Зазор между камерой и поверхностью. Меньше радиуса персонажа (0.5),
     // поэтому рядом с ним для камеры всегда есть место.
-    private const float Radius = 0.25f;
+    private const float Radius = 0.2f;
     private const float Skin = 0.02f;
     // Предмет не шире этого — колонна: его огибаем, а не прыгаем к персонажу.
     private const float NarrowWidth = 2.2f;
@@ -38,6 +38,7 @@ public sealed class CameraObstacleAvoidance
     private Transform _target;
     private Transform _body;
     private Transform _owner;
+    private BallCharacterController _controller;
     private IViewModeSwitchable _visuals;
     private SphereCollider _probe;
     private Vector3 _armLocalPosition;
@@ -63,8 +64,8 @@ public sealed class CameraObstacleAvoidance
         _hiddenTime = 0f;
         _arrived = false;
 
-        BallCharacterController controller = target.GetComponentInParent<BallCharacterController>();
-        _body = controller != null ? controller.transform : null;
+        _controller = target.GetComponentInParent<BallCharacterController>();
+        _body = _controller != null ? _controller.transform : null;
         RigBall ball = target.GetComponentInParent<RigBall>();
         _owner = ball != null ? ball.Owner : null;
         _visuals = _owner != null ? _owner.GetComponentInChildren<IViewModeSwitchable>() : null;
@@ -273,6 +274,11 @@ public sealed class CameraObstacleAvoidance
 
     private bool IsObstacle(Collider other)
     {
+        // Вис — особый контакт: удерживаемая плита не должна прижимать камеру
+        // к телу и включать скрытие меша. Остальные стены работают как обычно.
+        if (_controller != null && _controller.IsHeldLedgeCollider(other))
+            return false;
+
         // Подвижные предметы и персонажи камеру не толкают.
         Rigidbody body = other.attachedRigidbody;
         if (body != null && !body.isKinematic)

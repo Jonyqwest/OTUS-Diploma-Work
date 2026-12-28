@@ -91,6 +91,8 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
     private InputAction _moveAction;
     private InputAction _selectAction;
     private bool _wasRightJumpButtonHeld;
+    private bool _wasLeftGrabButtonHeld;
+    private bool _wasRightGrabButtonHeld;
     
     private void Awake()
     {
@@ -159,7 +161,10 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         //VR TEST
         //GameObject.Find("декорации").SetActive(false);
         _debugText = "start debug - ";
-        MovementIntent intent = new MovementIntent();
+        MovementIntent intent = new MovementIntent
+        {
+            interactHoldToMaintain = true
+        };
         
         float dt = Time.deltaTime;
         if (_header is null || _body is null)
@@ -349,6 +354,25 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         if (leftController.isValid)
             leftController.TryGetFeatureValue(CommonUsages.triggerButton, out vrDartHeld);
         intent.slide = vrDartHeld || Input.GetKey(KeyCode.LeftControl);
+
+        // Захват края: grip любого контроллера. Вис сохраняется, пока зажат
+        // хотя бы один grip; когда отпущены оба — персонаж отцепляется.
+        bool leftGrabHeld = false;
+        bool rightGrabHeld = false;
+        if (leftController.isValid)
+            leftController.TryGetFeatureValue(CommonUsages.gripButton, out leftGrabHeld);
+        if (rightController.isValid)
+            rightController.TryGetFeatureValue(CommonUsages.gripButton, out rightGrabHeld);
+
+        // E остаётся доступен для проверки захвата края в редакторе с VR-ригом.
+        bool keyboardInteractHeld = Input.GetKey(KeyCode.E);
+        intent.interactHeld = leftGrabHeld || rightGrabHeld || keyboardInteractHeld;
+        intent.SetInteractPressed(
+            (leftGrabHeld && !_wasLeftGrabButtonHeld) ||
+            (rightGrabHeld && !_wasRightGrabButtonHeld) ||
+            Input.GetKeyDown(KeyCode.E));
+        _wasLeftGrabButtonHeld = leftGrabHeld;
+        _wasRightGrabButtonHeld = rightGrabHeld;
 
         //Бег
         if (hasStickInput)

@@ -41,6 +41,10 @@ namespace WorldTile
         private float tileSize => TileStat.BaseTileSize * 1 << (TileStat.BaseZoom - zoom);
         private bool isSupertexture = false;
         public bool HasSuperTexture => isSupertexture;
+        public bool NeedsCollider =>
+            !_colliderBuildQueued &&
+            (mC == null || mF == null || mF.sharedMesh == null ||
+             mC.sharedMesh == null || _colliderSourceMesh != mF.sharedMesh);
         private byte SuperTextureQuality => TileStat.SuperZoomScale;
 
         [SerializeField]
@@ -760,7 +764,7 @@ namespace WorldTile
                             return;
 
                         if (mC == null)
-                            mC = gameObject.AddComponent<MeshCollider>();
+                            mC = terrain.AddComponent<MeshCollider>();
 
                         Mesh newColliderMesh = null;
                         bool assigned = false;

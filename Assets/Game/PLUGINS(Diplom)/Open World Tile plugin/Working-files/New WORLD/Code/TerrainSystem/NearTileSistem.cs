@@ -7,9 +7,11 @@ namespace WorldTile
     {
         private byte quadrantX;
         private byte quadrantY;
-        private static byte lastQuadrantX;
-        private static byte lastQuadrantY;
-        private static HashSet<ZXY> curentTiles, lastTiles;
+        private byte lastQuadrantX;
+        private byte lastQuadrantY;
+        private HashSet<ZXY> curentTiles, lastTiles;
+        private float nextColliderRetryTime;
+        private const float ColliderRetryInterval = 0.25f;
 
         //привязки
         private SafeTileDictionary dict => DictStat.dictTiles;
@@ -130,13 +132,12 @@ namespace WorldTile
                     var terrainTile = tile.terrainObject;
                     if (terrainTile)
                     {
-                        if (terrainTile.State.CurrentType == TileStateType.Ready ||
-                            terrainTile.State.CurrentType == TileStateType.CreatingSuperTile ||
-                            terrainTile.State.CurrentType == TileStateType.SuperTile
-                            )
+                        if ((terrainTile.State.CurrentType == TileStateType.Ready ||
+                             terrainTile.State.CurrentType == TileStateType.CreatingSuperTile ||
+                             terrainTile.State.CurrentType == TileStateType.SuperTile) &&
+                            terrainTile.NeedsCollider)
                         {
                             terrainTile.AddColliderMatch();
-                            Debug.Log($"[SuperTextureSistem]: Z{key.z}[{key.x}/{key.y}] - Добавляем колайдер!");
                         }
                     }
                 }
@@ -174,10 +175,15 @@ namespace WorldTile
                 InitSupetTextures(curentTiles);
                 RemoveSupetTextures(GetTilsForRemove());
 
-                //работат с колайдерами
-                InitColliders(curentTiles);
-
                 lastTiles = curentTiles;
+            }
+
+            // Тайлы могут стать Ready позже первой проверки квадранта. Повторяем проверку,
+            // пока у ближайших готовых тайлов не появится актуальный MeshCollider.
+            if (Time.time >= nextColliderRetryTime)
+            {
+                InitColliders(curentTiles);
+                nextColliderRetryTime = Time.time + ColliderRetryInterval;
             }
         }
 

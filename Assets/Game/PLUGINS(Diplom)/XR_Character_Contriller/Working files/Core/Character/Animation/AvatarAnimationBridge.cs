@@ -155,6 +155,9 @@ namespace Core.Character.Animation
         private bool _hasFlying;
         private bool _hasFlightBraking;
         private bool _hasDiving;
+        private bool _hasLedgeHanging;
+        private bool _hasLedgeClimbing;
+        private bool _hasLedgeMove;
         private bool _hasLocomotionMode;
         private bool _hasJump;
         private bool _hasLand;
@@ -187,6 +190,9 @@ namespace Core.Character.Animation
         private static readonly int IsFlyingHash = Animator.StringToHash("IsFlying");
         private static readonly int FlightBrakingHash = Animator.StringToHash("FlightBraking");
         private static readonly int IsDivingHash = Animator.StringToHash("IsDiving");
+        private static readonly int IsLedgeHangingHash = Animator.StringToHash("IsLedgeHanging");
+        private static readonly int IsLedgeClimbingHash = Animator.StringToHash("IsLedgeClimbing");
+        private static readonly int LedgeMoveHash = Animator.StringToHash("LedgeMove");
         private static readonly int LocomotionModeHash = Animator.StringToHash("LocomotionMode");
         private static readonly int JumpHash = Animator.StringToHash("Jump");
         private static readonly int LandHash = Animator.StringToHash("Land");
@@ -572,8 +578,8 @@ namespace Core.Character.Animation
                 targetDirection.normalized,
                 Vector3.up
             );
-            // Лёжа корпус не доворачиваем, но и убираем доворот плавно, а не скачком.
-            if (controller.IsSliding || controller.IsSlipping)
+            // Лёжа и на краю корпус не доворачиваем, но убираем доворот плавно.
+            if (controller.IsSliding || controller.IsSlipping || controller.IsLedgeActive)
                 targetYaw = 0f;
 
             float targetBodyYaw = Mathf.Clamp(
@@ -703,6 +709,22 @@ namespace Core.Character.Animation
                 if (diving)
                     _divingUntil = Time.time + FlightExitDelay;
                 _animator.SetBool(IsDivingHash, Time.time < _divingUntil);
+            }
+            if (_stateSource is Controllers.BallCharacterController ledgeController)
+            {
+                if (ledgeController.IsLedgeActive)
+                {
+                    // Событие прыжка могло прийти в том же кадре, что и захват:
+                    // не оставляем взведённый триггер, который перебьёт позу на краю.
+                    _animator.ResetTrigger(JumpHash);
+                    ResetGroundTriggers();
+                }
+                if (_hasLedgeHanging)
+                    _animator.SetBool(IsLedgeHangingHash, ledgeController.IsLedgeHanging);
+                if (_hasLedgeClimbing)
+                    _animator.SetBool(IsLedgeClimbingHash, ledgeController.IsLedgeClimbing);
+                if (_hasLedgeMove)
+                    _animator.SetFloat(LedgeMoveHash, ledgeController.LedgeMoveInput);
             }
             if (_hasLocomotionMode)
             {
@@ -855,6 +877,9 @@ namespace Core.Character.Animation
             _hasFlying = false;
             _hasFlightBraking = false;
             _hasDiving = false;
+            _hasLedgeHanging = false;
+            _hasLedgeClimbing = false;
+            _hasLedgeMove = false;
             _hasLocomotionMode = false;
             _hasJump = false;
             _hasLand = false;
@@ -881,6 +906,9 @@ namespace Core.Character.Animation
                     case "IsFlying": _hasFlying = true; break;
                     case "FlightBraking": _hasFlightBraking = true; break;
                     case "IsDiving": _hasDiving = true; break;
+                    case "IsLedgeHanging": _hasLedgeHanging = true; break;
+                    case "IsLedgeClimbing": _hasLedgeClimbing = true; break;
+                    case "LedgeMove": _hasLedgeMove = true; break;
                     case "LocomotionMode": _hasLocomotionMode = true; break;
                     case "Jump": _hasJump = true; break;
                     case "Land": _hasLand = true; break;

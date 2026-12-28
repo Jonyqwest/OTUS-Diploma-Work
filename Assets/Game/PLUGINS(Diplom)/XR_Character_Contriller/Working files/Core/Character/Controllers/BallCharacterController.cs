@@ -56,6 +56,7 @@ namespace Core.Character.Controllers
         public void OnUnpossessed()
         {
             enabled = false;
+            _ledgeGrab?.Reset();
             if (_rb)
             {
                 _rb.linearVelocity = Vector3.zero;
@@ -78,7 +79,9 @@ namespace Core.Character.Controllers
             Slide,
             Flight,
             Dart,
-            Slipped
+            Slipped,
+            LedgeGrab,
+            LedgeClimb
         }
         public CharacterState CurrentState = CharacterState.Grounded;
 
@@ -158,6 +161,12 @@ namespace Core.Character.Controllers
         public bool IsDartLaunching => _dartModule != null && _dartModule.IsLaunching;
         public float DartLaunchPitch => _dartModule != null ? _dartModule.LaunchPitch : 0f;
         public bool IsSlipping => _slipControll != null && _slipControll.IsActive;
+        public bool IsLedgeHanging => _ledgeGrab != null && _ledgeGrab.IsHanging;
+        public bool IsLedgeClimbing => _ledgeGrab != null && _ledgeGrab.IsClimbing;
+        public bool IsLedgeActive => _ledgeGrab != null && _ledgeGrab.IsActive;
+        public float LedgeMoveInput => _ledgeGrab != null ? _ledgeGrab.MoveInput : 0f;
+        public bool IsHeldLedgeCollider(Collider collider) =>
+            _ledgeGrab != null && _ledgeGrab.IsHeldCollider(collider);
         // Диагональный walk-ввод физически достигает maxWalkSpeed * sqrt(2).
         // Учитываем его только в пороге выбора анимации, физику не меняя.
         public Core.Character.Animation.AnimationLocomotionMode LocomotionMode =>
@@ -210,7 +219,12 @@ namespace Core.Character.Controllers
         private Vector3 _controlDirection;
 
         private DartModule _dartModule;
+        private LedgeGrabModule _ledgeGrab;
         private bool _isFlyState;
+
+        [Header("Ledge Grab — захват края (E)")]
+        [SerializeField] private LedgeGrabSettings _ledgeGrabSettings;
+        public LedgeGrabSettings LedgeSettings => _ledgeGrabSettings;
 
         private Vector3 _lockedMoveDirection = Vector3.forward;  
         private bool _isDirectionLocked = false;
@@ -256,6 +270,7 @@ namespace Core.Character.Controllers
             _jumpControll.Initialize();
             _flyControll.Initialize();
             _dartModule  = new DartModule(this);
+            _ledgeGrab = new LedgeGrabModule(this);
 
             var groundSensor = GetComponent<BallGroundSensor>();
             if (groundSensor != null) groundSensor.Bind(_groundMod);
@@ -299,6 +314,15 @@ namespace Core.Character.Controllers
             if (_slipControll.Tick(dt))
             {
                 CalculateSpeed();
+                return;
+            }
+
+            if (_ledgeGrab.Tick(ref intent, dt))
+            {
+                CalculateSpeed();
+                _locomotionWorldDirection = Vector3.zero;
+                WalkModeActive = false;
+                IsReversingActive = false;
                 return;
             }
 
@@ -407,7 +431,7 @@ namespace Core.Character.Controllers
 
         private void UpdateSlopeSliding()
         {
-            if (_groundMod == null || IsFlying || IsSlipping)
+            if (_groundMod == null || IsFlying || IsSlipping || IsLedgeActive)
             {
                 IsSlopeSliding = false;
                 return;

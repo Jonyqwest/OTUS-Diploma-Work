@@ -823,6 +823,7 @@ MonoBehaviour:
   CurrentState: 0
   Orientation: {x: 0, y: 0, z: 1}
   IsFirstPerson: 0
+  _ledgeGrabSettings: {fileID: 11400000, guid: adaad933437ca4f30a25858c5efe4f83, type: 2}
 --- !u!114 &3559421096021573235
 MonoBehaviour:
   m_ObjectHideFlags: 0

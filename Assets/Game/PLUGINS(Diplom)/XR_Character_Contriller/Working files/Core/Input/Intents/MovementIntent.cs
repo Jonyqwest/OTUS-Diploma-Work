@@ -31,6 +31,10 @@ public struct MovementIntent
     public float? glideGravityScale;
 
     public bool walkMode;       // ходьба shift
+    public bool interactHeld;   // удержание E или grip
+    // ПК: повторное нажатие отцепляет. VR: отцепление по отпусканию grip.
+    public bool interactHoldToMaintain;
+    private bool interactPressed; // момент нажатия E или grip
     public bool slide;          // подкат
     public bool flight; 
     public bool dart;
@@ -40,11 +44,14 @@ public struct MovementIntent
     {
         var previousJumpPressed = jumpPressed;
         var previousWingFlapPressed = wingFlapPressed;
+        var previousInteractPressed = interactPressed;
         this = intent;
         if (previousJumpPressed)
             jumpPressed = true;
         if (previousWingFlapPressed)
             wingFlapPressed = true;
+        if (previousInteractPressed)
+            interactPressed = true;
     }
     
     public void ClearTransient()
@@ -52,6 +59,7 @@ public struct MovementIntent
         jumpHeld = false;     
         jumpPressed = false;
         wingFlapPressed = false;
+        interactPressed = false;
         slide = false;
         flight = false;
         dart = false;
@@ -71,6 +79,19 @@ public struct MovementIntent
     public bool ReadjumpPressed()
     {
         return jumpPressed;
+    }
+
+    public void SetInteractPressed(bool pressed)
+    {
+        if (pressed)
+            interactPressed = true;
+    }
+
+    public bool ConsumeInteractPressed()
+    {
+        bool pressed = interactPressed;
+        interactPressed = false;
+        return pressed;
     }
 
     public void SetWingFlapPressed(bool pressed)
