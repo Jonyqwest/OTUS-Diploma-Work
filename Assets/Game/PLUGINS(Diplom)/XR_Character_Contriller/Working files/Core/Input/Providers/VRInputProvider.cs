@@ -191,13 +191,14 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         Vector2 stickInput = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
         bool hasStickInput = stickInput.magnitude > 0.01f;
 
-        // Инерционный докат без стика: тело катится само, голова едет с ним.
-        // Телепорт-привязка «дельта голова−тело» в это время отключена, иначе
-        // тело дёргается вокруг головы затухающей вибрацией. Привязка включается
-        // обратно, когда скорость упала до шаговой — там уже идёт сильное гашение.
+        // При инерционном докате и соскальзывании тело ведущее, голова едет с ним.
+        // Не превращаем возникающую дельту «голова−тело» обратно в команду ходьбы,
+        // иначе контроллер тормозит падение и возвращает шар под голову.
         float bodySpeed = _bodyСontroller != null ? _bodyСontroller.SpeedDriver.SpeedHorMagnitude : 0f;
         float walkSpeed = _bodyСontroller != null ? _bodyСontroller.Runtime.characterConfig.maxWalkSpeed : 4.4f;
-        bool coastingWithoutInput = !hasStickInput && !intent.walkMode && bodySpeed > walkSpeed;
+        bool slopeSliding = _bodyСontroller != null && _bodyСontroller.IsSlopeSliding;
+        bool coastingWithoutInput = slopeSliding ||
+                                    (!hasStickInput && !intent.walkMode && bodySpeed > walkSpeed);
 
         Vector3 walkDeltaWorld = _header.position - _body.position;
         walkDeltaWorld.y = 0;
@@ -238,8 +239,8 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         _header.parent.position -= deltaBodyPosition; 
         
         //плохо очень плохо, но давай тут плавно подвигать голову к телу если тело очень далеко
-        // if ((_head.position - _body.position).magnitude > _maxDistanceBetweenHeadBodyMagnitude)
-        //     _head.position = Vector3.Lerp(_head.position, _body.position, 0.01f);
+        // if ((_header.position - _body.position).magnitude > _maxDistanceBetweenHeadBodyMagnitude)
+        //     _header.position = Vector3.Lerp(_header.position, _body.position, 0.01f);
         // --- moveRun: thumbstick ---
         // float h = Input.GetAxisRaw("Horizontal");
         // float v = Input.GetAxisRaw("Vertical");

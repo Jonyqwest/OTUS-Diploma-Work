@@ -14,6 +14,9 @@ public class BallCharacterConfig : ScriptableObject
     public float dartSlideEndLeadTime = 0.733f;
     [Tooltip("Сила ускорения, м/с².")]
     public float acceleration = 10f;            // сила ускорения
+    [Tooltip("Угол склона, после которого тело соскальзывает под действием физики и увлекает камеру. 50° — ещё можно идти, 60° — уже скольжение.")]
+    [Range(0f, 89f)]
+    public float slopeSlideAngle = 55f;
 
     [Header("Dart — пригибание, подкат и пикирование")]
     [Tooltip("Минимальная скорость входа в подкат, м/с.")]

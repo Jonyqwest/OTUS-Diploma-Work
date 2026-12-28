@@ -42,8 +42,9 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
     [SerializeField] private BallCharacterConfig _characterConfig;
 
     [Header("Visual Settings")]
-    [Tooltip("Показывать ли дебаг-капсулу физического драйвера (PhisicsDriver)")]
-    [SerializeField] private bool _showDriverCapsule = false;
+    [Tooltip("Показывать PhisicsDriver для отладки независимо от вида камеры и устройства")]
+    [UnityEngine.Serialization.FormerlySerializedAs("_showDriverCapsule")]
+    [SerializeField] private bool DebugShowBall = false;
 
     [Tooltip("Рендереры/меши, которые скрываются при виде от 1-го лица (например: голова, шлем, тело)")]
     [SerializeField] private List<GameObject> _hideInFirstPerson = new List<GameObject>();
@@ -74,7 +75,7 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
         // Применяем слой и отключаем самостолкновения внутри юнита (устраняет дерганье)
         AvatarCollisionResolver.Setup(gameObject, _avatarConstructor.BallDriver, _unitLayer);
         //Создаем модуль скрывающий/показывающий необходимые части авататара в зависимости от вида;
-        _avatarPartsVisuals = new AvatarVisuals( _avatarConstructor.BallDriver, _showDriverCapsule, _hideInFirstPerson, _hideInThirdPerson);
+        _avatarPartsVisuals = new AvatarVisuals( _avatarConstructor.BallDriver, DebugShowBall, _hideInFirstPerson, _hideInThirdPerson);
     }
 
     public void SetFirstPersonView() => _avatarPartsVisuals?.SetFirstPersonView();
@@ -90,7 +91,7 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
     
     public void SetDriverCapsuleVisible(bool isVisible)
     {
-        _showDriverCapsule = isVisible;
+        DebugShowBall = isVisible;
         _avatarPartsVisuals?.SetDriverCapsuleVisible(isVisible);
     }
 
@@ -113,13 +114,22 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
             bridge.AutoDetectJumpLand = false;
         }
     }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        // В Play Mode галочка применяется сразу, без пересоздания аватара.
+        if (Application.isPlaying)
+            _avatarPartsVisuals?.SetDriverCapsuleVisible(DebugShowBall);
+    }
+#endif
     
 // #if UNITY_EDITOR
 //     private void OnValidate()
 //     {
 //         if (Application.isPlaying && _avatarPartsVisuals != null)
 //         {
-//             _avatarPartsVisuals.SetDriverCapsuleVisible(_showDriverCapsule);
+//             _avatarPartsVisuals.SetDriverCapsuleVisible(DebugShowBall);
 //         }
 //
 //         if (Application.isPlaying && _driver is BallCharacterController controller && _characterConfig != null)

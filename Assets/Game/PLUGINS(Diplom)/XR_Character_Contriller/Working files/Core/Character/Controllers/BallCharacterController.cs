@@ -67,6 +67,7 @@ namespace Core.Character.Controllers
             _jumpControll.Reset();
             _dartModule?.Reset();
             _slipControll.Reset();
+            IsSlopeSliding = false;
         }
 
         public enum CharacterState
@@ -143,6 +144,8 @@ namespace Core.Character.Controllers
         private bool _hasLastViewDirection;
 
         public bool IsGrounded => _groundMod != null && _groundMod.IsGrounded;
+        /// <summary>Тело соскальзывает с крутого склона; до безопасной земли оно ведёт камеру за собой.</summary>
+        public bool IsSlopeSliding { get; private set; }
         public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
         /// <summary>Полёт запрошен в воздухе и включится на вершине прыжка.</summary>
         public bool IsFlightPending => _flyControll != null && _flyControll.FlightRequested &&
@@ -286,6 +289,8 @@ namespace Core.Character.Controllers
         //// 🔑 Разруливает каждый кадр 
         public void ApplyMovement(ref MovementIntent intent, float dt)
         {
+            UpdateSlopeSliding();
+
             if (IsSliding)
                 KnockDownOverlappedUnits();
 
@@ -374,11 +379,20 @@ namespace Core.Character.Controllers
             {
                 if (!dartHandledMovement)
                 {
-                    // 2. Перемещение
-                    RunMovement(intent, dt);
+                    if (IsSlopeSliding)
+                    {
+                        // На крутом склоне не возвращаем шар под голову и не тормозим его:
+                        // гравитация и контакты ведут тело, а FirstPersonMode двигает VR-риг вслед.
+                        Runtime.SetRunMode();
+                    }
+                    else
+                    {
+                        // 2. Перемещение
+                        RunMovement(intent, dt);
 
-                    // 3. Остановка
-                    StopMovement(intent, dt);
+                        // 3. Остановка
+                        StopMovement(intent, dt);
+                    }
                 }
             }
             
@@ -388,6 +402,31 @@ namespace Core.Character.Controllers
         
         
         private bool _wasReverseInput;
+
+        private void UpdateSlopeSliding()
+        {
+            if (_groundMod == null || IsFlying || IsSlipping)
+            {
+                IsSlopeSliding = false;
+                return;
+            }
+
+            GroundState ground = _groundMod.State;
+            bool steepSurfaceContact = _groundMod.IsContacted &&
+                                       ground.slopeAngle > Runtime.characterConfig.slopeSlideAngle &&
+                                       ground.slopeAngle < 90f;
+            if (steepSurfaceContact)
+            {
+                IsSlopeSliding = true;
+                return;
+            }
+
+            // После отрыва от склона состояние сохраняется: всё падение ведёт тело.
+            // Возврат управления — только по реальному контакту с безопасной землёй.
+            bool safeGroundContact = _groundMod.IsContacted && ground.contactType == ContactType.Ground;
+            if (safeGroundContact)
+                IsSlopeSliding = false;
+        }
 
         private void StopMovement(MovementIntent intent, float dt)
         {

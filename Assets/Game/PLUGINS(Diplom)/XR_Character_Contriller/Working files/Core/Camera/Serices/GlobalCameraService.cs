@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace Services.CameraService
 {
@@ -89,6 +90,7 @@ namespace Services.CameraService
             {
                 _displayMode = ActiveDisplayMode.VirtualReality;
                 InstantiateVrCamera();
+                ConfigureVrAntiAliasing();
                 EnableOnlyCamera(_cameraVR);
                 Debug.Log("[GlobalCameraService] 🥽 Инициализирован VR режим.");
             }
@@ -98,6 +100,19 @@ namespace Services.CameraService
                 EnableOnlyCamera(_cameraMono);
                 Debug.Log("[GlobalCameraService] 🖥️ Инициализирован Desktop/Mobile Mono режим.");
             }
+        }
+
+        private void ConfigureVrAntiAliasing()
+        {
+            if (_cameraVR == null) return;
+
+            UniversalAdditionalCameraData cameraData = _cameraVR.GetComponent<UniversalAdditionalCameraData>();
+            if (cameraData == null)
+                cameraData = _cameraVR.gameObject.AddComponent<UniversalAdditionalCameraData>();
+
+            // Самый дешёвый вариант сглаживания URP, только для VR-камеры.
+            cameraData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+            cameraData.antialiasingQuality = AntialiasingQuality.Low;
         }
 
         private void EnableOnlyCamera(Camera targetCamera)
