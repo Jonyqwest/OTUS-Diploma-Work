@@ -198,7 +198,7 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         float walkSpeed = _bodyСontroller != null ? _bodyСontroller.Runtime.characterConfig.maxWalkSpeed : 4.4f;
         bool slopeSliding = _bodyСontroller != null && _bodyСontroller.IsSlopeSliding;
         bool coastingWithoutInput = slopeSliding ||
-                                    (!hasStickInput && !intent.walkMode && bodySpeed > walkSpeed);
+                                    (!hasStickInput && bodySpeed > walkSpeed);
 
         Vector3 walkDeltaWorld = _header.position - _body.position;
         walkDeltaWorld.y = 0;

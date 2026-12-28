@@ -144,7 +144,7 @@ namespace Core.Character.Controllers
         private bool _hasLastViewDirection;
 
         public bool IsGrounded => _groundMod != null && _groundMod.IsGrounded;
-        /// <summary>Тело соскальзывает с крутого склона; до безопасной земли оно ведёт камеру за собой.</summary>
+        /// <summary>Тело соскальзывает с крутого склона, пока не разгонится до бега или не коснётся безопасной земли.</summary>
         public bool IsSlopeSliding { get; private set; }
         public bool IsFlying => CurrentState == CharacterState.Flight || _isFlyState;
         /// <summary>Полёт запрошен в воздухе и включится на вершине прыжка.</summary>
@@ -415,14 +415,23 @@ namespace Core.Character.Controllers
             bool steepSurfaceContact = _groundMod.IsContacted &&
                                        ground.slopeAngle > Runtime.characterConfig.slopeSlideAngle &&
                                        ground.slopeAngle < 90f;
+
+            // Выходим только при уверенном беге, с небольшим запасом выше скорости шага.
+            float runExitSpeed = Runtime.characterConfig.maxWalkSpeed *
+                                 Runtime.characterConfig.slopeSlideExitSpeedMultiplier;
+            if (_speed.SpeedHorMagnitude > runExitSpeed)
+            {
+                IsSlopeSliding = false;
+                return;
+            }
+
             if (steepSurfaceContact)
             {
                 IsSlopeSliding = true;
                 return;
             }
 
-            // После отрыва от склона состояние сохраняется: всё падение ведёт тело.
-            // Возврат управления — только по реальному контакту с безопасной землёй.
+            // После отрыва от склона состояние сохраняется до касания безопасной земли.
             bool safeGroundContact = _groundMod.IsContacted && ground.contactType == ContactType.Ground;
             if (safeGroundContact)
                 IsSlopeSliding = false;

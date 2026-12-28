@@ -17,6 +17,9 @@ public class BallCharacterConfig : ScriptableObject
     [Tooltip("Угол склона, после которого тело соскальзывает под действием физики и увлекает камеру. 50° — ещё можно идти, 60° — уже скольжение.")]
     [Range(0f, 89f)]
     public float slopeSlideAngle = 55f;
+    [Tooltip("Порог выхода из соскальзывания в обычный бег: множитель скорости шага. 1.2 — на 20% быстрее шага.")]
+    [Min(1f)]
+    public float slopeSlideExitSpeedMultiplier = 1.2f;
 
     [Header("Dart — пригибание, подкат и пикирование")]
     [Tooltip("Минимальная скорость входа в подкат, м/с.")]
