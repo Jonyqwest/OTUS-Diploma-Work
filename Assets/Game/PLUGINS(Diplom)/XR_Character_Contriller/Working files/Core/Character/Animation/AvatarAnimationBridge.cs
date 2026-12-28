@@ -515,7 +515,9 @@ namespace Core.Character.Animation
             if (_feet == null)
                 return;
 
-            if (_footGrounding)
+            // Во время стартового наклона ступнями управляет общая поза модели:
+            // посадка на пол не должна выпрямлять корпус обратно.
+            if (_footGrounding && !controller.IsDartLaunching)
                 _feet.Apply(IsGrounded, IsInState(PlantedStates), _groundMask, dt);
             else
                 _feet.Reset();

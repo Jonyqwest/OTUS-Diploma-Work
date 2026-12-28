@@ -8,8 +8,15 @@ public class BallCharacterConfig : ScriptableObject
     public float maxWalkSpeed = 2f;            // скорость шага
     [Tooltip("Максимальная скорость бега, м/с.")]
     public float maxRunSpeed = 15f;             // скорость бега
-    [Tooltip("Длительность подката Dart, секунды.")]
+    [Tooltip("Полная длительность импульса и подката, секунды. За это время пройденная дистанция равна идеальному обычному разгону.")]
+    [Min(0.1f)]
     public float dartSlideDuration = 1.5f;
+    [Tooltip("Длительность стартового рывка с наклоном корпуса до начала анимации подката, секунды.")]
+    [Min(0f)]
+    public float dartLaunchDuration = 0.18f;
+    [Tooltip("Наклон визуальной модели вперёд в начале рывка, градусы. На физическое тело и камеру не влияет.")]
+    [Range(0f, 80f)]
+    public float dartLaunchLeanAngle = 45f;
     [Tooltip("За сколько секунд до конца физики запустить анимацию вставания.")]
     public float dartSlideEndLeadTime = 0.733f;
     [Tooltip("Сила ускорения, м/с².")]
@@ -22,8 +29,6 @@ public class BallCharacterConfig : ScriptableObject
     public float slopeSlideExitSpeedMultiplier = 1.2f;
 
     [Header("Dart — пригибание, подкат и пикирование")]
-    [Tooltip("Минимальная скорость входа в подкат, м/с.")]
-    public float dartSlideMinSpeed = 5f;
     [Tooltip("Насколько опускается камера в приседе и подкате, метры.")]
     public float dartCameraDrop = 0.65f;
     [Tooltip("Высота капсулы в приседе и подкате, метры.")]

@@ -155,6 +155,8 @@ namespace Core.Character.Controllers
         public float FlightBankAngle => _flyControll != null ? _flyControll.FlightBankAngle : 0f;
         public bool IsCrouching => _dartModule != null && _dartModule.IsCrouching;
         public bool IsSliding => _dartModule != null && _dartModule.IsSliding;
+        public bool IsDartLaunching => _dartModule != null && _dartModule.IsLaunching;
+        public float DartLaunchPitch => _dartModule != null ? _dartModule.LaunchPitch : 0f;
         public bool IsSlipping => _slipControll != null && _slipControll.IsActive;
         // Диагональный walk-ввод физически достигает maxWalkSpeed * sqrt(2).
         // Учитываем его только в пороге выбора анимации, физику не меняя.

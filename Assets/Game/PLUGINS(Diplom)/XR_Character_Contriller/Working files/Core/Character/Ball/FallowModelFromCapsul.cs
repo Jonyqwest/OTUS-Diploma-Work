@@ -31,11 +31,14 @@ public class FallowModelFromCapsul : MonoBehaviour
 
         _owner.position = _transform.position;
 
-        // Крен применяется только к визуальному корню AvatarFacade.
+        // Крен и стартовый наклон применяются только к визуальному корню AvatarFacade.
         // Collider, Rigidbody и камера продолжают использовать исходный поворот.
         float bankAngle = _controller != null ? _controller.FlightBankAngle : 0f;
         _bank = Mathf.SmoothDampAngle(
             _bank, bankAngle, ref _bankVelocity, BankSmoothTime, Mathf.Infinity, Time.deltaTime);
-        _owner.rotation = _transform.rotation * Quaternion.AngleAxis(_bank, Vector3.forward);
+        float launchPitch = _controller != null ? _controller.DartLaunchPitch : 0f;
+        _owner.rotation = _transform.rotation *
+                          Quaternion.AngleAxis(launchPitch, Vector3.right) *
+                          Quaternion.AngleAxis(_bank, Vector3.forward);
     }
 }

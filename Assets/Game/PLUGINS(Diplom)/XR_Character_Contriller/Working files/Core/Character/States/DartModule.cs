@@ -25,6 +25,7 @@ namespace Core.Character.States
 
         private bool wasDartHeld;
         private bool isSliding;
+        private bool slideAnimationStarted;
         private bool slideEndNotified;
         private float slideElapsed;
         private float slideStartSpeed;
@@ -35,9 +36,23 @@ namespace Core.Character.States
 
         public bool IsCrouching { get; private set; }
         public bool IsSliding => isSliding;
+        public bool IsLaunching => isSliding && !slideAnimationStarted;
         public float CrouchBlend => crouchBlend;
         public float SlideElapsed => slideElapsed;
         public float SlideDuration => controller.Runtime.characterConfig.dartSlideDuration;
+        public float LaunchPitch
+        {
+            get
+            {
+                if (!IsLaunching)
+                    return 0f;
+
+                BallCharacterConfig config = controller.Runtime.characterConfig;
+                float launchDuration = Mathf.Max(0.0001f, config.dartLaunchDuration);
+                float progress = Mathf.Clamp01(slideElapsed / launchDuration);
+                return Mathf.Lerp(config.dartLaunchLeanAngle, 0f, progress);
+            }
+        }
 
         public DartModule(BallCharacterController controller)
         {
@@ -84,11 +99,10 @@ namespace Core.Character.States
                 return false;
             }
 
-            if (!isSliding && dartPressed &&
-                controller.SpeedDriver.SpeedHorMagnitude >= config.dartSlideMinSpeed)
-            {
+            // На земле подкат доступен с любой скоростью, включая старт с места.
+            // В полёте ранняя ветка выше оставляет эту кнопку пикированию.
+            if (!isSliding && dartPressed)
                 StartSlide(config);
-            }
 
             if (isSliding)
             {
@@ -113,18 +127,43 @@ namespace Core.Character.States
                 ? horizontalVelocity.normalized
                 : controller.Orientation.normalized;
             slideDirection.y = 0f;
+            if (slideDirection.sqrMagnitude < 0.0001f)
+                slideDirection = Vector3.forward;
+            slideDirection.Normalize();
 
             float entrySpeed = horizontalVelocity.magnitude;
-            float walkSpeed = config.maxWalkSpeed;
+            float duration = Mathf.Max(0.1f, config.dartSlideDuration);
+            float acceleration = Mathf.Max(0f, config.acceleration);
+            float referenceMaxSpeed = Mathf.Max(entrySpeed, config.maxRunSpeed);
+            float referenceDistance;
 
-            // (start + walk) / 2 = entry: за то же время проходим ту же дистанцию.
-            slideStartSpeed = Mathf.Max(walkSpeed, 2f * entrySpeed - walkSpeed);
+            // Эталон: обычный разгон до maxRunSpeed, затем движение с этой скоростью.
+            // Площадь треугольника скорости подката должна равняться его дистанции.
+            if (acceleration > 0.0001f)
+            {
+                float timeToMax = Mathf.Clamp(
+                    (referenceMaxSpeed - entrySpeed) / acceleration,
+                    0f,
+                    duration);
+                referenceDistance = entrySpeed * timeToMax +
+                                    0.5f * acceleration * timeToMax * timeToMax +
+                                    referenceMaxSpeed * (duration - timeToMax);
+            }
+            else
+            {
+                referenceDistance = entrySpeed * duration;
+            }
+
+            // Скорость линейно падает до нуля: 0.5 * start * duration = distance.
+            slideStartSpeed = 2f * referenceDistance / duration;
             slideElapsed = 0f;
             slideEndNotified = false;
+            slideAnimationStarted = config.dartLaunchDuration <= 0f;
             isSliding = true;
             IsCrouching = true;
             controller.CurrentState = BallCharacterController.CharacterState.Slide;
-            controller.NotifySlideStarted();
+            if (slideAnimationStarted)
+                controller.NotifySlideStarted();
         }
 
         private void TickSlide(MovementIntent intent, float dt, BallCharacterConfig config)
@@ -132,12 +171,21 @@ namespace Core.Character.States
             slideElapsed += dt;
             float duration = Mathf.Max(0.1f, config.dartSlideDuration);
             float progress = Mathf.Clamp01(slideElapsed / duration);
-            float speed = Mathf.Lerp(slideStartSpeed, config.maxWalkSpeed, progress);
+            float speed = Mathf.Lerp(slideStartSpeed, 0f, progress);
+
+            // Физический рывок и сбивание начинаются сразу, а текущая анимация
+            // подката — после короткой спринтерской фазы наклона.
+            float launchDuration = Mathf.Clamp(config.dartLaunchDuration, 0f, duration);
+            if (!slideAnimationStarted && slideElapsed >= launchDuration)
+            {
+                slideAnimationStarted = true;
+                controller.NotifySlideStarted();
+            }
 
             float endRequestTime = Mathf.Max(
                 0f,
                 duration - Mathf.Max(0f, config.dartSlideEndLeadTime));
-            if (!slideEndNotified && slideElapsed >= endRequestTime)
+            if (!slideEndNotified && slideAnimationStarted && slideElapsed >= endRequestTime)
             {
                 slideEndNotified = true;
                 controller.NotifySlideEndRequested();
