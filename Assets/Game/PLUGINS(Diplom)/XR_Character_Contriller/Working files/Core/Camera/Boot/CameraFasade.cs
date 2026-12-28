@@ -3,6 +3,7 @@ using Services.CameraService;
 using Core.Camera;
 using Core.Character.Capsule;
 using UnityEngine;
+using UnityEngine.XR;
 
 public class CameraFasade : MonoBehaviour
 {
@@ -20,6 +21,8 @@ public class CameraFasade : MonoBehaviour
     private bool _isInitialized = false;
     private Coroutine _transitionCoroutine;
     private IControllable _currentUnit;
+    private InputDevice _rightController;
+    private bool _wasRightViewButtonHeld;
 
     [Header("Optional VR Module")]
     [Tooltip("Префаб XR Rig (интеракторы, контроллеры рук, VR-камера). Спавнится ТОЛЬКО если обнаружен VR-шлем!")]
@@ -191,8 +194,21 @@ public class CameraFasade : MonoBehaviour
     {
         if (cam == null) return;
 
-        // Переключение вида по клавише V
-        if (Input.GetKeyDown(KeyCode.V))
+        bool toggleViewPressed = Input.GetKeyDown(KeyCode.V);
+
+        if (_cameraType == CameraType.Vr)
+        {
+            if (!_rightController.isValid)
+                _rightController = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+
+            bool rightViewHeld = _rightController.isValid &&
+                                 _rightController.TryGetFeatureValue(CommonUsages.secondaryButton, out bool pressed) &&
+                                 pressed;
+            toggleViewPressed |= rightViewHeld && !_wasRightViewButtonHeld;
+            _wasRightViewButtonHeld = rightViewHeld;
+        }
+
+        if (toggleViewPressed)
         {
             CameraViewMode newMode = isThirdPerson ? CameraViewMode.FirstPerson : CameraViewMode.ThirdPerson;
             SetViewMode(newMode);

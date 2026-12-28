@@ -351,6 +351,26 @@ namespace Core.Character.Animation
             PushEvent(flying ? AnimationEventType.EnterFlight : AnimationEventType.ExitFlight);
         }
 
+        /// <summary>Прямой вызов для NPC без BallCharacterController и его событий.</summary>
+        public bool PlaySlipFall()
+        {
+            if (_animator == null)
+                return false;
+
+            HandleSlipStarted();
+            return true;
+        }
+
+        /// <summary>Подъём после падения для автономного NPC без PhysicsDriver.</summary>
+        public bool PlaySlipRecovery()
+        {
+            if (_animator == null)
+                return false;
+
+            HandleSlipRecoveryStarted();
+            return true;
+        }
+
         public void PushEvent(AnimationEventType type, int actionId = 0)
         {
             switch (type)

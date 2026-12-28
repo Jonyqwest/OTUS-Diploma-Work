@@ -10,8 +10,13 @@ public class UncontrolledWanderTest : MonoBehaviour
     [SerializeField] private float _changeDirectionInterval = 4f;
     [SerializeField] private float _wanderRadius = 8f;
 
+    [Header("Slide Knockdown")]
+    [SerializeField, Min(0f)] private float _slipFallDuration = 0.4f;
+    [SerializeField, Min(0f)] private float _slipRecoveryDuration = 1f;
+
     private IControllable _unit;
     private BallCharacterController _ball;
+    private Core.Character.Animation.AvatarAnimationBridge _animationBridge;
     private Rigidbody _body;
     private Rigidbody _driverBody;
     private Collider[] _driverColliders;
@@ -21,9 +26,18 @@ public class UncontrolledWanderTest : MonoBehaviour
     private Vector3 _direction;
     private float _timer;
     private bool _wandering;
+    private bool _fallbackSlipping;
+    private bool _slipRecoveryNotified;
+    private float _slipElapsed;
+
+    public bool IsSlipping => _fallbackSlipping || (_ball != null && _ball.IsSlipping);
 
     private void Awake()
     {
+        _animationBridge = GetComponent<Core.Character.Animation.AvatarAnimationBridge>();
+        if (_animationBridge == null)
+            _animationBridge = GetComponentInChildren<Core.Character.Animation.AvatarAnimationBridge>(true);
+
         _body = GetComponent<Rigidbody>();
         if (_body == null)
             _body = gameObject.AddComponent<Rigidbody>();
@@ -58,6 +72,12 @@ public class UncontrolledWanderTest : MonoBehaviour
 
     private void Update()
     {
+        if (_fallbackSlipping)
+        {
+            TickFallbackSlip(Time.deltaTime);
+            return;
+        }
+
         bool controlled = _unit != null && _unit.isUnderControl;
 
         if (controlled)
@@ -73,7 +93,7 @@ public class UncontrolledWanderTest : MonoBehaviour
         if (!_wandering)
             StartWandering();
 
-        if (_ball != null && _ball.IsSlipping)
+        if (IsSlipping)
             return;
 
         TickWander();
@@ -83,11 +103,22 @@ public class UncontrolledWanderTest : MonoBehaviour
     {
         if (!_wandering || _body == null) return;
 
-        if (_ball != null && _ball.IsSlipping)
+        if (IsSlipping)
         {
             _body.linearVelocity = Vector3.zero;
             _body.angularVelocity = Vector3.zero;
             return;
+        }
+
+        // У NPC без PhysicsDriver визуальную модель поворачивает не RotateBallCapsule,
+        // а это тело. Раньше наличие Rigidbody завершало TickWander до поворота.
+        if (_ball == null && _direction.sqrMagnitude > 0.0001f)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(_direction, Vector3.up);
+            _body.MoveRotation(Quaternion.Slerp(
+                _body.rotation,
+                targetRotation,
+                _turnSpeed * Time.fixedDeltaTime));
         }
 
         if (_body.isKinematic)
@@ -132,6 +163,54 @@ public class UncontrolledWanderTest : MonoBehaviour
             return;
 
         _driverBody.MovePosition(_body.position);
+    }
+
+    /// <summary>Единая точка сбивания: с полноценным драйвером и без него.</summary>
+    public bool TryTriggerSlideKnockDown(BallCharacterController source)
+    {
+        if (IsSlipping || (_ball != null && _ball == source))
+            return false;
+
+        if (_ball != null)
+        {
+            Debug.Log($"[SlideHit] {name}: контакт получен, запущен SlipStart через BallCharacterController.", this);
+            _ball.TriggerSlip();
+            return true;
+        }
+
+        // В текущей сцене у NPC удалён AvatarFacade. В этом случае достаточно
+        // остановить его собственное тело и проиграть те же клипы через мост.
+        _fallbackSlipping = true;
+        _slipElapsed = 0f;
+        _slipRecoveryNotified = false;
+        _body.linearVelocity = Vector3.zero;
+        _body.angularVelocity = Vector3.zero;
+
+        bool animationStarted = _animationBridge != null && _animationBridge.PlaySlipFall();
+        Debug.Log(
+            $"[SlideHit] {name}: контакт получен без PhysicsDriver; " +
+            $"Rigidbody остановлен, SweepFall={(animationStarted ? "запущен" : "НЕ запущен")}.",
+            this);
+        if (!animationStarted)
+        {
+            Debug.LogWarning(
+                $"[SlideHit] {name}: не найден AvatarAnimationBridge с Animator — падение без анимации.",
+                this);
+        }
+        return true;
+    }
+
+    private void TickFallbackSlip(float dt)
+    {
+        _slipElapsed += dt;
+        if (!_slipRecoveryNotified && _slipElapsed >= _slipFallDuration)
+        {
+            _slipRecoveryNotified = true;
+            _animationBridge?.PlaySlipRecovery();
+        }
+
+        if (_slipElapsed >= _slipFallDuration + _slipRecoveryDuration)
+            _fallbackSlipping = false;
     }
 
     private void StartWandering()

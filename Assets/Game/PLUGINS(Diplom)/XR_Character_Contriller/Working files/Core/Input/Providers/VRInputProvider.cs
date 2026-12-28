@@ -328,12 +328,12 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
         prevHeadPosition = _header.position;
         //////
         
-        // Прыжок по голове, Пробелу или кнопке B правого контроллера:
-        // чем дольше держим — тем выше (как Пробел на ПК).
+        // Прыжок по голове, Пробелу или кнопке A правого контроллера:
+        // чем дольше держим — тем выше (как Пробел на ПК). Кнопка B переключает вид.
         var rightController = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
         bool rightJumpHeld = false;
         if (rightController.isValid)
-            rightController.TryGetFeatureValue(CommonUsages.secondaryButton, out rightJumpHeld);
+            rightController.TryGetFeatureValue(CommonUsages.primaryButton, out rightJumpHeld);
         bool rightJumpPressed = rightJumpHeld && !_wasRightJumpButtonHeld;
         _wasRightJumpButtonHeld = rightJumpHeld;
 

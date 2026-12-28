@@ -477,8 +477,18 @@ namespace Core.Character.Controllers
                 CalculateSpeed();
         }
 
+        [Header("Debug")]
+        [Tooltip("Логировать физические контакты и успешные сбивания во время подката.")]
+        [SerializeField] private bool _debugSlideHits = true;
+
         private void OnCollisionEnter(Collision collision)
         {
+            if (IsSliding && _debugSlideHits)
+            {
+                Debug.Log(
+                    $"[SlideHit] Физический контакт: {collision.collider.name}",
+                    collision.collider);
+            }
             TryKnockDownBySlide(collision);
 
             // Любой физический удар прерывает планирование: стена, земля,
@@ -495,21 +505,37 @@ namespace Core.Character.Controllers
 
         private void TryKnockDownBySlide(Collision collision)
         {
-            if (!IsSliding)
+            if (IsSliding)
+                TryKnockDownCollider(collision.collider);
+        }
+
+        private void TryKnockDownCollider(Collider hit)
+        {
+            if (hit == null)
                 return;
 
-            BallCharacterController target = collision.collider.GetComponentInParent<BallCharacterController>();
+            // Часть NPC работает без AvatarFacade и PhysicsDriver: у них есть
+            // собственные Rigidbody, CapsuleCollider и UncontrolledWanderTest.
+            UncontrolledWanderTest wander = hit.GetComponentInParent<UncontrolledWanderTest>();
+            if (wander != null)
+            {
+                wander.TryTriggerSlideKnockDown(this);
+                return;
+            }
+
+            BallCharacterController target = hit.GetComponentInParent<BallCharacterController>();
             if (target == null)
             {
-                AvatarFacade facade = collision.collider.GetComponentInParent<AvatarFacade>();
+                AvatarFacade facade = hit.GetComponentInParent<AvatarFacade>();
                 if (facade != null && facade.Driver is BallCharacterController npc)
                     target = npc;
             }
 
-            if (target == null || target == this)
+            if (target == null || target == this || target.IsSlipping)
                 return;
 
-            // Повторный вызов во время падения игнорируется самим SlipControllModule.
+            if (_debugSlideHits)
+                Debug.Log($"[SlideHit] Подкат сбивает {target.name}.", target);
             target.TriggerSlip();
         }
 
@@ -517,8 +543,8 @@ namespace Core.Character.Controllers
 
         private void KnockDownOverlappedUnits()
         {
-            // У NPC видимая капсула и Rigidbody-драйвер не связаны иерархией,
-            // поэтому одних OnCollisionEnter/Stay недостаточно.
+            // Проверка ближних коллайдеров не зависит от CollisionEnter: она ловит
+            // и быстрый подкат, и NPC, рядом с которым подкат уже начался.
             Vector3 center = _sphereCollider != null
                 ? _sphereCollider.transform.TransformPoint(_sphereCollider.center)
                 : transform.position;
@@ -532,15 +558,7 @@ namespace Core.Character.Controllers
             int count = Physics.OverlapSphereNonAlloc(
                 center, contactRadius, SlideHitBuffer, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
-            {
-                Collider hit = SlideHitBuffer[i];
-                if (hit == null)
-                    continue;
-
-                AvatarFacade facade = hit.GetComponentInParent<AvatarFacade>();
-                if (facade != null && facade.Driver is BallCharacterController npc && npc != this)
-                    npc.TriggerSlip();
-            }
+                TryKnockDownCollider(SlideHitBuffer[i]);
         }
         
         
