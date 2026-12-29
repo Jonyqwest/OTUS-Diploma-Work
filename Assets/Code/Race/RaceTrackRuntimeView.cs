@@ -5,18 +5,22 @@ using UnityEngine;
 namespace TwinWings.Race
 {
    // Рантайм-строитель представления трассы ИЗ ДАННЫХ TrackDefinition.
-   // Позиции и радиусы в игре не читаются из разбросанных маркеров сцены — они берутся из конфига.
+   // Чекпоинты — префаб POINT, финиш — префаб FINISH, кольца — префаб Ring из первой версии игры.
+   // Позиции и радиусы берутся из конфига, префабы сохраняют свой авторский визуальный масштаб.
    public sealed class RaceTrackRuntimeView : MonoBehaviour
    {
       private const int CircleSegments = 32;
       private const float RingPickupRadius = 3.5f;
 
       [SerializeField] private TrackDefinition _definition;
+      [SerializeField] private GameObject _checkpointPrefab;
+      [SerializeField] private GameObject _finishPrefab;
       [SerializeField] private GameObject _ringPrefab;
 
       private GameObject _generatedRoot;
       private readonly List<TrackRingTrigger> _rings = new();
-      private readonly List<RingCollectibleView> _legacyRings = new();
+      private readonly List<RingCollectibleView> _ringViews = new();
+      private readonly List<TrackBeaconView> _beacons = new();
 
       public TrackDefinition Definition
       {
@@ -35,37 +39,64 @@ namespace TwinWings.Race
 
          _generatedRoot = new GameObject("[TrackGenerated]");
          _generatedRoot.transform.SetParent(transform, false);
-         _rings.Clear();
-         _legacyRings.Clear();
 
          Material checkpointMat = CreateLineMaterial(new Color(0.25f, 0.85f, 1f, 1f));
          Material ringMat = CreateLineMaterial(new Color(1f, 0.84f, 0.15f, 1f));
 
+         GameObject checkpointPrefab = _checkpointPrefab != null ? _checkpointPrefab : Resources.Load<GameObject>("Prefabs/Track/POINT");
          foreach (TrackCheckpoint cp in _definition.checkpoints)
          {
-            GameObject go = CreateChild($"Checkpoint_{cp.order}", cp.position, cp.rotation);
-            var collider = go.AddComponent<SphereCollider>();
-            collider.isTrigger = true;
-            collider.radius = cp.radius;
-
-            DrawCircle(go, cp.radius, checkpointMat, 0.7f);
-            var trigger = go.AddComponent<TrackCheckpointTrigger>();
-            trigger.Configure(cp.order, input, trackedBody);
+            if (checkpointPrefab != null)
+            {
+               GameObject go = Object.Instantiate(checkpointPrefab, cp.position, cp.rotation, _generatedRoot.transform);
+               go.name = $"POINT_{cp.order}";
+               var beacon = go.GetComponentInChildren<TrackBeaconView>();
+               if (beacon != null)
+               {
+                  beacon.Configure(cp.order, cp.radius, false, input, trackedBody);
+                  _beacons.Add(beacon);
+               }
+            }
+            else
+            {
+               // Резервный вариант, если ассет POINT не загрузился.
+               GameObject go = CreateChild($"Checkpoint_{cp.order}", cp.position, cp.rotation);
+               var collider = go.AddComponent<SphereCollider>();
+               collider.isTrigger = true;
+               collider.radius = cp.radius;
+               DrawCircle(go, cp.radius, checkpointMat, 0.7f);
+               var trigger = go.AddComponent<TrackCheckpointTrigger>();
+               trigger.Configure(cp.order, input, trackedBody);
+            }
          }
 
-         GameObject prefab = _ringPrefab != null ? _ringPrefab : Resources.Load<GameObject>("Prefabs/Rings/Ring");
+         GameObject finishPrefab = _finishPrefab != null ? _finishPrefab : Resources.Load<GameObject>("Prefabs/Track/FINISH");
+         bool hasFinish = finishPrefab != null && (_definition.finishPosition.sqrMagnitude > 0.01f);
+         if (hasFinish)
+         {
+            GameObject go = Object.Instantiate(finishPrefab, _definition.finishPosition, Quaternion.identity, _generatedRoot.transform);
+            go.name = "FINISH";
+            var finishBeacon = go.GetComponentInChildren<TrackBeaconView>();
+            if (finishBeacon != null)
+            {
+               finishBeacon.Configure(0, _definition.finishRadius, true, input, trackedBody);
+               _beacons.Add(finishBeacon);
+            }
+         }
+
+         GameObject ringPrefab = _ringPrefab != null ? _ringPrefab : Resources.Load<GameObject>("Prefabs/Rings/Ring");
          for (int i = 0; i < _definition.ringPoints.Count; i++)
          {
             Vector3 pos = _definition.ringPoints[i];
-            if (prefab != null)
+            if (ringPrefab != null)
             {
-               GameObject go = Object.Instantiate(prefab, pos, prefab.transform.rotation, _generatedRoot.transform);
+               GameObject go = Object.Instantiate(ringPrefab, pos, ringPrefab.transform.rotation, _generatedRoot.transform);
                go.name = $"Ring_{i + 1}";
                var ringView = go.GetComponent<RingCollectibleView>();
                if (ringView != null)
                {
                   ringView.Configure(i + 1, input, trackedBody);
-                  _legacyRings.Add(ringView);
+                  _ringViews.Add(ringView);
                }
             }
             else
@@ -82,24 +113,32 @@ namespace TwinWings.Race
          }
       }
 
-      public void ResetRings()
+      public void ResetRunObjects()
       {
          foreach (TrackRingTrigger ring in _rings)
          {
             if (ring != null)
                ring.ResetRing();
          }
-         foreach (RingCollectibleView ring in _legacyRings)
+
+         foreach (RingCollectibleView ring in _ringViews)
          {
             if (ring != null)
                ring.ResetRing();
+         }
+
+         foreach (TrackBeaconView beacon in _beacons)
+         {
+            if (beacon != null)
+               beacon.ResetBeacon();
          }
       }
 
       public void ClearGenerated()
       {
          _rings.Clear();
-         _legacyRings.Clear();
+         _ringViews.Clear();
+         _beacons.Clear();
          if (_generatedRoot != null)
          {
             Destroy(_generatedRoot);

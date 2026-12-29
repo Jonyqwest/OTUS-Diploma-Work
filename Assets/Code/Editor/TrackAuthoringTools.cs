@@ -51,6 +51,12 @@ namespace TwinWings.Editor
          foreach (TrackRingMarker r in rings)
             asset.ringPoints.Add(r.transform.position);
 
+         if (asset.checkpoints.Count > 0)
+         {
+            TrackCheckpoint last = asset.checkpoints[asset.checkpoints.Count - 1];
+            asset.finishPosition = last.position + (last.rotation * Vector3.forward) * 22f;
+         }
+
          List<string> errors = TrackRules.Validate(asset);
          if (isNew)
          {
