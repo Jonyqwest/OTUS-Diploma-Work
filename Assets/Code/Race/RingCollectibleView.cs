@@ -1,69 +1,82 @@
 using System.Collections;
-using System.Collections.Generic;
+using TwinWings.Domains.Track;
 using UnityEngine;
 
 namespace TwinWings.Race
 {
-   // Визуал и триггер настоящего префаба кольца из первой версии игры.
-   // Имена сериализованных полей speed/ringPref/flash/particle совпадают с оригинальным Ring.prefab,
-   // поэтому связи внутри префаба подхватываются автоматически.
+   // Визуал и триггер префаба Ring из первой версии игры — с окном «догорания».
+   // Любое касание (Хары или фантома) запускает вспышку и схлопывание; пока кольцо не скрылось,
+   // другие гонщики успевают перехватить его и получить своё очко. Звук — только для игрока.
+   // Имена сериализованных полей совпадают с оригинальным Ring.prefab.
    public sealed class RingCollectibleView : MonoBehaviour
    {
       public float speed = -100f;
+
+      [Tooltip("Длительность окна, секунд: от первого касания (вспышка и начало сжатия) до скрытия кольца.")]
+      [Range(0.1f, 1f)] public float collapseDuration = 0.24f;
 
       [SerializeField, HideInInspector] private GameObject ringPref;
       [SerializeField] private GameObject flash;
       [SerializeField] private ParticleSystem particle;
 
       private const int LocalPlayerDefaultRacerId = 0;
-      private readonly HashSet<int> _collectedByRacers = new();
 
+      private RingClaimWindow _window;
       private SphereCollider _collider;
       private AudioSource _audio;
       private IRaceTrackInput _input;
       private Rigidbody _fallbackPlayerBody;
       private Vector3 _initialScale = Vector3.one;
-      private bool _playerCollected;
-      private Coroutine _scaleRoutine;
-      private Coroutine _flashRoutine;
+      private bool _playerSoundPlayed;
+      private int _ringId = -1;
+      private Coroutine _collapseRoutine;
 
       private void Awake()
       {
          _initialScale = transform.localScale;
          _collider = GetComponent<SphereCollider>();
          _audio = GetComponent<AudioSource>();
+         EnsureWindow();
          if (flash != null)
             flash.SetActive(false);
       }
 
       private void Update()
       {
-         // Точно формула из старого ringScript: направление вращения зависит от знака speed в префабе.
+         // Точная формула вращения из старого ringScript.
          transform.Rotate(0f, -speed * Time.deltaTime, 0f);
+      }
+
+      private void EnsureWindow()
+      {
+         if (_window == null)
+            _window = new RingClaimWindow(collapseDuration);
       }
 
       public void Configure(int ringId, IRaceTrackInput input, Rigidbody trackedBody)
       {
-         if (_input == null)
+         if (_window == null)
             _initialScale = transform.localScale;
 
          _ringId = ringId;
          _input = input;
          _fallbackPlayerBody = trackedBody;
+         EnsureWindow();
       }
-
-      private int _ringId = -1;
 
       public void ResetRing()
       {
-         if (_scaleRoutine != null) StopCoroutine(_scaleRoutine);
-         if (_flashRoutine != null) StopCoroutine(_flashRoutine);
-         _scaleRoutine = null;
-         _flashRoutine = null;
-
-         _collectedByRacers.Clear();
-         _playerCollected = false;
+         // Вызывается извне — в том числе когда GameObject уже скрыт.
          gameObject.SetActive(true);
+         if (_collapseRoutine != null)
+         {
+            StopCoroutine(_collapseRoutine);
+            _collapseRoutine = null;
+         }
+
+         EnsureWindow();
+         _window.Reset();
+         _playerSoundPlayed = false;
          transform.localScale = _initialScale;
 
          if (ringPref != null)
@@ -78,14 +91,17 @@ namespace TwinWings.Race
 
       private void OnTriggerEnter(Collider other)
       {
-         if (_playerCollected)
+         EnsureWindow();
+         if (!_window.IsOpenAt(Time.time) && _collapseRoutine == null && !gameObject.activeSelf)
+            return;
+
+         Rigidbody body = other.attachedRigidbody;
+         if (body == null)
             return;
 
          int racerId;
          bool isLocalPlayer;
-
-         Rigidbody body = other.attachedRigidbody;
-         RingCollectorBody marker = body != null ? body.GetComponent<RingCollectorBody>() : null;
+         RingCollectorBody marker = body.GetComponent<RingCollectorBody>();
          if (marker != null)
          {
             racerId = marker.racerId;
@@ -98,109 +114,58 @@ namespace TwinWings.Race
          }
          else
          {
-            // Обычные стены, деревья и прочие объекты кольцо не реагируют.
             return;
          }
 
-         // Каждый соперник собирает данное кольцо не более одного раза за проход гонки.
-         if (!_collectedByRacers.Add(racerId))
+         if (!_window.TryClaim(racerId, Time.time))
             return;
 
          _input?.PushRingPickup(new RingPickupSignal(_ringId, racerId, isLocalPlayer));
-         ReactFlash();
 
-         if (isLocalPlayer)
-            ReactPlayerCollect();
-         else
-            ReactGhostCollect();
-      }
-
-      private void ReactFlash()
-      {
+         // Визуал срабатывает на любого соперника; звук — только для Хары.
          if (flash != null)
             flash.SetActive(true);
          if (particle != null)
             particle.Play();
 
-         if (_flashRoutine != null)
-            StopCoroutine(_flashRoutine);
-         _flashRoutine = StartCoroutine(FlashOffRoutine());
-      }
-
-      private IEnumerator FlashOffRoutine()
-      {
-         yield return new WaitForSeconds(0.18f);
-         if (flash != null)
-            flash.SetActive(false);
-         _flashRoutine = null;
-      }
-
-      // Игрок собрал кольцо: звук, схлопывание как в оригинале и скрытие модели до рестарта гонки.
-      private void ReactPlayerCollect()
-      {
-         _playerCollected = true;
-         if (_collider != null)
-            _collider.enabled = false;
-         if (_audio != null)
-            _audio.Play();
-
-         if (_scaleRoutine != null)
-            StopCoroutine(_scaleRoutine);
-         _scaleRoutine = StartCoroutine(ShrinkAndHideRoutine());
-      }
-
-      private IEnumerator ShrinkAndHideRoutine()
-      {
-         Vector3 start = _initialScale;
-         float time = 0f;
-         while (time < 0.14f)
+         if (isLocalPlayer && !_playerSoundPlayed)
          {
-            time += Time.deltaTime;
-            transform.localScale = Vector3.Lerp(start, start * 0.05f, Mathf.Clamp01(time / 0.14f));
+            _playerSoundPlayed = true;
+            if (_audio != null)
+               _audio.Play();
+         }
+
+         // Окно запускается строго от первого касания и не продлевается следующими.
+         if (_collapseRoutine == null)
+            _collapseRoutine = StartCoroutine(CollapseRoutine());
+      }
+
+      private IEnumerator CollapseRoutine()
+      {
+         float endTime = Time.time + Mathf.Max(0.05f, collapseDuration);
+         while (Time.time < endTime)
+         {
+            float remaining = (endTime - Time.time) / collapseDuration;
+            float factor = Mathf.Pow(Mathf.Clamp01(remaining), 1.6f);
+            transform.localScale = _initialScale * Mathf.Max(0.03f, factor);
             yield return null;
          }
 
+         _collapseRoutine = null;
+         _window.MarkHidden();
          transform.localScale = _initialScale;
+         if (particle != null)
+            particle.Stop();
+         if (flash != null)
+            flash.SetActive(false);
+
+         // Как в оригинале: кольцо полностью скрывается до рестарта трассы.
+         if (_collider != null)
+            _collider.enabled = false;
          if (ringPref != null)
             ringPref.SetActive(false);
          else
             gameObject.SetActive(false);
-         _scaleRoutine = null;
-      }
-
-      // Фантом собрал кольцо: кольцо «поддаётся» (пульс сжатия + эффекты), но остаётся для игрока.
-      private void ReactGhostCollect()
-      {
-         if (_scaleRoutine != null)
-            return;
-
-         _scaleRoutine = StartCoroutine(GhostYieldPulseRoutine());
-      }
-
-      private IEnumerator GhostYieldPulseRoutine()
-      {
-         Vector3 start = _initialScale;
-         Vector3 squeezed = start * 0.7f;
-         float half = 0.11f;
-         float time = 0f;
-
-         while (time < half)
-         {
-            time += Time.deltaTime;
-            transform.localScale = Vector3.Lerp(start, squeezed, Mathf.Clamp01(time / half));
-            yield return null;
-         }
-
-         time = 0f;
-         while (time < half)
-         {
-            time += Time.deltaTime;
-            transform.localScale = Vector3.Lerp(squeezed, start, Mathf.Clamp01(time / half));
-            yield return null;
-         }
-
-         transform.localScale = start;
-         _scaleRoutine = null;
       }
    }
 }
