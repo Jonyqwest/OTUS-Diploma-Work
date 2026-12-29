@@ -49,6 +49,12 @@ namespace Core.Character.Controllers
         [Tooltip("Высота проверки свободного места над платформой.")]
         [Min(0.5f)] public float clearanceHeight = 1.6f;
 
+        [Header("Прыжок от стены")]
+        [Tooltip("Скорость отталкивания от стены в горизонтальном направлении, м/с.")]
+        [Min(0f)] public float wallJumpOutSpeed = 6f;
+        [Tooltip("Множитель обычной вертикальной скорости прыжка этого персонажа.")]
+        [Min(0f)] public float wallJumpUpMultiplier = 1f;
+
         [Header("Debug")]
         [Tooltip("Показывать лучи поиска края в Scene View.")]
         public bool debugDraw;

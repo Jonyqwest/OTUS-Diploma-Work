@@ -66,6 +66,19 @@ public class JumpModule
         state.lockedDirection = rb.linearVelocity;
     }
 
+    /// <summary>Запускает воздушную фазу с уже заданной скоростью, без стартового импульса.</summary>
+    public void StartExternalJump(Vector3 velocity, JumpProfile profile)
+    {
+        currentProfile = profile;
+        jumpTimer = JumpStartDelay;
+        _cutApplied = false;
+        _impulseApplied = true;
+        state.phase = JumpPhase.Rising;
+        state.lockedDirection = velocity;
+        rb.WakeUp();
+        rb.linearVelocity = velocity;
+    }
+
     public void OnGrounded()
     {
         state.phase = JumpPhase.Grounded;

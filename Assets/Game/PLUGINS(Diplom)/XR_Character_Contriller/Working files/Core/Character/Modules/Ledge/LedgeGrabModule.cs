@@ -76,8 +76,11 @@ namespace Core.Character.Controllers
         {
             if (IsActive)
             {
+                // Сохраняем нажатие до TickActive: из виса оно означает wall-jump,
+                // а не обычный прыжок или запрос парения.
+                bool jumpPressed = intent.JumpPressedDequeue();
                 ConsumeAirActions(ref intent);
-                TickActive(ref intent, dt);
+                TickActive(ref intent, dt, jumpPressed);
                 return true;
             }
 
@@ -99,7 +102,7 @@ namespace Core.Character.Controllers
             return true;
         }
 
-        private void TickActive(ref MovementIntent intent, float dt)
+        private void TickActive(ref MovementIntent intent, float dt, bool jumpPressed)
         {
             if (Settings == null)
             {
@@ -129,9 +132,16 @@ namespace Core.Character.Controllers
                 ? intent.moveRun
                 : intent.moveWalk;
 
-            // Подъём разрешён и во время притягивания к краю, и из устойчивого виса.
+            // «Вперёд» всегда означает попытку подъёма. Wall-jump запускается
+            // только без команды вперёд, чтобы W + Space не отбрасывало от края.
             if (control.z > 0.35f && TryBeginClimb())
                 return;
+
+            if (jumpPressed && control.z <= 0.35f)
+            {
+                BeginWallJump();
+                return;
+            }
 
             _elapsed += dt;
             if (_phase == Phase.Snapping)
@@ -179,6 +189,18 @@ namespace Core.Character.Controllers
                 if (_lostLedgeTime > 0.15f)
                     Release(false);
             }
+        }
+
+        private void BeginWallJump()
+        {
+            Vector3 outward = _outward.normalized;
+            Release(false);
+
+            _controller.Orientation = outward;
+            Vector3 velocity = outward * Settings.wallJumpOutSpeed +
+                               Vector3.up * (_controller.Runtime.characterConfig.jumpForce *
+                                             Settings.wallJumpUpMultiplier);
+            _controller.JumpControl.StartWallJump(velocity);
         }
 
         private void BeginGrab(LedgeTarget target)
@@ -432,9 +454,13 @@ namespace Core.Character.Controllers
 
         private bool HasLandingSurface(Vector3 bodyEnd)
         {
-            Vector3 origin = bodyEnd + Vector3.up * 0.25f;
+            // Раньше луч заканчивался ровно на плоской поверхности (0.55 + 0.25 = 0.8 м),
+            // поэтому большие идеально плоские платформы часто не попадали в maxDistance.
+            Vector3 origin = new Vector3(bodyEnd.x, _topPosition.y + 1.5f, bodyEnd.z);
+            const float rayLength = 3f;
+            DrawRay(origin, Vector3.down * rayLength, Color.green);
             int count = Physics.RaycastNonAlloc(
-                origin, Vector3.down, _topHits, 0.8f,
+                origin, Vector3.down, _topHits, rayLength,
                 Settings.ledgeMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
@@ -459,7 +485,7 @@ namespace Core.Character.Controllers
             for (int i = 0; i < count; i++)
             {
                 Collider hit = _clearanceHits[i];
-                if (hit == null || hit.transform.IsChildOf(_controller.transform))
+                if (hit == null || hit == _topCollider || hit.transform.IsChildOf(_controller.transform))
                     continue;
                 if (_rigBall != null && _rigBall.Owner != null && hit.transform.IsChildOf(_rigBall.Owner))
                     continue;

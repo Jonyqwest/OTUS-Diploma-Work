@@ -153,6 +153,18 @@ public class JumpControllModule : IControllModule
             Controller.FlyControll.RequestFlight();
     }
 
+    /// <summary>Мгновенный прыжок из виса без наземной задержки на замах.</summary>
+    internal void StartWallJump(Vector3 velocity)
+    {
+        _jumpCount = 1;
+        _currentJumpProfile = null; // приземление после wall-jump обычное, без кувырка
+        Controller.FlyControll.ResetTransient();
+        _jumpModule.StartExternalJump(velocity, Controller.Runtime.jumpVerticalProfile);
+        Controller.CurrentState = BallCharacterController.CharacterState.Jumping;
+        Controller.GroundMod.NotifyJumped();
+        Controller.NotifyJumpStarted();
+    }
+
     private void StartJump(MovementIntent intent)
     {
         _jumpCount = 1;

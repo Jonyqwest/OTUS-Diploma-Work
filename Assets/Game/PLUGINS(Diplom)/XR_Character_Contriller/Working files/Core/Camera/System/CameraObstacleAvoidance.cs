@@ -76,6 +76,8 @@ public sealed class CameraObstacleAvoidance
     {
         if (_bodyHidden)
             SetBodyHidden(false);
+        if (_arm != null)
+            _arm.localPosition = _armLocalPosition;
         if (_probe != null)
             Object.Destroy(_probe.gameObject);
         _probe = null;
