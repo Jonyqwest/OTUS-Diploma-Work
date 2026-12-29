@@ -7,8 +7,10 @@ namespace TwinWings.Race
    {
       void PushCheckpoint(int order);
       void PushRing(int ringId);
+      void PushRingPickup(RingPickupSignal signal);
       bool TryConsumeCheckpoint(out int order);
       bool TryConsumeRing(out int ringId);
+      bool TryConsumeRingPickup(out RingPickupSignal signal);
       void Clear();
    }
 
@@ -16,16 +18,20 @@ namespace TwinWings.Race
    {
       private readonly InputChannel<int> _checkpoints = new();
       private readonly InputChannel<int> _rings = new();
+      private readonly InputChannel<RingPickupSignal> _ringPickups = new();
 
       public void PushCheckpoint(int order) => _checkpoints.Publish(order);
       public void PushRing(int ringId) => _rings.Publish(ringId);
+      public void PushRingPickup(RingPickupSignal signal) => _ringPickups.Publish(signal);
       public bool TryConsumeCheckpoint(out int order) => _checkpoints.TryConsume(out order);
       public bool TryConsumeRing(out int ringId) => _rings.TryConsume(out ringId);
+      public bool TryConsumeRingPickup(out RingPickupSignal signal) => _ringPickups.TryConsume(out signal);
 
       public void Clear()
       {
          _checkpoints.Clear();
          _rings.Clear();
+         _ringPickups.Clear();
       }
    }
 }

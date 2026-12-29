@@ -12,6 +12,7 @@ namespace TwinWings.Domains
          Container.BindInterfacesAndSelfTo<MetaProgressAggregate>().AsSingle();
          Container.Bind<IRadiance>().To<RadianceAggregate>().AsSingle();
          Container.Bind<ITrackRun>().To<TrackRunAggregate>().AsSingle();
+         Container.Bind<IRingCompetition>().To<RingCompetition>().AsSingle();
          Container.Bind<IMetaInput>().To<MetaInput>().AsSingle();
          Container.BindInterfacesAndSelfTo<MetaPresenter>().AsSingle();
       }
