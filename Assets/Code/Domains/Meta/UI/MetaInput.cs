@@ -1,8 +1,8 @@
 using TwinWings.Core;
 
-namespace TwinWings.Domains.Wallet
+namespace TwinWings.Domains.Meta
 {
-   public interface IWalletInput
+   public interface IMetaInput
    {
       void PushAdd();
       void PushSpend();
@@ -11,7 +11,7 @@ namespace TwinWings.Domains.Wallet
       void Clear();
    }
 
-   public sealed class WalletInput : IWalletInput
+   public sealed class MetaInput : IMetaInput
    {
       private readonly InputChannel<Signal> _add = new();
       private readonly InputChannel<Signal> _spend = new();

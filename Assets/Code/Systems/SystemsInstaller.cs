@@ -9,7 +9,7 @@ namespace TwinWings.Systems
          Container.BindInterfacesAndSelfTo<SystemsWorldService>().AsSingle();
          Container.Bind<IFeatureFactory>().To<FeatureFactory>().AsSingle();
          Container.Bind<IFlowEvents>().To<FlowEvents>().AsSingle();
-         Container.Bind<IWalletEvents>().To<WalletEvents>().AsSingle();
+         Container.Bind<IMetaEvents>().To<MetaEvents>().AsSingle();
       }
    }
 }

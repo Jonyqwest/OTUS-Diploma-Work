@@ -1,4 +1,5 @@
-using TwinWings.Domains.Wallet;
+using TwinWings.Domains.Meta;
+using TwinWings.Domains.Radiance;
 using Zenject;
 
 namespace TwinWings.Domains
@@ -7,9 +8,10 @@ namespace TwinWings.Domains
    {
       public override void InstallBindings()
       {
-         Container.BindInterfacesAndSelfTo<WalletAggregate>().AsSingle();
-         Container.Bind<IWalletInput>().To<WalletInput>().AsSingle();
-         Container.BindInterfacesAndSelfTo<WalletPresenter>().AsSingle();
+         Container.BindInterfacesAndSelfTo<MetaProgressAggregate>().AsSingle();
+         Container.Bind<IRadiance>().To<RadianceAggregate>().AsSingle();
+         Container.Bind<IMetaInput>().To<MetaInput>().AsSingle();
+         Container.BindInterfacesAndSelfTo<MetaPresenter>().AsSingle();
       }
    }
 }

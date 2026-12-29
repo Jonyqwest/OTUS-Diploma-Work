@@ -1,6 +1,6 @@
 using TwinWings.Contracts;
 using TwinWings.Core;
-using TwinWings.Domains.Wallet;
+using TwinWings.Domains.Meta;
 using TwinWings.Systems;
 using Cysharp.Threading.Tasks;
 
@@ -44,12 +44,12 @@ namespace TwinWings.Modes.Game
       private readonly IFeatureFactory _features;
       private readonly ICurtainService _curtain;
       private readonly ISaveLoadService _saveLoad;
-      private readonly IWalletInput _walletInput;
+      private readonly IMetaInput _walletInput;
       private readonly IGameHudInput _hudInput;
       private GameFeature _feature;
 
       public GameLoopState(IFeatureFactory features, ICurtainService curtain, ISaveLoadService saveLoad,
-         IWalletInput walletInput, IGameHudInput hudInput)
+         IMetaInput walletInput, IGameHudInput hudInput)
       {
          _features = features;
          _curtain = curtain;

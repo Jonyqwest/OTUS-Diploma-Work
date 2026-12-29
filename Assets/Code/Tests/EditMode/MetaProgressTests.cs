@@ -1,26 +1,26 @@
 using System.Collections.Generic;
 using TwinWings.Contracts;
 using TwinWings.Data;
-using TwinWings.Domains.Wallet;
+using TwinWings.Domains.Meta;
 using TwinWings.Systems;
 using NUnit.Framework;
 using UnityEngine;
 
 namespace TwinWings.Tests
 {
-   public sealed class WalletTests
+   public sealed class MetaProgressTests
    {
-      private sealed class FakeEvents : IWalletEvents
+      private sealed class FakeEvents : IMetaEvents
       {
          public readonly List<(int Balance, int Delta)> Published = new();
-         private readonly List<WalletChangedFact> _facts = new();
+         private readonly List<MetaChangedFact> _facts = new();
 
-         public IReadOnlyList<WalletChangedFact> Facts => _facts;
+         public IReadOnlyList<MetaChangedFact> Facts => _facts;
 
          public void Changed(int balance, int delta)
          {
             Published.Add((balance, delta));
-            _facts.Add(new WalletChangedFact(balance, delta));
+            _facts.Add(new MetaChangedFact(balance, delta));
          }
       }
 
@@ -35,14 +35,14 @@ namespace TwinWings.Tests
 
       private FakeEvents _events;
       private FakeConfigs _configs;
-      private WalletAggregate _wallet;
+      private MetaProgressAggregate _wallet;
 
       [SetUp]
       public void SetUp()
       {
          _events = new FakeEvents();
          _configs = new FakeConfigs();
-         _wallet = new WalletAggregate(_events, _configs);
+         _wallet = new MetaProgressAggregate(_events, _configs);
       }
 
       [TearDown]
@@ -62,7 +62,7 @@ namespace TwinWings.Tests
       [Test]
       public void AddPublishesFact()
       {
-         _wallet.LoadProgress(new GameProgress { Wallet = new WalletData { Balance = 10 } });
+         _wallet.LoadProgress(new GameProgress { MetaProgress = new MetaProgressData { Balance = 10 } });
 
          _wallet.Add(5);
 
@@ -73,7 +73,7 @@ namespace TwinWings.Tests
       [Test]
       public void SpendOverBalanceIsRefusedSilently()
       {
-         _wallet.LoadProgress(new GameProgress { Wallet = new WalletData { Balance = 10 } });
+         _wallet.LoadProgress(new GameProgress { MetaProgress = new MetaProgressData { Balance = 10 } });
 
          Assert.That(_wallet.TrySpend(11), Is.False);
          Assert.That(_wallet.Balance, Is.EqualTo(10));
@@ -83,13 +83,13 @@ namespace TwinWings.Tests
       [Test]
       public void UpdateProgressWritesBalance()
       {
-         var progress = new GameProgress { Wallet = new WalletData { Balance = 10 } };
+         var progress = new GameProgress { MetaProgress = new MetaProgressData { Balance = 10 } };
          _wallet.LoadProgress(progress);
          _wallet.Add(7);
 
          _wallet.UpdateProgress(progress);
 
-         Assert.That(progress.Wallet.Balance, Is.EqualTo(17));
+         Assert.That(progress.MetaProgress.Balance, Is.EqualTo(17));
       }
    }
 }

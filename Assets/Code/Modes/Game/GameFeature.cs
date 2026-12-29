@@ -1,6 +1,6 @@
 using TwinWings.Contracts;
 using TwinWings.Core;
-using TwinWings.Domains.Wallet;
+using TwinWings.Domains.Meta;
 using TwinWings.Systems;
 using TwinWings.Modes.Flow;
 using UnityEngine;
@@ -19,17 +19,17 @@ namespace TwinWings.Modes.Game
          AddModule<FlowModule>();
          AddSystem<GameWalletSystem>(FrameStage.Domains);
          AddSystem<GameBackSystem>(FrameStage.Scenario);
-         AddModule<WalletUiModule>();
+         AddModule<MetaUiModule>();
       }
    }
 
    public sealed class GameWalletSystem : ModeSystem
    {
-      private readonly IWalletInput _input;
-      private readonly IWallet _wallet;
+      private readonly IMetaInput _input;
+      private readonly IMetaProgress _wallet;
       private readonly IConfigService _configs;
 
-      public GameWalletSystem(IWalletInput input, IWallet wallet, IConfigService configs)
+      public GameWalletSystem(IMetaInput input, IMetaProgress wallet, IConfigService configs)
       {
          _input = input;
          _wallet = wallet;

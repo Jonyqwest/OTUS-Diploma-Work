@@ -46,20 +46,20 @@ namespace TwinWings.Systems
    }
 
    // Факты домена читаются на более поздних этапах кадра и стираются на Cleanup.
-   public sealed class WalletEvents : IWalletEvents, IFrameClearable
+   public sealed class MetaEvents : IMetaEvents, IFrameClearable
    {
-      private readonly List<WalletChangedFact> _facts = new();
+      private readonly List<MetaChangedFact> _facts = new();
 
-      public IReadOnlyList<WalletChangedFact> Facts => _facts;
+      public IReadOnlyList<MetaChangedFact> Facts => _facts;
 
-      public WalletEvents(ISystemsWorldService world)
+      public MetaEvents(ISystemsWorldService world)
       {
          world.Register(this);
       }
 
       public void Changed(int balance, int delta)
       {
-         _facts.Add(new WalletChangedFact(balance, delta));
+         _facts.Add(new MetaChangedFact(balance, delta));
       }
 
       public void ClearFrame() => _facts.Clear();

@@ -1,15 +1,15 @@
 using UnityEngine;
 using Zenject;
 
-namespace TwinWings.Domains.Wallet
+namespace TwinWings.Domains.Meta
 {
-   public sealed class WalletView : MonoBehaviour
+   public sealed class MetaView : MonoBehaviour
    {
-      private IWalletPresenter _presenter;
+      private IMetaPresenter _presenter;
       private int _balance;
 
       [Inject]
-      public void Construct(IWalletPresenter presenter)
+      public void Construct(IMetaPresenter presenter)
       {
          _presenter = presenter;
          _presenter.BalanceChanged += OnBalanceChanged;
@@ -30,10 +30,10 @@ namespace TwinWings.Domains.Wallet
             return;
 
          GUILayout.BeginArea(new Rect(20f, 20f, 260f, 140f), GUI.skin.box);
-         GUILayout.Label($"Balance: {_balance}");
-         if (GUILayout.Button("Earn"))
+         GUILayout.Label($"Колечки: {_balance}");
+         if (GUILayout.Button("+10 колечек (тест)"))
             _presenter.OnAddClicked();
-         if (GUILayout.Button("Spend"))
+         if (GUILayout.Button("Тратить колечки (тест)"))
             _presenter.OnSpendClicked();
          GUILayout.EndArea();
       }

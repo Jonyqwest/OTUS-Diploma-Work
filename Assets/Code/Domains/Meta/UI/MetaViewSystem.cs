@@ -1,14 +1,14 @@
 using TwinWings.Systems;
 
-namespace TwinWings.Domains.Wallet
+namespace TwinWings.Domains.Meta
 {
-   public sealed class WalletViewSystem : ModeSystem
+   public sealed class MetaViewSystem : ModeSystem
    {
-      private readonly IWalletEvents _events;
-      private readonly IWalletPresenter _presenter;
-      private readonly IWallet _wallet;
+      private readonly IMetaEvents _events;
+      private readonly IMetaPresenter _presenter;
+      private readonly IMetaProgress _wallet;
 
-      public WalletViewSystem(IWalletEvents events, IWalletPresenter presenter, IWallet wallet)
+      public MetaViewSystem(IMetaEvents events, IMetaPresenter presenter, IMetaProgress wallet)
       {
          _events = events;
          _presenter = presenter;
@@ -23,7 +23,7 @@ namespace TwinWings.Domains.Wallet
 
       public override void Run()
       {
-         foreach (WalletChangedFact fact in _events.Facts)
+         foreach (MetaChangedFact fact in _events.Facts)
             _presenter.ShowBalance(fact.Balance);
       }
    }

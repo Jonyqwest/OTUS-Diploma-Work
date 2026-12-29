@@ -8,12 +8,17 @@ namespace TwinWings.Data
       public const int CurrentVersion = 1;
 
       public int Version = CurrentVersion;
-      public WalletData Wallet;
+      public MetaProgressData MetaProgress;
    }
 
    [Serializable]
-   public sealed class WalletData
+   public sealed class MetaProgressData
    {
       public int Balance;
+      public int RunSpeedLevel;
+      public int FlySpeedLevel;
+      public int RampLevel;
+      public int ControlLevel;
+      public int CompletedMissions;
    }
 }

@@ -9,9 +9,9 @@ namespace TwinWings.Systems
       bool TryConsumeRequest(out GameStateId id, out string key);
    }
 
-   public interface IWalletEvents
+   public interface IMetaEvents
    {
       void Changed(int balance, int delta);
-      IReadOnlyList<WalletChangedFact> Facts { get; }
+      IReadOnlyList<MetaChangedFact> Facts { get; }
    }
 }

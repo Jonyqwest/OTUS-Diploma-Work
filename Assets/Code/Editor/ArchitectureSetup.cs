@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using TwinWings.App;
 using TwinWings.Core;
 using TwinWings.Data;
-using TwinWings.Domains.Wallet;
+using TwinWings.Domains.Meta;
 using TwinWings.Modes.Game;
 using TwinWings.Modes.Menu;
 using UnityEditor;
@@ -35,7 +35,7 @@ namespace TwinWings.Editor
          {
             CreateScene(SceneName.Boot),
             CreateScene(SceneName.Menu, typeof(MenuView)),
-            CreateScene(SceneName.Game, typeof(WalletView), typeof(GameHudView)),
+            CreateScene(SceneName.Game, typeof(MetaView), typeof(GameHudView)),
          };
          // Сцены существующего проекта сохраняем: добавляем только отсутствующие Boot/Menu/Game.
          var merged = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);

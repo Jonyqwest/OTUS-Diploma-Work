@@ -1,14 +1,14 @@
-using TwinWings.Domains.Wallet;
+using TwinWings.Domains.Meta;
 using NUnit.Framework;
 
 namespace TwinWings.Tests
 {
-   public sealed class WalletPresenterTests
+   public sealed class MetaPresenterTests
    {
       [Test]
       public void LateSubscriberGetsLastBalanceOnRegister()
       {
-         var presenter = new WalletPresenter(new WalletInput());
+         var presenter = new MetaPresenter(new MetaInput());
          presenter.ShowBalance(30);
 
          int received = -1;
@@ -21,8 +21,8 @@ namespace TwinWings.Tests
       [Test]
       public void ClickBecomesIntentInChannel()
       {
-         var input = new WalletInput();
-         var presenter = new WalletPresenter(input);
+         var input = new MetaInput();
+         var presenter = new MetaPresenter(input);
 
          presenter.OnAddClicked();
 

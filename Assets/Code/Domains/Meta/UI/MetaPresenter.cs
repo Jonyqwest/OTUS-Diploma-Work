@@ -1,9 +1,9 @@
 using System;
 using TwinWings.Contracts;
 
-namespace TwinWings.Domains.Wallet
+namespace TwinWings.Domains.Meta
 {
-   public interface IWalletPresenter : IUIPresenter
+   public interface IMetaPresenter : IUIPresenter
    {
       event Action<int> BalanceChanged;
 
@@ -13,15 +13,15 @@ namespace TwinWings.Domains.Wallet
       void ShowBalance(int balance);
    }
 
-   public sealed class WalletPresenter : IWalletPresenter
+   public sealed class MetaPresenter : IMetaPresenter
    {
-      private readonly IWalletInput _input;
+      private readonly IMetaInput _input;
       private bool _hasBalance;
       private int _balance;
 
       public event Action<int> BalanceChanged;
 
-      public WalletPresenter(IWalletInput input)
+      public MetaPresenter(IMetaInput input)
       {
          _input = input;
       }
