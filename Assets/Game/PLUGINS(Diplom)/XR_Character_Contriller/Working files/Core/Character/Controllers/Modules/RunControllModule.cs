@@ -17,8 +17,21 @@ public class RunControllModule :IControllModule
     private Vector3 _lastPosition;
     private bool _hasLastPosition;
 
-    
-    
+    /// <summary>
+    /// Вызывается в кадры, когда модуль бега намеренно пропускается (подкат, полёт,
+    /// вис, скольжение сцепления с землёй). Иначе на первом кадре после возврата
+    /// _rb.position - _lastPosition содержит путь за весь подкат, и VR-компенсация
+    /// одним скачком переносит Camera Offset (голову и контроллеры) на эту дистанцию.
+    /// </summary>
+    public void SyncPositionReference()
+    {
+        if (_rb != null)
+        {
+            _lastPosition = _rb.position;
+            _hasLastPosition = true;
+        }
+    }
+
     public void Run(MovementIntent intent, float dt)
     {
         // Первый кадр — только точка отсчёта: мировая позиция тела не является его перемещением.

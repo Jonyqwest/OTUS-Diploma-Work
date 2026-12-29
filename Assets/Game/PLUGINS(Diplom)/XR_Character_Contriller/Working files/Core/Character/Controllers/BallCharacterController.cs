@@ -350,12 +350,14 @@ namespace Core.Character.Controllers
 
             if (_slipControll.Tick(dt))
             {
+                _runControll.SyncPositionReference();
                 CalculateSpeed();
                 return;
             }
 
             if (_ledgeGrab.Tick(ref intent, dt))
             {
+                _runControll.SyncPositionReference();
                 CalculateSpeed();
                 _locomotionWorldDirection = Vector3.zero;
                 WalkModeActive = false;
@@ -435,6 +437,7 @@ namespace Core.Character.Controllers
             if (CurrentState == CharacterState.Flight)
             {
                 // 2. Свободное парение: отдельная модель движения, земные слои не нужны.
+                _runControll.SyncPositionReference();
                 _flyControll.Run(intent, dt);
                 _locomotionWorldDirection = _speed.speedHorVector;
             }
@@ -446,6 +449,7 @@ namespace Core.Character.Controllers
                     {
                         // На крутом склоне не возвращаем шар под голову и не тормозим его:
                         // гравитация и контакты ведут тело, а FirstPersonMode двигает VR-риг вслед.
+                        _runControll.SyncPositionReference();
                         Runtime.SetRunMode();
                     }
                     else
@@ -456,6 +460,10 @@ namespace Core.Character.Controllers
                         // 3. Остановка
                         StopMovement(intent, dt);
                     }
+                }
+                else
+                {
+                    _runControll.SyncPositionReference();
                 }
             }
             

@@ -988,7 +988,12 @@ public class SyncContextInjecter
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void Inject()
     {
+        // В редакторе нельзя подменять главный UnitySynchronizationContext:
+        // при сборке из Play Mode он вызывает InvalidCastException внутри
+        // EditorCompilation.CompleteActiveBuildWhilePumping.
+#if !UNITY_EDITOR
         SynchronizationContext.SetSynchronizationContext(new UniTaskSynchronizationContext());
+#endif
     }
 }
 
