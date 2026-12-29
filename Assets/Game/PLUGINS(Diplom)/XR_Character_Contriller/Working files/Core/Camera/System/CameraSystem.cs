@@ -43,9 +43,8 @@ public class CameraSystem
             Arm = rig.Arm
         });
 
-        // В третьем лице проверяем стены и для VR: двигаем только Arm, сохраняя
-        // трекинг головы в HeadPivot и локальную позу XR-камеры.
-        if (mode is ThirdPersonMode)
+        // В шлеме положением головы управляет игрок, двигать за него камеру нельзя.
+        if (mode is ThirdPersonMode && currentDevice is DesktopCameraDevice)
             obstacles.Attach(target, rig.Arm);
     }
 
