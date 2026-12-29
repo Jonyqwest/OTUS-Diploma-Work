@@ -1,0 +1,20 @@
+{
+  "name": "TwinWings.Domains",
+  "rootNamespace": "TwinWings.Domains",
+  "references": [
+    "TwinWings.Core",
+    "TwinWings.Data",
+    "TwinWings.Contracts",
+    "TwinWings.Systems",
+    "Zenject"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

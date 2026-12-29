@@ -1,0 +1,30 @@
+{
+  "name": "TwinWings.Tests.EditMode",
+  "rootNamespace": "TwinWings.Tests",
+  "references": [
+    "TwinWings.Core",
+    "TwinWings.Data",
+    "TwinWings.Contracts",
+    "TwinWings.Systems",
+    "TwinWings.Infrastructure",
+    "TwinWings.Domains",
+    "Zenject",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

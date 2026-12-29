@@ -1,0 +1,23 @@
+{
+  "name": "TwinWings.Editor",
+  "rootNamespace": "TwinWings.Editor",
+  "references": [
+    "TwinWings.Core",
+    "TwinWings.Data",
+    "TwinWings.Domains",
+    "TwinWings.Modes",
+    "TwinWings.App",
+    "Zenject"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

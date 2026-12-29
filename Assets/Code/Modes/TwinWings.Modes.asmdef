@@ -1,0 +1,22 @@
+{
+  "name": "TwinWings.Modes",
+  "rootNamespace": "TwinWings.Modes",
+  "references": [
+    "TwinWings.Core",
+    "TwinWings.Data",
+    "TwinWings.Contracts",
+    "TwinWings.Systems",
+    "TwinWings.Domains",
+    "Zenject",
+    "UniTask"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

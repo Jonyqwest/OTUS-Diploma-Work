@@ -1,0 +1,24 @@
+{
+  "name": "TwinWings.App",
+  "rootNamespace": "TwinWings.App",
+  "references": [
+    "TwinWings.Core",
+    "TwinWings.Data",
+    "TwinWings.Contracts",
+    "TwinWings.Systems",
+    "TwinWings.Infrastructure",
+    "TwinWings.Domains",
+    "TwinWings.Commands",
+    "TwinWings.Modes",
+    "Zenject"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
