@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: AutoLookSettings
   m_EditorClassIdentifier: 
   followHeadSpeed: 120
-  followAutoLookSpeed: 1.6
+  followAutoLookSpeed: 1.9
   mouseIdleTimeout: 0.1

@@ -48,7 +48,6 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   softMaxUpVelocity: 15
-  gravityMultiplier: 2.2
   airControl: 0.3
   lockedDirection: {x: 0, y: 0, z: 0}
   idleForwardPush: 0.1

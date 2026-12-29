@@ -15,9 +15,12 @@ MonoBehaviour:
   maxWalkSpeed: 3
   maxRunSpeed: 12
   dartSlideDuration: 1.5
+  dartLaunchDuration: 0.18
+  dartLaunchLeanAngle: 45
   dartSlideEndLeadTime: 0.733
   acceleration: 44
-  dartSlideMinSpeed: 5
+  slopeSlideAngle: 55
+  slopeSlideExitSpeedMultiplier: 1.2
   dartCameraDrop: 0.65
   dartCrouchCapsuleHeight: 1.1
   dartHeightSmoothTime: 0.12
@@ -96,6 +99,31 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  flightSteeringTimeToMax: 1.5
+  flightSteeringPowerOverHoldTime:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   flightLookControlHoldTime: 3
   glideSinkSpeed: 0.9
   glideVerticalAcceleration: 18
@@ -104,6 +132,8 @@ MonoBehaviour:
   wingFlapImpulse: 10
   wingFlapSpeedLoss: 1.5
   wingFlapFrequency: 3
+  slipFallDuration: 0.4
+  slipRecoveryDuration: 1
   pullUpMinSpeed: 18
   pullUpAcceleration: 12
   pullUpVerticalSpeed: 5
@@ -125,7 +155,7 @@ MonoBehaviour:
   autoLookTurnSpeed: 45
   reverseEngageSpeedMultiplier: 3
   airSteeringAuthority: 1
-  jumpForce: 12
+  jumpForce: 22
   boostMultiplier: 2
   verticalBoostMultiplier: 1.5
   boostCooldown: 1

@@ -24,7 +24,7 @@ MonoBehaviour:
   topProbeInset: 0.45
   maxTopSlopeAngle: 45
   hangBodyDrop: 1.25
-  hangWallOffset: 2.48
+  hangWallOffset: 1.01
   grabSnapDuration: 0.12
   shimmySpeed: 1.1
   climbDuration: 1
