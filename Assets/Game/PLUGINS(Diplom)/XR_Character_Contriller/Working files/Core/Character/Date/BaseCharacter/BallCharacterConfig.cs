@@ -179,9 +179,15 @@ public class BallCharacterConfig : ScriptableObject
     public float boostTransitionDuration = 0.5f;
 
     [Header("Boost / Feedback")]
-    [Tooltip("Множитель обычного FOV на пике ускорения. Применяется только на десктопе.")]
-    [Range(1f, 1.5f)]
-    public float boostFovMultiplier = 1.15f;
+    [Tooltip("Множитель обычного FOV на пике ускорения. Чем выше значение, тем сильнее искривление пространства.")]
+    [Range(1f, 1.8f)]
+    public float boostFovMultiplier = 1.5f;
+    [Tooltip("Доля обычной дистанции камеры от третьего лица на пике ускорения. 0.6 приближает камеру на 40 %. Только десктоп.")]
+    [Range(0.4f, 1f)]
+    public float boostCameraDistanceMultiplier = 0.6f;
+    [Tooltip("Множитель времени следования камеры на пике ускорения. Меньше — камера быстрее догоняет персонажа: 0.25 — в 4 раза быстрее.")]
+    [Range(0.1f, 1f)]
+    public float boostCameraFollowSmoothMultiplier = 0.25f;
     [Tooltip("Плавность изменения FOV камеры, секунды.")]
     [Min(0.01f)]
     public float boostCameraSmoothTime = 0.18f;

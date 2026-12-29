@@ -8,7 +8,7 @@ namespace Core.Character.Boost
       private BallCharacterController _controller;
       private AudioSource _startSound;
       private AudioSource _stopSound;
-      private bool _wasBoosting;
+      private bool _soundSessionActive;
 
       public void Init(BallCharacterController controller)
       {
@@ -36,16 +36,33 @@ namespace Core.Character.Boost
 
       private void Update()
       {
-         if (_controller == null)
+         if (_controller == null || _controller.Boost == null)
             return;
 
-         bool boosting = _controller.IsBoosting;
-         if (boosting && !_wasBoosting && _startSound != null && _startSound.clip != null)
-            _startSound.Play();
-         else if (!boosting && _wasBoosting && _stopSound != null && _stopSound.clip != null)
-            _stopSound.Play();
+         if (!_soundSessionActive)
+         {
+            // Сессия начинается только с настоящего земного старта Boost.
+            if (!_controller.IsBoosting)
+               return;
 
-         _wasBoosting = boosting;
+            _soundSessionActive = true;
+            if (_startSound != null && _startSound.clip != null)
+               _startSound.Play();
+            return;
+         }
+
+         // Подскок на кочке отключает только физический земной Boost: кнопка всё ещё
+         // зажата, поэтому звуковую сессию не закрываем и на повторной земле старт
+         // не повторяем. Завершение — отпускание, полёт или полный расход энергии.
+         bool shouldEnd = !_controller.Boost.IsButtonHeld ||
+                          _controller.IsFlying ||
+                          _controller.Boost.IsExhausted;
+         if (!shouldEnd)
+            return;
+
+         _soundSessionActive = false;
+         if (_stopSound != null && _stopSound.clip != null)
+            _stopSound.Play();
       }
    }
 }

@@ -85,12 +85,18 @@ public sealed class CameraObstacleAvoidance
         _target = null;
     }
 
-    public void Tick(float dt)
+    public void Tick(float dt, float boostDistanceMultiplier = 1f)
     {
         if (_arm == null || _target == null || dt <= 0f)
             return;
 
-        _arm.localPosition = _armLocalPosition;
+        // Приближение является частью желаемой позиции камеры, а не сдвигом
+        // после проверки стен: эффект скорости не должен проталкивать её в геометрию.
+        boostDistanceMultiplier = Mathf.Clamp(boostDistanceMultiplier, 0.1f, 1f);
+        _arm.localPosition = new Vector3(
+            _armLocalPosition.x,
+            _armLocalPosition.y,
+            _armLocalPosition.z * boostDistanceMultiplier);
         Vector3 desired = _arm.position;
         Vector3 origin = GetSafeOrigin();
         Vector3 line = desired - origin;

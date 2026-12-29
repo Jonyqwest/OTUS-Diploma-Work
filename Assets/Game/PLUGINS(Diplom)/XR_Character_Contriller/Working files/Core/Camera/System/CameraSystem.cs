@@ -55,7 +55,7 @@ public class CameraSystem
         BindingComponents();
     }
 
-    public void Tick(float dt)
+    public void Tick(float dt, float boostDistanceMultiplier = 1f)
     {
         // 1) ввод устройства
         if (currentDevice is DesktopCameraDevice desktop)
@@ -77,8 +77,8 @@ public class CameraSystem
         currentMode?.Tick(dt);
         rig.ApplyDevice(currentDevice);
 
-        // 4) камера уже на своём месте — убираем её из стен
-        obstacles.Tick(dt);
+        // 4) сначала задаём дистанцию Boost, затем проверяем новую позицию на стены
+        obstacles.Tick(dt, boostDistanceMultiplier);
     }
 
     private void BindingComponents()

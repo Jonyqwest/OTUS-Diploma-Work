@@ -188,13 +188,46 @@ public class CameraFasade : MonoBehaviour
     {
         if (cam == null) return;
 
-        cam.Tick(Time.deltaTime);
         var character = _currentUnit?.Driver as Core.Character.Controllers.BallCharacterController;
-        _boostCameraFeedback.Tick(
+        bool desktop = _cameraType == CameraType.Desktop;
+        float boostDistanceMultiplier = _boostCameraFeedback.GetDistanceMultiplier(
             character,
-            rig != null ? rig.CameraMono : null,
-            _cameraType == CameraType.Desktop,
-            Time.deltaTime);
+            desktop);
+        cam.Tick(Time.deltaTime, boostDistanceMultiplier);
+
+        // FOV применяем в самом конце кадрового обновления камеры, непосредственно
+        // перед рендером, и именно к активной камере, а не к старой ссылке на ссылке.
+        if (desktop)
+        {
+            _boostCameraFeedback.Tick(
+                character,
+                ResolveDesktopCamera(),
+                true,
+                Time.deltaTime);
+        }
+        else
+        {
+            _boostCameraFeedback.Reset();
+        }
+    }
+
+    private Camera ResolveDesktopCamera()
+    {
+        Camera mainCamera = Camera.main;
+        if (mainCamera != null && mainCamera.isActiveAndEnabled && !mainCamera.orthographic)
+            return mainCamera;
+
+        GlobalCameraService globalCamera = GlobalCameraService.Instance;
+        if (globalCamera != null &&
+            globalCamera.ActiveCamera != null &&
+            globalCamera.ActiveCamera.isActiveAndEnabled)
+        {
+            return globalCamera.ActiveCamera;
+        }
+
+        return rig != null && rig.CameraMono != null && rig.CameraMono.isActiveAndEnabled
+            ? rig.CameraMono
+            : null;
     }
 
     void Update()

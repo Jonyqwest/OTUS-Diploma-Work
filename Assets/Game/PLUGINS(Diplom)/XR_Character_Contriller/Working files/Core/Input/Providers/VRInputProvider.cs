@@ -355,6 +355,13 @@ public class VRInputProvider : MonoBehaviour,  IInputProvider
             leftController.TryGetFeatureValue(CommonUsages.triggerButton, out vrDartHeld);
         intent.slide = vrDartHeld || Input.GetKey(KeyCode.LeftControl);
 
+        // L3 (нажатие левого стика) — удерживаемый аналог Shift на ПК.
+        // Движение по-прежнему задаётся наклоном того же стика вперёд.
+        bool vrBoostHeld = false;
+        if (leftController.isValid)
+            leftController.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out vrBoostHeld);
+        intent.boostPressed = vrBoostHeld || Input.GetKey(KeyCode.LeftShift);
+
         // Захват края: grip любого контроллера. Вис сохраняется, пока зажат
         // хотя бы один grip; когда отпущены оба — персонаж отцепляется.
         bool leftGrabHeld = false;

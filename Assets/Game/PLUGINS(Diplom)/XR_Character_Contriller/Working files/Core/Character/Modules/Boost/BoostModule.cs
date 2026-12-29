@@ -10,6 +10,7 @@ namespace Core.Character.Boost
       private float _blend;
 
       public bool IsActive { get; private set; }
+      public bool IsButtonHeld { get; private set; }
       public bool IsExhausted { get; private set; }
       public float CurrentEnergy => _energy;
       public float Blend => _blend;
@@ -36,6 +37,7 @@ namespace Core.Character.Boost
 
       public void Tick(bool buttonHeld, bool allowed, float dt)
       {
+         IsButtonHeld = buttonHeld;
          if (dt <= 0f)
             return;
 
@@ -84,6 +86,7 @@ namespace Core.Character.Boost
       public void ResetTransient()
       {
          IsActive = false;
+         IsButtonHeld = false;
          IsExhausted = false;
          _regenDelayRemaining = 0f;
          _blend = 0f;

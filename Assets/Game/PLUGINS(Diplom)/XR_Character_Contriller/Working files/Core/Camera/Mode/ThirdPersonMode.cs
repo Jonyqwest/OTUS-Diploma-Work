@@ -88,6 +88,15 @@ public class ThirdPersonMode : ICameraMode
         // но само значение SmoothTime переключается плавно, без рывка камеры.
         bool isFlying = _characterController != null && _characterController.IsFlying;
         float targetSmoothTime = isFlying ? settings.FlightSmoothTime : settings.SmoothTime;
+        if (_characterController != null && _characterController.Boost != null)
+        {
+            BallCharacterConfig config = _characterController.Runtime.characterConfig;
+            float boostFollowMultiplier = Mathf.Lerp(
+                1f,
+                Mathf.Clamp(config.boostCameraFollowSmoothMultiplier, 0.1f, 1f),
+                _characterController.Boost.Blend);
+            targetSmoothTime *= boostFollowMultiplier;
+        }
         float followBlend = 1f - Mathf.Exp(-Mathf.Max(0f, settings.FlightFollowBlendSpeed) * dt);
         _currentFollowSmoothTime = Mathf.Lerp(
             _currentFollowSmoothTime,

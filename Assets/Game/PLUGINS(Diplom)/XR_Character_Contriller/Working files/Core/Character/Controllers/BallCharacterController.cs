@@ -331,10 +331,11 @@ namespace Core.Character.Controllers
             Vector3 boostControl = intent.moveRun.sqrMagnitude > 0.0001f
                 ? intent.moveRun
                 : intent.moveWalk;
-            bool hasBoostDirection = IsFlying
-                ? boostControl.z >= -0.1f
-                : boostControl.z > 0.01f;
-            bool boostAllowed = hasBoostDirection &&
+            // Boost — работа ног, а не постоянная тяга крыльев. Как только тело
+            // оторвалось от земли, расход прекращается, а эффект камеры плавно
+            // возвращается обратно; набранная горизонтальная инерция сохраняется.
+            bool boostAllowed = IsGrounded &&
+                                boostControl.z > 0.01f &&
                                 !intent.walkMode &&
                                 !intent.slide &&
                                 !IsSliding &&
