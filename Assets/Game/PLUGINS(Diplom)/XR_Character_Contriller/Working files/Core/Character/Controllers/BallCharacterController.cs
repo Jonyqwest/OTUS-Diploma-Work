@@ -507,6 +507,8 @@ namespace Core.Character.Controllers
 
         private void OnCollisionEnter(Collision collision)
         {
+            _jumpControll?.ResolveWallContact(collision);
+
             if (IsSliding && _debugSlideHits)
             {
                 Debug.Log(
@@ -523,6 +525,8 @@ namespace Core.Character.Controllers
 
         private void OnCollisionStay(Collision collision)
         {
+            _jumpControll?.ResolveWallContact(collision);
+
             // Подкат может начаться уже рядом с юнитом, после первого кадра контакта.
             TryKnockDownBySlide(collision);
         }

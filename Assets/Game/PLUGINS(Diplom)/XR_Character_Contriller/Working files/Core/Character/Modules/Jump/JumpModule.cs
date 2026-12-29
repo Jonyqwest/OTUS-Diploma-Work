@@ -86,6 +86,38 @@ public class JumpModule
         currentProfile = null;
     }
 
+    /// <summary>
+    /// Не даём сохранённому импульсу прыжка после удара снова вдавливать тело
+    /// в стену. Убираем только движение внутрь стены: скольжение вдоль неё
+    /// и вертикальная составляющая остаются под контролем физики.
+    /// </summary>
+    internal void ResolveWallContact(Collision collision)
+    {
+        if (state.phase == JumpPhase.Grounded || collision == null)
+            return;
+
+        for (int i = 0; i < collision.contactCount; i++)
+        {
+            Vector3 wallNormal = Vector3.ProjectOnPlane(
+                collision.GetContact(i).normal,
+                Vector3.up
+            );
+
+            // Пол и потолок обрабатывают свои системы; здесь только стены
+            // и достаточно крутые грани, на которых можно застрять.
+            if (wallNormal.sqrMagnitude < 0.25f)
+                continue;
+
+            wallNormal.Normalize();
+
+            if (Vector3.Dot(state.lockedDirection, wallNormal) < 0f)
+                state.lockedDirection = Vector3.ProjectOnPlane(state.lockedDirection, wallNormal);
+
+            if (Vector3.Dot(rb.linearVelocity, wallNormal) < 0f)
+                rb.linearVelocity = Vector3.ProjectOnPlane(rb.linearVelocity, wallNormal);
+        }
+    }
+
     // ----------------------------------
     // INTERNAL LOGIC
     // ----------------------------------

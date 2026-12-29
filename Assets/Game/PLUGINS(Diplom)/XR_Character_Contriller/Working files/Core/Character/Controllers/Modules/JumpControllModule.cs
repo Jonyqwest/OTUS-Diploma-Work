@@ -28,6 +28,9 @@ public class JumpControllModule : IControllModule
         _jumpModule?.OnGrounded();
     }
 
+    internal void ResolveWallContact(Collision collision) =>
+        _jumpModule?.ResolveWallContact(collision);
+
     public void Run(MovementIntent intent, float dt) => Run(ref intent, dt);
 
     public void Run(ref MovementIntent intent, float dt)
