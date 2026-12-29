@@ -538,12 +538,12 @@ namespace Core.Character.Controllers
             if (hit == null)
                 return;
 
-            // Часть NPC работает без AvatarFacade и PhysicsDriver: у них есть
-            // собственные Rigidbody, CapsuleCollider и UncontrolledWanderTest.
-            UncontrolledWanderTest wander = hit.GetComponentInParent<UncontrolledWanderTest>();
-            if (wander != null)
+            // Внешние NPC реализуют интерфейс сами: контроллеру не нужно знать
+            // их конкретный класс или способ передвижения.
+            ISlideKnockdownTarget knockdownTarget = hit.GetComponentInParent<ISlideKnockdownTarget>();
+            if (knockdownTarget != null)
             {
-                wander.TryTriggerSlideKnockDown(this);
+                knockdownTarget.TryTriggerSlideKnockDown(this);
                 return;
             }
 

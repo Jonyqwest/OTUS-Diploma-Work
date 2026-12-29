@@ -1,4 +1,3 @@
-using Code.Infrastracture.Services;
 using UnityEngine;
 
 namespace Services.CameraService
@@ -13,7 +12,7 @@ namespace Services.CameraService
     /// <summary>
     /// Глобальная служба вечной камеры (Display Viewport). Живет между сценами
     /// </summary>
-    public interface ICameraService : IService
+    public interface ICameraService
     {
         Camera ActiveCamera { get; }
         ActiveDisplayMode DisplayMode { get; }

@@ -44,13 +44,13 @@ namespace Code.Infrastracture.States
             AllServices.Container.RegisterSingle<IGameFactory>(new GameFactory(AllServices.Container.Single<IAssets>()));
             AllServices.Container.RegisterSingle<IInputService>(RegisterInputServices(joystick));
 
-            // Регистрируем глобальную службу вечной камеры
-            RegisterCameraService();
+            // Создаём глобальную службу вечной камеры
+            EnsureCameraService();
 
             Game.InputService = AllServices.Container.Single<IInputService>();
         }
 
-        private void RegisterCameraService()
+        private void EnsureCameraService()
         {
             GlobalCameraService cameraService = Object.FindAnyObjectByType<GlobalCameraService>();
             if (cameraService == null)
@@ -69,8 +69,6 @@ namespace Code.Infrastracture.States
                     cameraService = camGo.AddComponent<GlobalCameraService>();
                 }
             }
-
-            AllServices.Container.RegisterSingle<ICameraService>(cameraService);
         }
 
         private IInputService RegisterInputServices(VariableJoystick joystick)

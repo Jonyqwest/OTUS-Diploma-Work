@@ -11,7 +11,7 @@ public class RotateBallCapsule : MonoBehaviour
     private BallCharacterController _ballController;
 
     [Tooltip("Скорость поворота в градусах в секунду")]
-    private float _rotateSpeed = KnownVar.CamController.SpeedRotationCapsulFromOrientation;
+    private float _rotateSpeed = 720f;
 
     // За какое время корпус плавно опускает и поднимает нос при пикировании, сек.
     private const float PitchSmoothTime = 0.25f;

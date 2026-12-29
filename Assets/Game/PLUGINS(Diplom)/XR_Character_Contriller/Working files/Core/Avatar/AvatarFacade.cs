@@ -23,7 +23,8 @@ public class AvatarFacade : MonoBehaviour, IControllable, IViewModeSwitchable
         set => _currentViewMode = value;
     }
     public string DriverPrefabPath => _driverPrefabPath;
-    private string _driverPrefabPath = KnownVar.CamController.PhisicsDriverPrefabPath;
+    private const string DefaultDriverPrefabPath = "Prefab/PhisicsDriver";
+    private string _driverPrefabPath = DefaultDriverPrefabPath;
     public IPossessable Driver => _driver;
     private IPossessable _driver;
     public Transform CameraTarget => _cameraTarget;

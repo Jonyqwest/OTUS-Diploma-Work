@@ -1,9 +1,10 @@
 using Core.Character.Capsule;
 using Core.Character.Controllers;
+using Core.Character.Events;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
-public class UncontrolledWanderTest : MonoBehaviour
+public class UncontrolledWanderTest : MonoBehaviour, ISlideKnockdownTarget
 {
     [SerializeField] private float _speed = 2f;
     [SerializeField] private float _turnSpeed = 8f;
