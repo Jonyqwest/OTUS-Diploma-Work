@@ -4,6 +4,7 @@ using TwinWings.Domains;
 using TwinWings.Systems;
 using TwinWings.Infrastructure;
 using TwinWings.Modes;
+using TwinWings.Race;
 using TwinWings.Modes.Boot;
 using Zenject;
 
@@ -17,6 +18,7 @@ namespace TwinWings.App
          SystemsInstaller.Install(Container);
          DomainsInstaller.Install(Container);
          CommandsInstaller.Install(Container);
+         RaceInstaller.Install(Container);
          ModesInstaller.Install(Container);
 
          Container.BindInterfacesTo<BootstrapInstaller>().FromInstance(this).AsSingle();

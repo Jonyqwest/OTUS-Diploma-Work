@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TwinWings.Data
+{
+   [Serializable]
+   public struct TrackSpawnSlot
+   {
+      public int slotIndex;
+      public Vector3 position;
+      public Quaternion rotation;
+   }
+
+   [Serializable]
+   public struct TrackCheckpoint
+   {
+      public int order;
+      public Vector3 position;
+      public Quaternion rotation;
+      public float radius;
+   }
+
+   // Единственный источник правды о трассе. Сцена-маркерка собирается в этот ассет в редакторе,
+   // а в рантайме визуал, чекпоинты и призраки строятся из этих данных.
+   [CreateAssetMenu(fileName = "TrackDefinition", menuName = "TwinWings/Track Definition")]
+   public sealed class TrackDefinition : ScriptableObject
+   {
+      public string trackId = "paradise-tutorial-01";
+      public int trackVersion = 1;
+      public int landscapeVersion = 1;
+      public string sceneName = "Race_ParadiseTutorial";
+
+      public List<TrackSpawnSlot> spawnSlots = new();
+      public List<TrackCheckpoint> checkpoints = new();
+      public List<Vector3> ringPoints = new();
+      public Vector3 finishPosition;
+      public float finishRadius = 10f;
+      public int targetTimeEasySeconds = 90;
+      public int targetTimeNormalSeconds = 60;
+   }
+}

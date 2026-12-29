@@ -1,6 +1,7 @@
 using TwinWings.Contracts;
 using TwinWings.Core;
 using TwinWings.Domains.Meta;
+using TwinWings.Race;
 using TwinWings.Systems;
 using Cysharp.Threading.Tasks;
 
@@ -46,16 +47,18 @@ namespace TwinWings.Modes.Game
       private readonly ISaveLoadService _saveLoad;
       private readonly IMetaInput _walletInput;
       private readonly IGameHudInput _hudInput;
+      private readonly IRaceTrackInput _trackInput;
       private GameFeature _feature;
 
       public GameLoopState(IFeatureFactory features, ICurtainService curtain, ISaveLoadService saveLoad,
-         IMetaInput walletInput, IGameHudInput hudInput)
+         IMetaInput walletInput, IGameHudInput hudInput, IRaceTrackInput trackInput)
       {
          _features = features;
          _curtain = curtain;
          _saveLoad = saveLoad;
          _walletInput = walletInput;
          _hudInput = hudInput;
+         _trackInput = trackInput;
       }
 
       public void Enter()
@@ -74,6 +77,7 @@ namespace TwinWings.Modes.Game
          _feature = null;
          _walletInput.Clear();
          _hudInput.Clear();
+         _trackInput.Clear();
       }
    }
 }

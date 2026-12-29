@@ -3,6 +3,7 @@ using TwinWings.Core;
 using TwinWings.Domains.Meta;
 using TwinWings.Systems;
 using TwinWings.Modes.Flow;
+using TwinWings.Race;
 using UnityEngine;
 using Zenject;
 
@@ -17,6 +18,7 @@ namespace TwinWings.Modes.Game
       protected override void Compose()
       {
          AddModule<FlowModule>();
+         AddModule<RaceTrackModule>();
          AddSystem<GameWalletSystem>(FrameStage.Domains);
          AddSystem<GameBackSystem>(FrameStage.Scenario);
          AddModule<MetaUiModule>();

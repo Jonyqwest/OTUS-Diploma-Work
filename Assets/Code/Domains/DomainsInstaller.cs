@@ -1,5 +1,6 @@
 using TwinWings.Domains.Meta;
 using TwinWings.Domains.Radiance;
+using TwinWings.Domains.Track;
 using Zenject;
 
 namespace TwinWings.Domains
@@ -10,6 +11,7 @@ namespace TwinWings.Domains
       {
          Container.BindInterfacesAndSelfTo<MetaProgressAggregate>().AsSingle();
          Container.Bind<IRadiance>().To<RadianceAggregate>().AsSingle();
+         Container.Bind<ITrackRun>().To<TrackRunAggregate>().AsSingle();
          Container.Bind<IMetaInput>().To<MetaInput>().AsSingle();
          Container.BindInterfacesAndSelfTo<MetaPresenter>().AsSingle();
       }

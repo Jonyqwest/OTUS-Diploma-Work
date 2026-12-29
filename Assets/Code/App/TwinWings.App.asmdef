@@ -10,7 +10,8 @@
     "TwinWings.Domains",
     "TwinWings.Commands",
     "TwinWings.Modes",
-    "Zenject"
+    "Zenject",
+    "TwinWings.Race"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
