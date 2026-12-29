@@ -156,6 +156,39 @@ public class BallCharacterConfig : ScriptableObject
     public float verticalBoostMultiplier = 1.5f;   // вертикальный взлёт с места
 
     [Header("Boost / Nitro")]
+    [Tooltip("Множитель силы разгона во время ускорения.")]
+    [Min(1f)]
+    public float boostAccelerationMultiplier = 2f;
+    [Tooltip("Максимальный запас энергии ускорения.")]
+    [Min(0.0001f)]
+    public float boostMaxEnergy = 100f;
+    [Tooltip("Расход энергии в секунду при активном ускорении.")]
+    [Min(0f)]
+    public float boostEnergyPerSecond = 25f;
+    [Tooltip("Автоматическое восстановление энергии в секунду.")]
+    [Min(0f)]
+    public float boostEnergyRegenPerSecond = 18f;
+    [Tooltip("Пауза перед восстановлением после ускорения, секунды.")]
+    [Min(0f)]
+    public float boostRegenDelay = 0.65f;
+    [Tooltip("Минимальный запас для нового включения. После полного расхода отпустите Shift для повторного запуска.")]
+    [Min(0f)]
+    public float boostMinActivationEnergy = 15f;
+    [Tooltip("Время плавного набора и сброса дополнительной скорости, секунды.")]
+    [Min(0.01f)]
+    public float boostTransitionDuration = 0.5f;
+
+    [Header("Boost / Feedback")]
+    [Tooltip("Множитель обычного FOV на пике ускорения. Применяется только на десктопе.")]
+    [Range(1f, 1.5f)]
+    public float boostFovMultiplier = 1.15f;
+    [Tooltip("Плавность изменения FOV камеры, секунды.")]
+    [Min(0.01f)]
+    public float boostCameraSmoothTime = 0.18f;
+    [Tooltip("Громкость звуков начала и завершения ускорения.")]
+    [Range(0f, 1f)]
+    public float boostSoundVolume = 0.85f;
+
     public float boostCooldown = 1f;   // кулдаун между Boost
     public float boostDuration = 0.5f; // длительность расхода Boost
 

@@ -113,7 +113,9 @@ public class FlyControllModule : IControllModule
             Controller.IsFirstPerson,
             intent.directViewControl,
             intent.freeLook,
-            dt);
+            dt,
+            Controller.Boost.SpeedMultiplier,
+            Controller.Boost.AccelerationMultiplier);
 
         // Повторяем рабочую связку бега: A/D поворачивает и траекторию,
         // и базу взгляда. Локальный yaw мыши остаётся относительным,

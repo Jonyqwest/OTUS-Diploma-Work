@@ -87,7 +87,9 @@ namespace Core.Character.States
             bool firstPerson,
             bool directViewControl,
             bool freeLook,
-            float dt)
+            float dt,
+            float boostSpeedMultiplier,
+            float boostAccelerationMultiplier)
         {
             Vector3 horizontalVelocity = HorizontalVelocity;
             float currentSpeed = horizontalVelocity.magnitude;
@@ -156,23 +158,31 @@ namespace Core.Character.States
             }
 
             flightElapsed += dt;
-            float maxSpeed = Mathf.Max(0f, config.maxFlySpeed);
+            float baseMaxSpeed = Mathf.Max(0f, config.maxFlySpeed);
+            boostSpeedMultiplier = Mathf.Max(1f, boostSpeedMultiplier);
+            boostAccelerationMultiplier = Mathf.Max(1f, boostAccelerationMultiplier);
+            float maxSpeed = baseMaxSpeed * boostSpeedMultiplier;
             currentSpeed = Mathf.Min(currentSpeed, maxSpeed);
             float accelerationTime = Mathf.Max(0.01f, config.flightTimeToMaxSpeed);
             float timeRatio = Mathf.Clamp01(flightElapsed / accelerationTime);
             float speedRatio = config.flightSpeedOverTime != null
                 ? Mathf.Clamp01(config.flightSpeedOverTime.Evaluate(timeRatio))
                 : timeRatio;
-            float targetSpeed = maxSpeed * speedRatio;
+            float targetSpeed = baseMaxSpeed * speedRatio;
+            bool boostRequested = boostSpeedMultiplier > 1.0001f;
+            if (boostRequested)
+                targetSpeed = maxSpeed;
             IsBraking = !diving && control.z < -0.1f;
             if (!IsBraking)
                 brakeElapsed = 0f;
 
             if (!IsBraking && currentSpeed < targetSpeed)
             {
-                // После отпускания назад планер продолжает набирать ход
-                // по той же кривой, без мгновенного скачка скорости.
-                float catchUpAcceleration = maxSpeed / accelerationTime * 2f;
+                // Во время Boost не ждём медленную кривую парения: крылья
+                // активно разгоняют тело, после отпускания возвращается обычная модель.
+                float catchUpAcceleration = boostRequested
+                    ? Mathf.Max(0f, config.acceleration) * boostAccelerationMultiplier
+                    : baseMaxSpeed / accelerationTime * 2f;
                 currentSpeed = Mathf.MoveTowards(
                     currentSpeed,
                     targetSpeed,

@@ -28,10 +28,12 @@ public class RunControllModule :IControllModule
             _hasLastPosition = true;
         }
 
-        //ограничиваем по скорости (только горизонталь, вертикаль не трогаем — иначе подскоки/зависания)
-            if (_speed.SpeedHorMagnitude > Controller.Runtime.characterConfig.maxRunSpeed)
+        // Ограничиваем только горизонталь. Множитель плавно спадает после Shift,
+            // поэтому набранная скорость не обрезается в один кадр.
+            float maxSpeed = Controller.Runtime.characterConfig.maxRunSpeed * Controller.Boost.SpeedMultiplier;
+            if (_speed.SpeedHorMagnitude > maxSpeed)
             {
-                Vector3 clampedHor = _speed.speedHorVector.normalized * Controller.Runtime.characterConfig.maxRunSpeed;
+                Vector3 clampedHor = _speed.speedHorVector.normalized * maxSpeed;
                 _rb.linearVelocity = new Vector3(clampedHor.x, _rb.linearVelocity.y, clampedHor.z);
             }
 
@@ -121,7 +123,7 @@ public class RunControllModule :IControllModule
                             forceMultiplier = Controller.Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
                         }
 
-                        Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * inputMagnitude * forceMultiplier);
+                        Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * inputMagnitude * forceMultiplier * Controller.Boost.AccelerationMultiplier);
                         _rb.AddForce(force, ForceMode.Acceleration);
                     }
 
@@ -223,7 +225,7 @@ public class RunControllModule :IControllModule
                     forceMultiplier = Controller.Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
                 }
 
-                Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * forceThrottle * forceMultiplier);
+                Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * forceThrottle * forceMultiplier * Controller.Boost.AccelerationMultiplier);
                 _rb.AddForce(force, ForceMode.Acceleration);
             }
             else if (!intent.walkMode && _groundMod.IsGrounded &&

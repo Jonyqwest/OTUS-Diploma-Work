@@ -1,5 +1,6 @@
 using System;
 using Core.Character.Animation;
+using Core.Character.Boost;
 using Core.Character.Events;
 using Core.Character.Spectator;
 using Core.Character.States;
@@ -51,11 +52,24 @@ namespace Core.Character.Controllers
         public void OnPossessed()
         {
             enabled = true;
+            if (_boostFeedback == null && _boostModule != null)
+            {
+                GameObject feedbackObject = new GameObject("Boost Feedback");
+                feedbackObject.transform.SetParent(transform, false);
+                _boostFeedback = feedbackObject.AddComponent<BoostFeedback>();
+                _boostFeedback.Init(this);
+            }
         }
 
         public void OnUnpossessed()
         {
             enabled = false;
+            _boostModule?.ResetTransient();
+            if (_boostFeedback != null)
+            {
+                Destroy(_boostFeedback.gameObject);
+                _boostFeedback = null;
+            }
             _ledgeGrab?.Reset();
             if (_rb)
             {
@@ -220,7 +234,12 @@ namespace Core.Character.Controllers
 
         private DartModule _dartModule;
         private LedgeGrabModule _ledgeGrab;
+        private BoostModule _boostModule;
+        private BoostFeedback _boostFeedback;
         private bool _isFlyState;
+
+        public BoostModule Boost => _boostModule;
+        public bool IsBoosting => _boostModule != null && _boostModule.IsActive;
 
         [Header("Ledge Grab — захват края (E)")]
         [SerializeField] private LedgeGrabSettings _ledgeGrabSettings;
@@ -264,8 +283,8 @@ namespace Core.Character.Controllers
             if (!Runtime) {
                 Debug.LogError("RunTime.characterConfigurator не найден!"); enabled = false; return;
             }
-       
-            
+
+            _boostModule = new BoostModule(Runtime.characterConfig);
             _groundMod   = new GroundModule();
             _jumpControll.Initialize();
             _flyControll.Initialize();
@@ -285,6 +304,7 @@ namespace Core.Character.Controllers
             if (config == null || Runtime == null) return;
             Runtime.characterConfig = config;
             _flyControll.SetConfig();
+            _boostModule?.SetConfig(config);
             Runtime.ApplyRigidbodySettings();
         }
 
@@ -307,6 +327,22 @@ namespace Core.Character.Controllers
         public void ApplyMovement(ref MovementIntent intent, float dt)
         {
             UpdateSlopeSliding();
+
+            Vector3 boostControl = intent.moveRun.sqrMagnitude > 0.0001f
+                ? intent.moveRun
+                : intent.moveWalk;
+            bool hasBoostDirection = IsFlying
+                ? boostControl.z >= -0.1f
+                : boostControl.z > 0.01f;
+            bool boostAllowed = hasBoostDirection &&
+                                !intent.walkMode &&
+                                !intent.slide &&
+                                !IsSliding &&
+                                !IsCrouching &&
+                                !IsSlopeSliding &&
+                                !IsSlipping &&
+                                !IsLedgeActive;
+            _boostModule.Tick(intent.boostPressed, boostAllowed, dt);
 
             if (IsSliding)
                 KnockDownOverlappedUnits();

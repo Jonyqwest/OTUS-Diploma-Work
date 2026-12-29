@@ -15,6 +15,7 @@ public class CameraFasade : MonoBehaviour
     private CameraType _cameraType;
     DesktopCameraDevice desktop;
     OpenXRCameraDevice vrDevice;
+    private readonly Core.Character.Boost.BoostCameraFeedback _boostCameraFeedback = new();
 
     public bool IsThirdPerson => isThirdPerson;
     bool isThirdPerson;
@@ -188,6 +189,12 @@ public class CameraFasade : MonoBehaviour
         if (cam == null) return;
 
         cam.Tick(Time.deltaTime);
+        var character = _currentUnit?.Driver as Core.Character.Controllers.BallCharacterController;
+        _boostCameraFeedback.Tick(
+            character,
+            rig != null ? rig.CameraMono : null,
+            _cameraType == CameraType.Desktop,
+            Time.deltaTime);
     }
 
     void Update()
@@ -242,6 +249,7 @@ public class CameraFasade : MonoBehaviour
     }
     private void OnDestroy()
     {
+        _boostCameraFeedback.Reset();
         // При выгрузке сцены или уничтожении контроллера бережно открепляем вечную камеру в корень
         if (GlobalCameraService.Instance != null && rig != null && rig.Arm != null)
         {
