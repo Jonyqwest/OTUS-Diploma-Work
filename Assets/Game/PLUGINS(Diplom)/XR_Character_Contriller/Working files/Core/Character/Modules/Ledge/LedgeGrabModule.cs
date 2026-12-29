@@ -47,6 +47,8 @@ namespace Core.Character.Controllers
         private Collider _wallCollider;
         private Collider _topCollider;
         private bool _previousKinematic;
+        private bool _regrabBlockedUntilRelease;
+        private static readonly float[] GrabSearchAngles = { 0f, 25f, -25f, 45f, -45f };
         private bool _previousGravity;
         private CollisionDetectionMode _previousCollisionDetection;
 
@@ -79,20 +81,17 @@ namespace Core.Character.Controllers
                 return true;
             }
 
+            if (!intent.interactHeld)
+                _regrabBlockedUntilRelease = false;
+
             bool interactPressed = intent.ConsumeInteractPressed();
-            if (Settings == null || !Settings.isEnabled || !interactPressed ||
+            bool wantsGrab = interactPressed ||
+                             (intent.interactHeld && !_regrabBlockedUntilRelease);
+            if (Settings == null || !Settings.isEnabled || !wantsGrab ||
                 _controller.IsGrounded || _controller.IsSlipping || _controller.IsSliding)
                 return false;
 
-            Vector3 forward = _controller.Orientation;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.0001f)
-            {
-                forward = intent.viewDirection;
-                forward.y = 0f;
-            }
-            if (forward.sqrMagnitude < 0.0001f ||
-                !TryFindLedge(_body.position, forward.normalized, Settings.grabDistance, out LedgeTarget target))
+            if (!TryFindStickyLedge(intent, out LedgeTarget target))
                 return false;
 
             BeginGrab(target);
@@ -292,6 +291,7 @@ namespace Core.Character.Controllers
             _moveInput = 0f;
             _wallCollider = null;
             _topCollider = null;
+            _regrabBlockedUntilRelease = true;
             if (climbed)
             {
                 _controller.JumpControl.Reset();
@@ -308,6 +308,38 @@ namespace Core.Character.Controllers
             intent.JumpPressedDequeue();
             intent.WingFlapPressedDequeue();
             intent.flight = false;
+        }
+
+        private bool TryFindStickyLedge(MovementIntent intent, out LedgeTarget bestTarget)
+        {
+            Vector3 forward = intent.viewDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.0001f)
+                forward = _controller.Orientation;
+            forward.y = 0f;
+
+            bestTarget = default;
+            if (forward.sqrMagnitude < 0.0001f)
+                return false;
+            forward.Normalize();
+
+            bool found = false;
+            float bestDistanceSqr = float.MaxValue;
+            foreach (float angle in GrabSearchAngles)
+            {
+                Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * forward;
+                if (!TryFindLedge(_body.position, direction, Settings.grabDistance, out LedgeTarget candidate))
+                    continue;
+
+                float distanceSqr = (candidate.HangPosition - _body.position).sqrMagnitude;
+                if (!found || distanceSqr < bestDistanceSqr)
+                {
+                    found = true;
+                    bestDistanceSqr = distanceSqr;
+                    bestTarget = candidate;
+                }
+            }
+            return found;
         }
 
         private bool TryFindLedge(
@@ -333,7 +365,7 @@ namespace Core.Character.Controllers
                 outward.y = 0f;
                 if (outward.sqrMagnitude < 0.0001f ||
                     Mathf.Abs(wall.normal.y) > 0.35f ||
-                    Vector3.Dot(outward.normalized, -forward) < 0.65f)
+                    Vector3.Dot(outward.normalized, -forward) < 0.5f)
                     continue;
                 outward.Normalize();
 

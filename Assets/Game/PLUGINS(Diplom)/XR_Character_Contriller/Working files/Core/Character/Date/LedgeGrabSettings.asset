@@ -16,13 +16,13 @@ MonoBehaviour:
   ledgeMask:
     serializedVersion: 2
     m_Bits: 1
-  grabDistance: 1
-  minLedgeHeight: 0.35
-  maxLedgeHeight: 2.5
-  minWallCheckHeight: 0.15
-  maxWallCheckHeight: 0.9
-  topProbeInset: 0.3
-  maxTopSlopeAngle: 35
+  grabDistance: 2.5
+  minLedgeHeight: 0.2
+  maxLedgeHeight: 3
+  minWallCheckHeight: 0.05
+  maxWallCheckHeight: 1.3
+  topProbeInset: 0.45
+  maxTopSlopeAngle: 45
   hangBodyDrop: 1.25
   hangWallOffset: 2.48
   grabSnapDuration: 0.12

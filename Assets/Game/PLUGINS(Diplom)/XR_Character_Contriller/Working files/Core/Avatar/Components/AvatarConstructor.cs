@@ -22,8 +22,6 @@ namespace Core.Character.Capsule
             //Получили префаб
             var path = avatarFacade.DriverPrefabPath;
             driverPrefab = Resources.Load<GameObject>(path);
-            //Получили позицию
-            _position =  avatarFacade.transform.position;
             //получаем родителя (попытка обернуть аватар и драйвер)
             _perentColliderContainer = avatarFacade.transform.parent;
             //Получили модель
@@ -47,8 +45,6 @@ namespace Core.Character.Capsule
             //avatarFacade.InitModelRotate(_rigBall.BallCapsul);//под вопросом (вернули капсулу)
         }
 
-        
-        private Vector3 _position;
         
         private GameObject driverPrefab;
 
@@ -111,11 +107,23 @@ namespace Core.Character.Capsule
                 //enabled = false;
                 return null;
             }
-            float ballRadius = rigBAll.BallRadius;
-            
-            _ballDriver = GameObject.Instantiate(driverPrefab, _position+ Vector3.up * ballRadius, Quaternion.identity);
+            // AvatarFacade уже является визуальным корнем, который затем следует
+            // за BallCenter. Поэтому центр нового физического тела должен совпасть
+            // с его мировой позицией без дополнительного смещения на радиус.
+            Vector3 spawnPosition = _avatarFacade.transform.position;
+            _ballDriver = GameObject.Instantiate(driverPrefab, spawnPosition, Quaternion.identity);
             _ballDriver.name = $"PhysicsDriver ";
-            _ballDriver.transform.parent = _perentColliderContainer;
+
+            Transform driverTransform = _ballDriver.transform;
+            driverTransform.SetParent(_perentColliderContainer, true);
+            driverTransform.position = spawnPosition;
+
+            // Instantiate задаёт Transform, но для старта вдали от начала координат
+            // явно фиксируем и физическое тело до первого шага симуляции.
+            if (_ballDriver.TryGetComponent(out Rigidbody driverBody))
+                driverBody.position = spawnPosition;
+            Physics.SyncTransforms();
+
             _rigBall = _ballDriver.GetComponent<RigBall>();
             _rigBall.Owner = _avatarFacade.transform;
             _driver = _ballDriver.GetComponent<BallCharacterController>();

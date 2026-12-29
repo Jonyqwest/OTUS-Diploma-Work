@@ -8,12 +8,11 @@ public static class OWT_PlayerPositionStatic
     private static Vector3 UnityPosition;
     private static Vector3 LastUnityPosition;
 
-    private static bool isStarting = true;
-
     public static void InitPlayerPosition()
     {
-        isStarting = true;
-        PlayerWorldPosition = PlayerWorldStat.GetCurrentWorldPosition();
+        // Нулевая точка Unity соответствует стартовой географической позиции OWT.
+        UnityPosition = Vector3.zero;
+        LastUnityPosition = Vector3.zero;
     }
 
     public static void ChangePlayerWorldPosition(Vector3 unityPosition)
@@ -21,12 +20,7 @@ public static class OWT_PlayerPositionStatic
         LastUnityPosition = UnityPosition;
         UnityPosition = unityPosition;
 
-        if (isStarting)
-        {   //пропускаем первый вызов
-            isStarting = false;
-            return;
-        }
-
+        // Первый вызов тоже учитываем: начальное положение персонажа может быть не в (0,0,0).
         var delta = UnityPosition - LastUnityPosition;
         if (delta == Vector3.zero) return;
 

@@ -13,19 +13,19 @@ namespace Core.Character.Controllers
 
         [Header("Обнаружение")]
         [Tooltip("Дальность поиска стены перед персонажем.")]
-        [Min(0.1f)] public float grabDistance = 1f;
+        [Min(0.1f)] public float grabDistance = 2.5f;
         [Tooltip("Минимальная высота верхней грани относительно центра физического тела.")]
-        public float minLedgeHeight = 0.35f;
+        public float minLedgeHeight = 0.2f;
         [Tooltip("Максимальная высота верхней грани относительно центра физического тела.")]
-        public float maxLedgeHeight = 2.5f;
+        public float maxLedgeHeight = 3f;
         [Tooltip("Нижняя точка поиска вертикальной стены относительно тела.")]
-        public float minWallCheckHeight = 0.15f;
+        public float minWallCheckHeight = 0.05f;
         [Tooltip("Верхняя точка поиска вертикальной стены относительно тела.")]
-        public float maxWallCheckHeight = 0.9f;
+        public float maxWallCheckHeight = 1.3f;
         [Tooltip("Насколько луч заглубляется за найденную стену для поиска верхней грани.")]
-        [Min(0.05f)] public float topProbeInset = 0.3f;
+        [Min(0.05f)] public float topProbeInset = 0.45f;
         [Tooltip("Максимальный наклон поверхности, на которую можно встать после подъёма.")]
-        [Range(0f, 60f)] public float maxTopSlopeAngle = 35f;
+        [Range(0f, 60f)] public float maxTopSlopeAngle = 45f;
 
         [Header("Положение на краю")]
         [Tooltip("Насколько центр тела находится ниже верхней грани при висе.")]

@@ -46,6 +46,7 @@ public class WorldStartPosition : MonoBehaviour
             }
         }
         cameraWorldPos = PlayerWorldStat.GetCurrentWorldPosition();
+        OWT_PlayerPositionStatic.InitPlayerPosition();
 
         var _camPos = cameraWorldPos.ToUnityPosition();
         transform.position = _camPos;
