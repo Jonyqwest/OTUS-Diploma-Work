@@ -21,6 +21,11 @@ namespace TwinWings.Editor
             return;
          }
 
+         CollectFromRoot(root);
+      }
+
+      public static TrackDefinition CollectFromRoot(TrackAuthoringRoot root)
+      {
          var spawns = new List<TrackSpawnSlotMarker>(root.GetComponentsInChildren<TrackSpawnSlotMarker>(true));
          spawns.Sort((a, b) => a.slotIndex.CompareTo(b.slotIndex));
 
@@ -77,6 +82,7 @@ namespace TwinWings.Editor
             Debug.LogWarning($"[Track] Ассет {AssetDatabase.GetAssetPath(asset)} собран, но есть замечания: {string.Join("; ", errors)}");
          else
             Debug.Log($"[Track] TrackDefinition сохранён: {AssetDatabase.GetAssetPath(asset)} (слотов: {asset.spawnSlots.Count}, чекпоинтов: {asset.checkpoints.Count}, колец: {asset.ringPoints.Count}).");
+         return asset;
       }
 
       [MenuItem("TwinWings/Track/Создать демонстрационную разметку трассы (маркеры)")]
