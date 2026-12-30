@@ -31,6 +31,12 @@ namespace TwinWings.Data
       public int landscapeVersion = 1;
       public string sceneName = "Race_ParadiseTutorial";
 
+      [Header("Стартовая решётка от центра")]
+      public int slotsPerRow = 10;
+      public float columnSpacing = 2f;
+      public float rowSpacing = 6f;
+      public int maxGridSlots = 21;
+
       public List<TrackSpawnSlot> spawnSlots = new();
       public List<TrackCheckpoint> checkpoints = new();
       public List<Vector3> ringPoints = new();

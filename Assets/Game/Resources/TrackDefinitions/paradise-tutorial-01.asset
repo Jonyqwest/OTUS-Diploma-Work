@@ -13,28 +13,77 @@ MonoBehaviour:
   m_Name: paradise-tutorial-01
   m_EditorClassIdentifier: TwinWings.Data::TwinWings.Data.TrackDefinition
   trackId: paradise-tutorial-01
-  trackVersion: 2
+  trackVersion: 3
   landscapeVersion: 1
   sceneName: Race_ParadiseTutorial
+  slotsPerRow: 10
+  columnSpacing: 2
+  rowSpacing: 6
+  maxGridSlots: 21
   spawnSlots:
   - slotIndex: 0
     position: {x: 0, y: 300, z: 0}
-    rotation: {x: -0, y: -0, z: -0, w: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
   - slotIndex: 1
-    position: {x: 9, y: 300, z: 0}
-    rotation: {x: -0, y: -0, z: -0, w: 1}
+    position: {x: -2, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
   - slotIndex: 2
-    position: {x: -9, y: 300, z: 0}
-    rotation: {x: -0, y: -0, z: -0, w: 1}
+    position: {x: 2, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
   - slotIndex: 3
-    position: {x: 18, y: 300, z: 0}
-    rotation: {x: -0, y: -0, z: -0, w: 1}
+    position: {x: -4, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
   - slotIndex: 4
-    position: {x: -18, y: 300, z: 0}
-    rotation: {x: -0, y: -0, z: -0, w: 1}
+    position: {x: 4, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
   - slotIndex: 5
-    position: {x: 27, y: 300, z: 0}
-    rotation: {x: -0, y: -0, z: -0, w: 1}
+    position: {x: -6, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 6
+    position: {x: 6, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 7
+    position: {x: -8, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 8
+    position: {x: 8, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 9
+    position: {x: -10, y: 300, z: 0}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 10
+    position: {x: 1, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 11
+    position: {x: -1, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 12
+    position: {x: 3, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 13
+    position: {x: -3, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 14
+    position: {x: 5, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 15
+    position: {x: -5, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 16
+    position: {x: 7, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 17
+    position: {x: -7, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 18
+    position: {x: 9, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 19
+    position: {x: -9, y: 300, z: -6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - slotIndex: 20
+    position: {x: 0, y: 300, z: -12}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
   checkpoints:
   - order: 1
     position: {x: 0, y: 300, z: 75}

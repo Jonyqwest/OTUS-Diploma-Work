@@ -24,7 +24,9 @@ namespace TwinWings.App.Race
       [Header("Слоты и призраки")]
       public PlayerStartSlotMode playerSlotMode = PlayerStartSlotMode.RoundRobin;
       public int preferredPlayerSlot = 0;
-      public int desiredGhosts = 5;
+      [Tooltip("Боты массовки ТОЛЬКО в задних рядах. Фронт всегда только из реальных записей.")]
+      public bool spawnBackRowBots = true;
+      public int backRowBotCount = 10;
       public float countdownSeconds = 3f;
       [Header("Выбегание и подбор")]
       [Tooltip("Синтетические боты временно выключены по решению автора — бегут только реальные записи.")]
@@ -102,6 +104,7 @@ namespace TwinWings.App.Race
             Debug.LogError("[RaceSession] TrackDefinition не найден — сессия не запущена.");
             return;
          }
+         StartGridRules.PopulateTrackSlots(_definition);
 
          Scenario = new RaceScenario(countdownSeconds, finishBaseReward, winBonus, podiumBonus);
          Scenario.RaceStarted += OnRaceStarted;
@@ -136,8 +139,9 @@ namespace TwinWings.App.Race
          if (_trackView == null)
             _trackView = gameObject.AddComponent<RaceTrackRuntimeView>();
 
+         List<int> frontSlots = StartGridRules.FrontRowSlots(_definition, _definition.slotsPerRow);
          int preferred = _slotInitialized ? PlayerSlotIndex : preferredPlayerSlot;
-         PlayerSlotIndex = _slotSelector.SelectNextSlot(_definition, preferred);
+         PlayerSlotIndex = _slotSelector.SelectNextSlot(frontSlots, preferred);
          _slotInitialized = true;
 
          TrackSpawnSlot slot = ResolveSlot(PlayerSlotIndex);
@@ -395,45 +399,16 @@ namespace TwinWings.App.Race
 
       private void SpawnGhosts()
       {
-         // Приоритет — РЕАЛЬНЫЕ локальные записи соответствующего слота и версии; синтетика лишь добивает пустые слоты.
+         StartGridRules.PopulateTrackSlots(_definition);
          List<GhostTrackRecord> localRecords = _fileStore != null ? _fileStore.LoadAll(_definition.trackId) : new List<GhostTrackRecord>();
-         var available = new List<GhostTrackRecord>();
-         var slotsWithReal = new HashSet<int>();
-
-         foreach (TrackSpawnSlot slot in _definition.spawnSlots)
-         {
-            bool hasReal = false;
-            foreach (GhostTrackRecord record in localRecords)
-            {
-               if (record != null && record.recordedSpawnSlotIndex == slot.slotIndex
-                   && record.trackId == _definition.trackId
-                   && record.trackVersion == _definition.trackVersion
-                   && record.landscapeVersion == _definition.landscapeVersion
-                   && record.finishTime > 0f && record.duration > 0.5f && record.frames != null && record.frames.Count >= 2)
-               {
-                  available.Add(record);
-                  hasReal = true;
-               }
-            }
-            if (hasReal)
-               slotsWithReal.Add(slot.slotIndex);
-         }
-
          float baseDuration = Mathf.Max(6f, EstimateRouteLength(_definition) / 28f);
-         for (int i = 0; i < _definition.spawnSlots.Count; i++)
-         {
-            int slot = _definition.spawnSlots[i].slotIndex;
-            if (!useSyntheticGhosts || slotsWithReal.Contains(slot) || slot == PlayerSlotIndex)
-               continue;
-            float tempo = 0.9f + (i % 4) * 0.08f;
-            available.Add(SyntheticGhostTrackFactory.Create(_definition, slot, baseDuration * tempo, "Bot " + (i + 1), 1000));
-         }
+         int frontRowWidth = _definition.slotsPerRow > 0 ? _definition.slotsPerRow : StartGridRules.DefaultSlotsPerRow;
 
-         int seed = Environment.TickCount;
-         List<GhostSlotAssignment> roster = GhostRosterBuilder.Build(_definition, available, PlayerSlotIndex,
-            desiredGhosts, null, baseDuration, seed);
+         List<GhostSlotAssignment> roster = CrowdRosterBuilder.Build(_definition, localRecords, PlayerSlotIndex,
+            frontRowWidth, spawnBackRowBots ? backRowBotCount : 0, baseDuration, Environment.TickCount);
 
          int realCount = 0;
+         int botCount = 0;
          foreach (GhostSlotAssignment item in roster)
          {
             TrackSpawnSlot slot = ResolveSlot(item.SlotIndex);
@@ -442,10 +417,18 @@ namespace TwinWings.App.Race
             _ghosts.Add(actor);
             if (item.Record != null && item.Record.profile != null && item.Record.profile.racerKey == "local-player")
                realCount++;
+            else
+               botCount++;
          }
 
-         Debug.Log($"[RaceSession] Подбор призраков: реальных файлов в папке {localRecords.Count}, совместимых с текущей версией и реальным финишом — {realCount}. " +
-                   $"На трассу поставлено {_ghosts.Count} призраков" + (useSyntheticGhosts ? " (синтетика включена)." : " (только реальные записи; синтетика выключена)."));
+         Debug.Log($"[RaceSession] Решётка: {trackGridInfo()}. На трассе соперников {_ghosts.Count} — реальных фантомов во фронте: {realCount}, " +
+                   $"ботов массовки в задних рядах: {botCount}. Игрок стартует в слоте {PlayerSlotIndex} (первый ряд).");
+      }
+
+      private string trackGridInfo()
+      {
+         int slots = _definition != null && _definition.spawnSlots != null ? _definition.spawnSlots.Count : 0;
+         return $"{slots} позиций от центра (ряд до {_definition.slotsPerRow} слотов)";
       }
 
       private void EnsurePlayerAvatar()

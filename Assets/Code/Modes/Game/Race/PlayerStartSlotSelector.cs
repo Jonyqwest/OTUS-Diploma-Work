@@ -60,6 +60,49 @@ namespace TwinWings.Modes.Game.Race
          return result;
       }
 
+      // Выбор только из разрешённого набора слотов (например, первый ряд решётки — игрок никогда не попадает в задние ряды).
+      public int SelectNextSlot(IReadOnlyList<int> candidateSlots, int preferredSlot)
+      {
+         if (candidateSlots == null || candidateSlots.Count == 0)
+            return preferredSlot;
+
+         int first = ContainsInt(candidateSlots, preferredSlot) ? preferredSlot : candidateSlots[0];
+         if (!_hasSelected || _mode == PlayerStartSlotMode.Fixed)
+         {
+            _hasSelected = true;
+            _lastSlot = first;
+            return _lastSlot;
+         }
+
+         int currentIndex = IndexOfInt(candidateSlots, _lastSlot);
+         if (currentIndex < 0) currentIndex = 0;
+
+         int result = first;
+         if (_mode == PlayerStartSlotMode.RoundRobin)
+         {
+            result = candidateSlots[(currentIndex + 1) % candidateSlots.Count];
+         }
+         else if (_mode == PlayerStartSlotMode.Random && candidateSlots.Count > 1)
+         {
+            result = candidateSlots[(currentIndex + 1 + _rng.Next(candidateSlots.Count - 1)) % candidateSlots.Count];
+         }
+
+         _lastSlot = result;
+         return result;
+      }
+
+      private static bool ContainsInt(IReadOnlyList<int> list, int value)
+      {
+         for (int i = 0; i < list.Count; i++) if (list[i] == value) return true;
+         return false;
+      }
+
+      private static int IndexOfInt(IReadOnlyList<int> list, int value)
+      {
+         for (int i = 0; i < list.Count; i++) if (list[i] == value) return i;
+         return -1;
+      }
+
       private static bool ContainsSlot(List<TrackSpawnSlot> slots, int slotIndex)
       {
          for (int i = 0; i < slots.Count; i++)

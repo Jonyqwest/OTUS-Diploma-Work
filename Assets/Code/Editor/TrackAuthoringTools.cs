@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TwinWings.Data;
 using TwinWings.Domains.Track;
+using TwinWings.Domains.Ghost;
 using TwinWings.Race;
 using UnityEditor;
 using UnityEngine;
@@ -73,8 +74,8 @@ namespace TwinWings.Editor
          asset.checkpoints.Clear();
          asset.ringPoints.Clear();
 
-         foreach (TrackSpawnSlotMarker s in spawns)
-            asset.spawnSlots.Add(new TrackSpawnSlot { slotIndex = s.slotIndex, position = s.transform.position, rotation = s.transform.rotation });
+         // Слоты трассы формируются единым правилом решётки от центра (маркеры отвечают за чекпоинты/кольца).
+         TwinWings.Domains.Ghost.StartGridRules.PopulateTrackSlots(asset);
 
          foreach (TrackCheckpointMarker c in checkpoints)
             asset.checkpoints.Add(new TrackCheckpoint { order = c.order, position = c.transform.position, rotation = c.transform.rotation, radius = c.radius });
