@@ -10,7 +10,10 @@
     "TwinWings.Domains",
     "Zenject",
     "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
+    "UnityEditor.TestRunner",
+    "TwinWings.Modes",
+    "TwinWings.Race",
+    "Character.Runtime"
   ],
   "includePlatforms": [
     "Editor"

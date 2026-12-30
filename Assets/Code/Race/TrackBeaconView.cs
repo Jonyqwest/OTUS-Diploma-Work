@@ -92,6 +92,8 @@ namespace TwinWings.Race
 
          if (!_isFinish && _order > 0)
             _input.PushCheckpoint(_order);
+         else if (_isFinish)
+            _input.PushFinish();
       }
    }
 }

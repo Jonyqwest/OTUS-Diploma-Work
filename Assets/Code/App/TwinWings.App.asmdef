@@ -11,7 +11,8 @@
     "TwinWings.Commands",
     "TwinWings.Modes",
     "Zenject",
-    "TwinWings.Race"
+    "TwinWings.Race",
+    "Character.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

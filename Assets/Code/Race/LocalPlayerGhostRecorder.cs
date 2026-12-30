@@ -18,12 +18,14 @@ namespace TwinWings.Race
       public bool IsRecording => _recorder != null && _recorder.IsRecording;
       public int FrameCount => _recorder != null ? _recorder.FrameCount : 0;
       public float RaceTime => _raceTime;
+      public GhostTrackRecord LastCompletedRecord { get; private set; }
 
       public void Begin(TrackDefinition track, int spawnSlotIndex, GhostRacerProfile profile, Transform target,
          GhostTrackFileStore store = null)
       {
          _target = target;
          _store = store ?? new GhostTrackFileStore();
+         LastCompletedRecord = null;
          _recorder = new GhostTrackRecorder();
          _recorder.Begin(track, spawnSlotIndex, profile);
          _raceTime = 0f;
@@ -61,6 +63,7 @@ namespace TwinWings.Race
             return null;
          }
 
+         LastCompletedRecord = record;
          UnsubscribeBridge();
          string path = _store.Save(record);
          Debug.Log($"[LocalPlayerGhostRecorder] Сохранена запись: трек {record.trackId}, слот {record.recordedSpawnSlotIndex}, " +
@@ -72,6 +75,7 @@ namespace TwinWings.Race
       public void Discard()
       {
          UnsubscribeBridge();
+         LastCompletedRecord = null;
          _recorder?.Discard();
       }
 
