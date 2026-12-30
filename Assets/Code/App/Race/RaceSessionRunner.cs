@@ -189,6 +189,7 @@ namespace TwinWings.App.Race
          }
          else
          {
+            _camPlacer?.StopAndRelease();
             if (_controllerFacade != null && _playerAvatar != null)
                _controllerFacade.Possess(_playerAvatar);
             Scenario.BeginCountdown();
@@ -426,17 +427,14 @@ namespace TwinWings.App.Race
          if (_controllerFacade == null)
             _controllerFacade = FindAnyObjectByType<ControllerFacade>();
 
-         // На время высадки наводим обзорную камеру контроллера точно на решётку — чтобы шоу видно было без ручной настройки.
-         if (frameObserverCameraForShow && _controllerFacade != null)
+         // Плавный установочный кадр на решётку до начала высадки (через цель обзора контроллера или GlobalCameraService).
+         if (frameObserverCameraForShow)
          {
-            Vector3 center = _slotPosition;
-            foreach (TrackSpawnSlot slot in _definition.spawnSlots)
-               center += (slot.position - center) / _definition.spawnSlots.Count;
-            var observer = _controllerFacade.GetComponentInChildren<global::Core.Character.Observer.HoverObserverBody>();
-            if (observer != null)
-               observer.transform.SetPositionAndRotation(
-                  new Vector3(center.x, center.y + 24f, center.z - 48f),
-                  Quaternion.Euler(24f, 0f, 0f));
+            if (_camPlacer == null)
+               _camPlacer = GetComponent<GlobalCameraPrestartPlacer>();
+            if (_camPlacer == null)
+               _camPlacer = gameObject.AddComponent<GlobalCameraPrestartPlacer>();
+            _camPlacer.Play(_definition);
          }
 
          var targets = new List<(Transform root, Vector3 pos, Quaternion rot)>();
@@ -457,6 +455,9 @@ namespace TwinWings.App.Race
       {
          if (_exiting || Scenario == null || Scenario.Phase != RacePhase.Idle)
             return;
+
+         // Отпускаем установочную камеру до передачи управления фасаду — только один владелец у камеры.
+         _camPlacer?.StopAndRelease();
 
          // Все уже стоят на своих слотах — камера бесшовно подлетает и встраивается в Хару, и только теперь отсчёт.
          if (_controllerFacade != null && _playerAvatar != null)
@@ -672,6 +673,7 @@ namespace TwinWings.App.Race
 
       private GUIStyle _resultTextStyle;
       private RaceStartSequenceView _startSequence;
+      private GlobalCameraPrestartPlacer _camPlacer;
 
       private void EnsureStyles()
       {
