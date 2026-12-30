@@ -51,6 +51,20 @@ namespace TwinWings.App.Race
       public KeyCode restartKey = KeyCode.R;
       public KeyCode exitKey = KeyCode.H;
 
+      public TrackDefinition Definition
+      {
+         get => _definition;
+         set => _definition = value;
+      }
+
+      public RaceTrackRuntimeView TrackView
+      {
+         get => _trackView;
+         set => _trackView = value;
+      }
+
+      public bool frameObserverCameraForShow = true;
+
       public IMetaProgress Wallet { get; set; }
       public RaceScenario Scenario { get; private set; }
       public IRaceTrackInput TrackInput => _input;
@@ -409,6 +423,22 @@ namespace TwinWings.App.Race
 
       private void StartTeleportShow()
       {
+         if (_controllerFacade == null)
+            _controllerFacade = FindAnyObjectByType<ControllerFacade>();
+
+         // На время высадки наводим обзорную камеру контроллера точно на решётку — чтобы шоу видно было без ручной настройки.
+         if (frameObserverCameraForShow && _controllerFacade != null)
+         {
+            Vector3 center = _slotPosition;
+            foreach (TrackSpawnSlot slot in _definition.spawnSlots)
+               center += (slot.position - center) / _definition.spawnSlots.Count;
+            var observer = _controllerFacade.GetComponentInChildren<global::Core.Character.Observer.HoverObserverBody>();
+            if (observer != null)
+               observer.transform.SetPositionAndRotation(
+                  new Vector3(center.x, center.y + 24f, center.z - 48f),
+                  Quaternion.Euler(24f, 0f, 0f));
+         }
+
          var targets = new List<(Transform root, Vector3 pos, Quaternion rot)>();
          foreach (GhostRunnerActor ghost in _ghosts)
          {
