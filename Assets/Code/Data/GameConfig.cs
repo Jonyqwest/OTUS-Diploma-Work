@@ -20,6 +20,12 @@ namespace TwinWings.Data
       [Range(0f, 1f)] public float RampBonusPerLevel = 0.12f;
       [Range(0f, 1f)] public float ControlBonusPerLevel = 0.08f;
 
+      [Header("Упругость фантомов при толкании (отступ от линии плеера)")]
+      [Min(0.1f)] public float GhostRailStiffness = 10f;
+      [Min(0f)] public float GhostRailDamping = 5.2f;
+      [Min(1f)] public float GhostRailMaxOffset = 10f;
+      [Min(1f)] public float GhostRailMaxPushVelocity = 80f;
+
       [Header("Сияние крыльев (время пребывания на Земле)")]
       [Min(1f)] public float MaxRadiance = 100f;
       [Min(0f)] public float RadianceDecayPerSecond = 2f;
