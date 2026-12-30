@@ -13,7 +13,8 @@
     "Zenject",
     "TwinWings.Race",
     "Character.Runtime",
-    "TwinWings.Bridges"
+    "TwinWings.Bridges",
+    "UniTask"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
