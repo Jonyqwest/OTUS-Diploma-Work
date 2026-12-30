@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TwinWings.Data
+{
+   // Снимок профиля реального владельца записи на момент забега (для асинхронного мультиплеера).
+   [Serializable]
+   public sealed class GhostRacerProfile
+   {
+      public string racerKey;
+      public string displayName;
+      public int skillRating = 1000;
+      public string avatarModelId;
+      public int winCount;
+      public float bestTimeOnTrack;
+      public List<string> achievementBadges = new List<string>();
+   }
+
+   [Serializable]
+   public struct TrackPoseKey
+   {
+      public float time;
+      public Vector3 position;
+      public Quaternion rotation;
+   }
+
+   // Неизменяемая запись завершённого забега. Траектория привязана к recordedSpawnSlotIndex и не переносится.
+   [Serializable]
+   public sealed class GhostTrackRecord
+   {
+      public int schemaVersion = 1;
+      public string recordId;
+      public string trackId;
+      public int trackVersion = 1;
+      public int landscapeVersion = 1;
+      public int recordedSpawnSlotIndex;
+      public float duration;
+      public GhostRacerProfile profile = new GhostRacerProfile();
+      public List<TrackPoseKey> frames = new List<TrackPoseKey>();
+   }
+}
