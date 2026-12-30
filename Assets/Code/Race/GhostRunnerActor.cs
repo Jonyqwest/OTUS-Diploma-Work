@@ -150,6 +150,9 @@ namespace TwinWings.Race
             model.transform.localRotation = Quaternion.identity;
             model.transform.localScale = Vector3.one;
 
+            foreach (AvatarAnimationBridge nestedBridge in model.GetComponentsInChildren<AvatarAnimationBridge>(true))
+               nestedBridge.enabled = false;
+
             Animator animator = model.GetComponentInChildren<Animator>();
             if (animator != null)
             {
