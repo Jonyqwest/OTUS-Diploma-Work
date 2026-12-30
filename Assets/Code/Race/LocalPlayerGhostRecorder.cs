@@ -1,6 +1,5 @@
 using TwinWings.Data;
 using TwinWings.Domains.Ghost;
-using TwinWings.Infrastructure.Ghost;
 using UnityEngine;
 
 namespace TwinWings.Race

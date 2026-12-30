@@ -4,7 +4,7 @@ using System.IO;
 using TwinWings.Data;
 using UnityEngine;
 
-namespace TwinWings.Infrastructure.Ghost
+namespace TwinWings.Race
 {
    // Локальное файловое хранилище завершённых записей. Позже прячется за IGhostTrackRepository,
    // а отправка на сервер идёт отдельной очередью, не блокируя гонку.
