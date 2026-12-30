@@ -29,7 +29,8 @@ namespace TwinWings.App.Race
       [Tooltip("Боты массовки ТОЛЬКО в задних рядах. Фронт всегда только из реальных записей.")]
       public bool spawnBackRowBots = true;
       public int backRowBotCount = 10;
-      public float countdownSeconds = 3f;
+      [Tooltip("Скорость ботов массовки: 1 — прежняя, 0.6 — примерно 60% прежней скорости, 0.45 — ещё спокойнее.")]
+      public float backRowBotSpeedFactor = 0.6f;      public float countdownSeconds = 3f;
       [Header("Высадка из светящихся конусов")]
       public bool playSpawnSequence = true;
       public float spawnRevealStagger = 0.2f;
@@ -533,7 +534,8 @@ namespace TwinWings.App.Race
          int frontRowWidth = _definition.slotsPerRow > 0 ? _definition.slotsPerRow : StartGridRules.DefaultSlotsPerRow;
 
          List<GhostSlotAssignment> roster = CrowdRosterBuilder.Build(_definition, localRecords, PlayerSlotIndex,
-            frontRowWidth, spawnBackRowBots ? backRowBotCount : 0, baseDuration, Environment.TickCount);
+            frontRowWidth, spawnBackRowBots ? backRowBotCount : 0, baseDuration, Environment.TickCount,
+            backRowBotSpeedFactor);
 
          int realCount = 0;
          int botCount = 0;

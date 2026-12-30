@@ -10,7 +10,8 @@ namespace TwinWings.Domains.Ghost
    public static class CrowdRosterBuilder
    {
       public static List<GhostSlotAssignment> Build(TrackDefinition track, List<GhostTrackRecord> localRecords,
-         int playerSlotIndex, int slotsPerRow, int desiredBackRowBots, float targetDurationSeconds, int randomSeed)
+         int playerSlotIndex, int slotsPerRow, int desiredBackRowBots, float targetDurationSeconds, int randomSeed,
+         float botSpeedFactor = 1f)
       {
          var result = new List<GhostSlotAssignment>();
          if (track == null || track.spawnSlots == null || track.spawnSlots.Count == 0)
@@ -63,7 +64,9 @@ namespace TwinWings.Domains.Ghost
             if (slot.slotIndex == playerSlotIndex)
                continue;
 
-            float tempo = 1.05f + (i % 5) * 0.06f; // сзади чуть ровнее по темпу, но с разбросом характеров
+            // botSpeedFactor < 1 — боты медленнее: длительность трека обратно пропорциональна скорости.
+            float safeFactor = botSpeedFactor > 0.15f ? botSpeedFactor : 0.15f;
+            float tempo = (0.95f + (i % 5) * 0.06f) / safeFactor;
             GhostTrackRecord botRecord = SyntheticGhostTrackFactory.Create(track, slot.slotIndex,
                targetDurationSeconds * tempo, $"Crowd {i + 1}", 950 + (i % 7) * 15);
             if (botRecord == null)
