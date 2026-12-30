@@ -15,9 +15,12 @@ namespace TwinWings.Domains.Ghost
       float CursorTime { get; }
       float Duration { get; }
       bool IsFinished { get; }
+      bool IsPaused { get; }
+      bool IsUnfreezeRamping { get; }
       float FinishedRaceTime { get; }
       float ElapsedRaceTime { get; }
       float EffectivePlaybackRate { get; }
+      float UnfreezeRampDuration { get; set; }
 
       void Tick(float raceDeltaTime);
       bool SamplePose(out Vector3 position, out Quaternion rotation);
@@ -29,8 +32,9 @@ namespace TwinWings.Domains.Ghost
    }
 
    // Настоящий плеер записи: двигает курсор по локальному времени записи, не меняя сам файл.
-   // Пауза и замедление/ускорение влияют на то, как быстро проигрывается запись, а итоговое время
-   // финиша считается по реальному гоночному времени, потраченному на проигрывание до конца.
+   // Во время стана (Pause) курсор стоит. После снятия стана — плавный разгон скорости от 0 до 1
+   // за UnfreezeRampDuration секунд (интегрирование трапециями по средней скорости на интервале).
+   // Итоговое время финиша считается по реальному гоночному времени до достижения конца записи.
    public sealed class TrackPlaybackPlayer : ITrackPlaybackPlayer
    {
       private struct ActiveEffect
@@ -47,41 +51,34 @@ namespace TwinWings.Domains.Ghost
       private float _elapsedRaceTime;
       private bool _finished;
       private float _finishedRaceTime;
+      private bool _wasPaused;
+      private float _unfreezeDuration = 1f;
+      private float _unfreezeElapsed;
 
       public float CursorTime => _cursor;
       public float Duration => _record != null ? _record.duration : 0f;
       public bool IsFinished => _finished;
+      public bool IsPaused => !_finished && HasActivePause();
+
+      public bool IsUnfreezeRamping =>
+         !_finished && !HasActivePause() && _unfreezeDuration > 0f && _unfreezeElapsed < _unfreezeDuration;
+
       public float FinishedRaceTime => _finishedRaceTime;
       public float ElapsedRaceTime => _elapsedRaceTime;
 
-      public float EffectivePlaybackRate
+      public float UnfreezeRampDuration
       {
-         get
-         {
-            float slow = 1f;
-            float speedMultiplier = 1f;
-            bool paused = false;
-
-            foreach (ActiveEffect e in _effects)
-            {
-               if (e.Type == PlaybackEffectType.Pause)
-                  paused = true;
-               else if (e.Multiplier < 1f && e.Multiplier < slow)
-                  slow = e.Multiplier;
-               else if (e.Multiplier >= 1f)
-                  speedMultiplier *= e.Multiplier;
-            }
-
-            if (paused)
-               return 0f;
-
-            return slow * speedMultiplier;
-         }
+         get => _unfreezeDuration;
+         set => _unfreezeDuration = Mathf.Max(0f, value);
       }
+
+      public float EffectivePlaybackRate => ComputeRateAtCurrentRamp();
 
       public TrackPlaybackPlayer(GhostTrackRecord record)
       {
          _record = record;
+         // Свежий плеер играет сразу (без разгона); разгон включается только после пережитой паузы.
+         _unfreezeElapsed = _unfreezeDuration;
       }
 
       public void Tick(float raceDeltaTime)
@@ -89,31 +86,14 @@ namespace TwinWings.Domains.Ghost
          if (raceDeltaTime <= 0f || _record == null)
             return;
 
-         if (!_finished)
+         float maxPauseRemaining = 0f;
+         foreach (ActiveEffect e in _effects)
          {
-            float prevElapsed = _elapsedRaceTime;
-            float prevCursor = _cursor;
-            float nextCursor = _cursor + raceDeltaTime * EffectivePlaybackRate;
-            float targetDuration = Duration;
-
-            if (targetDuration > 0f && nextCursor >= targetDuration)
-            {
-               // Точная доля кадра, в которую курсор достиг конца записи (при перелёте за длительность).
-               float advanced = nextCursor - prevCursor;
-               float fraction = advanced > 0.000001f ? Mathf.Clamp01((targetDuration - prevCursor) / advanced) : 1f;
-               _cursor = targetDuration;
-               _finished = true;
-               _finishedRaceTime = prevElapsed + raceDeltaTime * fraction;
-               _elapsedRaceTime = _finishedRaceTime;
-            }
-            else
-            {
-               _cursor = nextCursor;
-               _elapsedRaceTime += raceDeltaTime;
-            }
+            if (e.Type == PlaybackEffectType.Pause && e.RemainingRaceTime > maxPauseRemaining)
+               maxPauseRemaining = e.RemainingRaceTime;
          }
 
-         // Таймеры эффектов живут в реальном гоночном времени и стареют независимо от паузы плеера.
+         // Таймеры эффектов стареют в реальном гоночном времени — станы заканчиваются даже во время паузы курсора.
          for (int i = _effects.Count - 1; i >= 0; i--)
          {
             ActiveEffect e = _effects[i];
@@ -122,6 +102,58 @@ namespace TwinWings.Domains.Ghost
                _effects.RemoveAt(i);
             else
                _effects[i] = e;
+         }
+
+         // Замороженная часть кадра курсор стоит; остаток кадра после конца стана двигается уже с разгоном.
+         float pausedPart = Mathf.Min(raceDeltaTime, maxPauseRemaining);
+         float unpausedDt = raceDeltaTime - pausedPart;
+
+         if (pausedPart > 0f || HasActivePause())
+         {
+            _wasPaused = true;
+            _unfreezeElapsed = 0f;
+         }
+
+         if (unpausedDt <= 0f)
+         {
+            if (!_finished)
+               _elapsedRaceTime += raceDeltaTime;
+            return;
+         }
+
+         if (_wasPaused)
+         {
+            _wasPaused = false;
+            _unfreezeElapsed = 0f;
+         }
+
+         if (_finished)
+            return;
+
+         float rateStart = ComputeRateAtCurrentRamp();
+         _unfreezeElapsed = Mathf.Min(_unfreezeDuration, _unfreezeElapsed + unpausedDt);
+         float rateEnd = ComputeRateAtCurrentRamp();
+         // Средняя скорость линейного разгона на отрезке — точная площадь трапеции.
+         float averageRate = 0.5f * (rateStart + rateEnd);
+
+         float prevElapsed = _elapsedRaceTime;
+         float prevCursor = _cursor;
+         float deltaCursor = unpausedDt * averageRate;
+         float nextCursor = prevCursor + deltaCursor;
+         float targetDuration = Duration;
+
+         if (targetDuration > 0f && nextCursor >= targetDuration)
+         {
+            float fraction = deltaCursor > 0.000001f ? Mathf.Clamp01((targetDuration - prevCursor) / deltaCursor) : 1f;
+            _cursor = targetDuration;
+            _finished = true;
+            _finishedRaceTime = prevElapsed + pausedPart + unpausedDt * fraction;
+            _elapsedRaceTime = _finishedRaceTime;
+         }
+         else
+         {
+            _cursor = nextCursor;
+            _elapsedRaceTime += raceDeltaTime;
          }
       }
 
@@ -196,12 +228,44 @@ namespace TwinWings.Domains.Ghost
 
       public void ClearEffects() => _effects.Clear();
 
+      private float ComputeRateAtCurrentRamp()
+      {
+         float slow = 1f;
+         float speedMultiplier = 1f;
+
+         foreach (ActiveEffect e in _effects)
+         {
+            if (e.Type == PlaybackEffectType.Pause)
+               return 0f;
+            if (e.Multiplier < 1f && e.Multiplier < slow)
+               slow = e.Multiplier;
+            else if (e.Multiplier >= 1f)
+               speedMultiplier *= e.Multiplier;
+         }
+
+         float rampFactor = _unfreezeDuration > 0f
+            ? Mathf.Clamp01(_unfreezeElapsed / _unfreezeDuration)
+            : 1f;
+
+         return slow * speedMultiplier * rampFactor;
+      }
+
+      private bool HasActivePause()
+      {
+         foreach (ActiveEffect e in _effects)
+         {
+            if (e.Type == PlaybackEffectType.Pause)
+               return true;
+         }
+
+         return false;
+      }
+
       private void UpsertEffect(string effectId, PlaybackEffectType type, float multiplier, float durationRaceSeconds)
       {
          if (durationRaceSeconds <= 0f)
             return;
 
-         // Повторное попадание тем же эффектом (повторный стан) обновляет длительность, а не дублирует запись.
          for (int i = 0; i < _effects.Count; i++)
          {
             if (_effects[i].Id == effectId)

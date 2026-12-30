@@ -34,7 +34,7 @@ namespace TwinWings.Tests
       [Test]
       public void PauseFreezesCursorWhileRaceTimeGoesAndResumeContinuesFromSameFrame()
       {
-         var p = new TrackPlaybackPlayer(MakeTrack(2f));
+         var p = new TrackPlaybackPlayer(MakeTrack(2f)) { UnfreezeRampDuration = 0f };
          p.AddPauseEffect("stun1", 10f);
          p.Tick(1f);
 
@@ -50,7 +50,7 @@ namespace TwinWings.Tests
       [Test]
       public void PauseAutoExpiresInRealRaceTimeAndDoesNotEraseActiveSlowEffect()
       {
-         var p = new TrackPlaybackPlayer(MakeTrack(10f));
+         var p = new TrackPlaybackPlayer(MakeTrack(10f)) { UnfreezeRampDuration = 0f };
          p.AddTimeScaleEffect("slow1", 0.5f, 5f);
          p.AddPauseEffect("stun1", 0.5f);
 
@@ -66,7 +66,7 @@ namespace TwinWings.Tests
       [Test]
       public void StunPenalizesRealFinishTimeAndFinishedCursorStops()
       {
-         var p = new TrackPlaybackPlayer(MakeTrack(1f));
+         var p = new TrackPlaybackPlayer(MakeTrack(1f)) { UnfreezeRampDuration = 0f };
          p.Tick(0.4f); // проиграно 0.4 с трека
 
          p.AddPauseEffect("stun", 0.6f);
@@ -91,6 +91,59 @@ namespace TwinWings.Tests
          p.Tick(1f);
          Assert.That(p.IsFinished, Is.True);
          Assert.That(p.FinishedRaceTime, Is.EqualTo(1f).Within(0.001f));
+      }
+   }
+}
+
+namespace TwinWings.Tests
+{
+   public sealed class TrackPlaybackRampTests
+   {
+      private static GhostTrackRecord Track(float dur) => new GhostTrackRecord
+      {
+         duration = dur,
+         frames =
+         {
+            new TrackPoseKey { time = 0f, position = new Vector3(0f, 0f, 0f) },
+            new TrackPoseKey { time = dur, position = new Vector3(20f, 0f, 0f) },
+         }
+      };
+
+      [Test]
+      public void AfterUnpauseRateGrowsLinearlyOverOneSecondInsteadOfJumping()
+      {
+         var p = new TrackPlaybackPlayer(Track(20f));
+         Assert.That(p.UnfreezeRampDuration, Is.EqualTo(1f));
+
+         p.AddPauseEffect("stun", 5f);
+         p.Tick(0.2f);
+         Assert.That(p.IsPaused, Is.True);
+
+         p.RemoveEffect("stun");
+         Assert.That(p.IsPaused, Is.False);
+
+         // Первый шаг после разморозки — разгон от нуля: за первые 0.5 с скорость вырастает с 0 до 0.5,
+         // средняя скорость 0.25 → курсор проходит 0.125 с записи, а не 0.5 с резкого скачка.
+         p.Tick(0.5f);
+         Assert.That(p.EffectivePlaybackRate, Is.EqualTo(0.5f).Within(0.001f));
+         Assert.That(p.CursorTime, Is.EqualTo(0.125f).Within(0.001f));
+
+         // Ещё 0.5 с — разгон до полной скорости 1.0 (за всю секунду интеграл трапеции = 0.5 с записи).
+         p.Tick(0.5f);
+         Assert.That(p.EffectivePlaybackRate, Is.EqualTo(1f).Within(0.001f));
+         Assert.That(p.IsUnfreezeRamping, Is.False);
+         Assert.That(p.CursorTime, Is.EqualTo(0.5f).Within(0.001f));
+      }
+
+      [Test]
+      public void AutomaticPauseExpiryAlsoStartsSmoothRamp()
+      {
+         var p = new TrackPlaybackPlayer(Track(20f));
+         p.AddPauseEffect("stun", 0.5f);
+         p.Tick(0.5f); // пауза истекла ровно на этом тике — следующий тик начинает разгон с 0
+         Assert.That(p.IsPaused, Is.False);
+         p.Tick(0.5f);
+         Assert.That(p.EffectivePlaybackRate, Is.EqualTo(0.5f).Within(0.001f));
       }
    }
 }

@@ -61,13 +61,15 @@ namespace TwinWings.Race
          float dt = Mathf.Max(0f, raceDeltaTime);
          Player.Tick(dt);
 
-         if (!Player.SamplePose(out Vector3 railPos, out Quaternion railRot))
-            railPos = transform.position;
-         else
+         // Стан/фриз/падение: фантом стоит на месте и НЕ подтягивается пружиной к линии!
+         // Пружина включается только когда пауза снята (игрок снова побежал).
+         if (Player.IsPaused)
+            return;
+
+         if (Player.SamplePose(out Vector3 railPos, out Quaternion railRot))
          {
             Spring.Tick(dt);
             Vector3 pos = Spring.ComposePosition(railPos);
-            // Крен корпуса при боковом сносе и выравнивании на рельс.
             Vector3 localOffsetVelocity = Quaternion.Inverse(railRot) * Spring.OffsetVelocity;
             float roll = Mathf.Clamp(-localOffsetVelocity.x * 1.2f, -28f, 28f);
             Quaternion rot = railRot * Quaternion.Euler(0f, 0f, roll);
@@ -78,14 +80,7 @@ namespace TwinWings.Race
                _body.rotation = rot;
             }
             transform.SetPositionAndRotation(pos, rot);
-            return;
          }
-
-         Spring.Tick(dt);
-         Vector3 fallbackPos = Spring.ComposePosition(railPos);
-         if (_body != null)
-            _body.position = fallbackPos;
-         transform.position = fallbackPos;
       }
 
       public void Stun(float seconds) => Player?.AddPauseEffect("stun_" + RacerId, seconds);
@@ -105,8 +100,10 @@ namespace TwinWings.Race
             return false;
          if (Player.IsFinished)
             status = "ФИНИШ";
-         else if (Player.EffectivePlaybackRate <= 0f)
+         else if (Player.IsPaused)
             status = "СТАН";
+         else if (Player.IsUnfreezeRamping)
+            status = "РАЗГОН";
          else if (Player.EffectivePlaybackRate < 0.95f)
             status = "ТОРМОЗ";
          else if (Player.EffectivePlaybackRate > 1.05f)
