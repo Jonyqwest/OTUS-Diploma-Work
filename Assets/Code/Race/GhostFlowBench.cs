@@ -31,6 +31,7 @@ namespace TwinWings.Race
 
       [Header("Запись трека живого игрока")]
       public bool recordLocalPlayer = true;
+      public bool loadLocalRecordingAsGhost = true;
       public bool spawnHaraIfMissing = true;
       public GameObject haraPrefab;
 
@@ -62,6 +63,7 @@ namespace TwinWings.Race
       private float _raceTime;
       private Camera _debugCamera;
       private LocalPlayerGhostRecorder _playerRecorder;
+      private GhostTrackFileStore _fileStore;
       private Transform _fallbackPlayerTarget;
 
       private void Start()
@@ -251,6 +253,39 @@ namespace TwinWings.Race
          List<GhostSlotAssignment> roster = GhostRosterBuilder.Build(_definition, availableRecords, playerSlotIndex,
             desiredGhosts, null, baseDuration, seed);
 
+         if (loadLocalRecordingAsGhost)
+         {
+            _fileStore ??= new GhostTrackFileStore();
+            GhostTrackRecord localRecord = _fileStore.LoadLatest(_definition.trackId);
+            if (IsCompatibleLocalRecord(localRecord))
+            {
+               bool sameSlotAsPlayer = localRecord.recordedSpawnSlotIndex == playerSlotIndex;
+               int nextRacerId = 0;
+               for (int i = 0; i < roster.Count; i++)
+                  nextRacerId = Mathf.Max(nextRacerId, roster[i].RacerId);
+               nextRacerId++;
+
+               if (!sameSlotAsPlayer)
+               {
+                  for (int i = roster.Count - 1; i >= 0; i--)
+                  {
+                     if (roster[i].SlotIndex == localRecord.recordedSpawnSlotIndex)
+                        roster.RemoveAt(i);
+                  }
+               }
+
+               roster.Add(new GhostSlotAssignment
+               {
+                  Record = localRecord,
+                  SlotIndex = localRecord.recordedSpawnSlotIndex,
+                  RacerId = nextRacerId,
+               });
+               Debug.Log($"[GhostFlowBench] Подключена ТВОЯ реальная запись как фантом: слот {localRecord.recordedSpawnSlotIndex}, " +
+                         $"{localRecord.duration:F2} с, {localRecord.frames.Count} кадров. " +
+                         (sameSlotAsPlayer ? "Старт вместе с тобой из одного слота (личный призрак)." : "Заменила синтетического бота в этом слоте."));
+            }
+         }
+
          foreach (GhostSlotAssignment item in roster)
          {
             int slot = item.SlotIndex;
@@ -429,6 +464,17 @@ namespace TwinWings.Race
 
          while (_trackInput.TryConsumeCheckpoint(out int order))
             _trackRun.PassCheckpoint(order);
+      }
+
+      private bool IsCompatibleLocalRecord(GhostTrackRecord record)
+      {
+         return record != null
+            && record.trackId == _definition.trackId
+            && record.trackVersion == _definition.trackVersion
+            && record.landscapeVersion == _definition.landscapeVersion
+            && record.duration > 0.1f
+            && record.frames != null
+            && record.frames.Count >= 2;
       }
 
       private Rigidbody FindLocalPlayerRigidbody()

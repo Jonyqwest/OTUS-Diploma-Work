@@ -37,25 +37,51 @@ namespace TwinWings.Race
       public List<GhostTrackRecord> LoadAll(string trackId)
       {
          var result = new List<GhostTrackRecord>();
+         foreach (string path in GetFilesNewestFirst(trackId))
+         {
+            GhostTrackRecord record = TryRead(path);
+            if (record != null)
+               result.Add(record);
+         }
+         return result;
+      }
+
+      // Последняя по времени записи на диске запись для этой трассы (для режима «погоняй себя сам»).
+      public GhostTrackRecord LoadLatest(string trackId)
+      {
+         foreach (string path in GetFilesNewestFirst(trackId))
+         {
+            GhostTrackRecord record = TryRead(path);
+            if (record != null)
+               return record;
+         }
+         return null;
+      }
+
+      private IEnumerable<string> GetFilesNewestFirst(string trackId)
+      {
          string directory = Path.Combine(_rootDirectory, Sanitize(trackId));
          if (!Directory.Exists(directory))
-            return result;
+            return Array.Empty<string>();
 
-         foreach (string path in Directory.GetFiles(directory, "*.json"))
+         var files = new List<string>(Directory.GetFiles(directory, "*.json"));
+         files.Sort((a, b) => File.GetLastWriteTimeUtc(b).CompareTo(File.GetLastWriteTimeUtc(a)));
+         return files;
+      }
+
+      private static GhostTrackRecord TryRead(string path)
+      {
+         try
          {
-            try
-            {
-               GhostTrackRecord record = JsonUtility.FromJson<GhostTrackRecord>(File.ReadAllText(path));
-               if (record != null && record.frames != null && record.frames.Count > 0)
-                  result.Add(record);
-            }
-            catch (Exception e)
-            {
-               Debug.LogWarning($"[GhostTrackFileStore] Пропущен повреждённый файл {path}: {e.Message}");
-            }
+            GhostTrackRecord record = JsonUtility.FromJson<GhostTrackRecord>(File.ReadAllText(path));
+            if (record != null && record.frames != null && record.frames.Count >= 2)
+               return record;
          }
-
-         return result;
+         catch (Exception e)
+         {
+            Debug.LogWarning($"[GhostTrackFileStore] Пропущен повреждённый файл {path}: {e.Message}");
+         }
+         return null;
       }
 
       private static string Sanitize(string value)

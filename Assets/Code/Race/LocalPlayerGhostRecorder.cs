@@ -1,3 +1,4 @@
+using Core.Character.Animation;
 using TwinWings.Data;
 using TwinWings.Domains.Ghost;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace TwinWings.Race
       private GhostTrackFileStore _store;
       private Transform _target;
       private float _raceTime;
+      private AvatarAnimationBridge _animBridge;
 
       public bool IsRecording => _recorder != null && _recorder.IsRecording;
       public int FrameCount => _recorder != null ? _recorder.FrameCount : 0;
@@ -25,6 +27,7 @@ namespace TwinWings.Race
          _recorder = new GhostTrackRecorder();
          _recorder.Begin(track, spawnSlotIndex, profile);
          _raceTime = 0f;
+         SubscribeBridge(target != null ? target.GetComponentInParent<AvatarAnimationBridge>() : null);
          CaptureNow();
       }
 
@@ -58,6 +61,7 @@ namespace TwinWings.Race
             return null;
          }
 
+         UnsubscribeBridge();
          string path = _store.Save(record);
          Debug.Log($"[LocalPlayerGhostRecorder] Сохранена запись: трек {record.trackId}, слот {record.recordedSpawnSlotIndex}, " +
                    $"{record.frames.Count} кадров @ {record.sampleRateHz:F0} Гц, событий {record.animEvents.Count}, " +
@@ -65,7 +69,34 @@ namespace TwinWings.Race
          return path;
       }
 
-      public void Discard() => _recorder?.Discard();
+      public void Discard()
+      {
+         UnsubscribeBridge();
+         _recorder?.Discard();
+      }
+
+      private void OnDestroy() => UnsubscribeBridge();
+
+      private void SubscribeBridge(AvatarAnimationBridge bridge)
+      {
+         UnsubscribeBridge();
+         _animBridge = bridge;
+         if (_animBridge != null)
+            _animBridge.EventRaised += OnAnimationEvent;
+      }
+
+      private void UnsubscribeBridge()
+      {
+         if (_animBridge != null)
+            _animBridge.EventRaised -= OnAnimationEvent;
+         _animBridge = null;
+      }
+
+      private void OnAnimationEvent(AnimationEventType type)
+      {
+         if (IsRecording)
+            CaptureAnimationEvent(type.ToString());
+      }
 
       private void CaptureNow()
       {
