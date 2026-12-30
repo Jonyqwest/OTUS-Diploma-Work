@@ -27,6 +27,7 @@ namespace TwinWings.Race
       public bool enablePackBumping = true;
       public float packPushRadius = 4.5f;
       public bool showDebugOverlay = true;
+      public bool spawnDebugCameraIfMissing = true;
 
       public TrackDefinition Definition
       {
@@ -54,11 +55,61 @@ namespace TwinWings.Race
       private bool _running;
       private bool _debugPausedAll;
       private float _raceTime;
+      private Camera _debugCamera;
 
       private void Start()
       {
+         EnsureCameraIfNeeded();
          if (autoStart)
             StartTestRace();
+      }
+
+      private void EnsureCameraIfNeeded()
+      {
+         if (!spawnDebugCameraIfMissing)
+            return;
+
+         Camera existing = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera>();
+         if (existing != null)
+            return;
+
+         Vector3 startPos = _definition != null && _definition.spawnSlots.Count > 0
+            ? _definition.spawnSlots[0].position
+            : Vector3.zero;
+
+         var camGo = new GameObject("DebugFlowCamera (тестовая камера полигона)");
+         camGo.tag = "MainCamera";
+         _debugCamera = camGo.AddComponent<Camera>();
+         _debugCamera.clearFlags = CameraClearFlags.Skybox;
+         _debugCamera.fieldOfView = 65f;
+         _debugCamera.farClipPlane = 5000f;
+         camGo.transform.position = startPos + new Vector3(0f, 16f, -38f);
+         camGo.transform.LookAt(startPos + Vector3.forward * 25f);
+      }
+
+      private void LateUpdate()
+      {
+         if (_debugCamera == null || _ghosts.Count == 0)
+            return;
+
+         Vector3 sum = Vector3.zero;
+         int count = 0;
+         foreach (GhostRunnerActor g in _ghosts)
+         {
+            if (g != null)
+            {
+               sum += g.transform.position;
+               count++;
+            }
+         }
+
+         if (count == 0)
+            return;
+
+         Vector3 center = sum / count;
+         Vector3 targetPos = center + new Vector3(0f, 15f, -34f);
+         _debugCamera.transform.position = Vector3.Lerp(_debugCamera.transform.position, targetPos, Time.deltaTime * 3.5f);
+         _debugCamera.transform.LookAt(center + new Vector3(0f, 1f, 10f));
       }
 
       public void StartTestRace()
