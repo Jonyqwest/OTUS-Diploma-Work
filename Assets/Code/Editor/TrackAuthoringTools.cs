@@ -24,6 +24,32 @@ namespace TwinWings.Editor
          CollectFromRoot(root);
       }
 
+      // Поднимает версию и в корне сцены, и в ассете одновременно — при следующем сборе из маркеров версия не откатится.
+      [MenuItem("TwinWings/Track/Поднять версию трассы (TrackVersion +1)")]
+      public static void BumpTrackVersion()
+      {
+         TrackAuthoringRoot root = FindRoot();
+         if (root == null)
+         {
+            Debug.LogWarning("[Track] Для смены версии открой сцену трассы с объектом TrackAuthoringRoot.");
+            return;
+         }
+
+         root.trackVersion++;
+         if (root.Definition != null)
+         {
+            root.Definition.trackVersion = root.trackVersion;
+            root.Definition.landscapeVersion = root.landscapeVersion;
+            EditorUtility.SetDirty(root.Definition);
+         }
+
+         EditorUtility.SetDirty(root);
+         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+         AssetDatabase.SaveAssets();
+         Debug.Log($"[Track] Версия трассы {root.trackId} поднята до trackVersion={root.trackVersion}. " +
+                   "Старые записи с другой версией автоматически не подберутся призраками.");
+      }
+
       public static TrackDefinition CollectFromRoot(TrackAuthoringRoot root)
       {
          var spawns = new List<TrackSpawnSlotMarker>(root.GetComponentsInChildren<TrackSpawnSlotMarker>(true));
