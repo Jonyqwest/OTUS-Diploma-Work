@@ -8,6 +8,8 @@ namespace Core.Character.Animation
     public class MovementRecording
     {
         public float duration;
+        public float sampleInterval = 0.05f;
+        public float sampleRateHz = 20f;
         public List<MovementFrame> frames = new List<MovementFrame>();
         public List<MovementEvent> events = new List<MovementEvent>();
 

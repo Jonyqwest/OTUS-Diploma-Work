@@ -73,7 +73,12 @@ namespace Core.Character.Animation
 
         public void StartRecording()
         {
-            _recording = new MovementRecording();
+            float interval = Mathf.Max(0.01f, _sampleInterval);
+            _recording = new MovementRecording
+            {
+                sampleInterval = interval,
+                sampleRateHz = 1f / interval
+            };
             _elapsed = 0f;
             _nextSampleTime = Mathf.Max(0.01f, _sampleInterval);
             _isRecording = true;
