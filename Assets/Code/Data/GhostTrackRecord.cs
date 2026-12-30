@@ -25,18 +25,30 @@ namespace TwinWings.Data
       public Quaternion rotation;
    }
 
+   // Отдельный список событий анимации (JsonUtility не сериализует полиморфный общий список ключей).
+   [Serializable]
+   public struct GhostAnimEvent
+   {
+      public float time;
+      public string animId;
+      public int actionId;
+   }
+
    // Неизменяемая запись завершённого забега. Траектория привязана к recordedSpawnSlotIndex и не переносится.
    [Serializable]
    public sealed class GhostTrackRecord
    {
-      public int schemaVersion = 1;
+      public int schemaVersion = 2;
       public string recordId;
       public string trackId;
       public int trackVersion = 1;
       public int landscapeVersion = 1;
       public int recordedSpawnSlotIndex;
       public float duration;
+      public float sampleInterval = 0.05f;
+      public float sampleRateHz = 20f;
       public GhostRacerProfile profile = new GhostRacerProfile();
       public List<TrackPoseKey> frames = new List<TrackPoseKey>();
+      public List<GhostAnimEvent> animEvents = new List<GhostAnimEvent>();
    }
 }

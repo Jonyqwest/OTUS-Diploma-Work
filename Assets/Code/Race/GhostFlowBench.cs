@@ -29,6 +29,9 @@ namespace TwinWings.Race
       public bool showDebugOverlay = true;
       public bool spawnDebugCameraIfMissing = true;
 
+      [Header("Запись трека живого игрока")]
+      public bool recordLocalPlayer = true;
+
       public TrackDefinition Definition
       {
          get => _definition;
@@ -56,6 +59,7 @@ namespace TwinWings.Race
       private bool _debugPausedAll;
       private float _raceTime;
       private Camera _debugCamera;
+      private LocalPlayerGhostRecorder _playerRecorder;
 
       private void Start()
       {
@@ -141,6 +145,24 @@ namespace TwinWings.Race
          // Тело локальной Хары, если она уже стоит на сцене — получает метку игрока для сбора колец.
          Rigidbody playerRigidbody = FindLocalPlayerRigidbody();
 
+         if (_playerRecorder != null)
+         {
+            _playerRecorder.Discard();
+            Destroy(_playerRecorder.gameObject);
+            _playerRecorder = null;
+         }
+
+         if (recordLocalPlayer && playerRigidbody != null)
+         {
+            var recorderGo = new GameObject("LocalPlayerGhostRecorder");
+            recorderGo.transform.SetParent(transform, false);
+            _playerRecorder = recorderGo.AddComponent<LocalPlayerGhostRecorder>();
+            _playerRecorder.Begin(_definition, playerSlotIndex,
+               new GhostRacerProfile { racerKey = "local-player", displayName = "Hara", avatarModelId = "hara" },
+               playerRigidbody.transform);
+            Debug.Log("[GhostFlowBench] Запись трека Хары начата: 20 Гц + ключи событий. F9 — завершить и сохранить JSON.");
+         }
+
          if (_trackView != null)
             _trackView.Build(_trackInput, playerRigidbody);
 
@@ -201,6 +223,7 @@ namespace TwinWings.Race
 
          DrainTrackSignals();
          _trackRun.Tick(dt);
+         _playerRecorder?.Tick(dt);
 
          if (enableTestHotkeys)
             HandleHotkeys();
@@ -271,6 +294,9 @@ namespace TwinWings.Race
                victim.Push(right * 22f);
             }
          }
+
+         if (Input.GetKeyDown(KeyCode.F9) && _playerRecorder != null)
+            _playerRecorder.CompleteAndSave();
 
          if (Input.GetKeyDown(KeyCode.R))
             StartTestRace();
@@ -368,6 +394,13 @@ namespace TwinWings.Race
 
       private void ClearGhosts()
       {
+         if (_playerRecorder != null)
+         {
+            _playerRecorder.Discard();
+            Destroy(_playerRecorder.gameObject);
+            _playerRecorder = null;
+         }
+
          foreach (GhostRunnerActor g in _ghosts)
          {
             if (g != null)

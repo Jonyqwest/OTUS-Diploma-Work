@@ -58,13 +58,15 @@ namespace TwinWings.Domains.Ghost
 
          var record = new GhostTrackRecord
          {
-            schemaVersion = 1,
+            schemaVersion = 2,
             recordId = Guid.NewGuid().ToString("N"),
             trackId = track.trackId,
             trackVersion = track.trackVersion,
             landscapeVersion = track.landscapeVersion,
             recordedSpawnSlotIndex = slotIndex,
             duration = duration,
+            sampleInterval = SampleStepSeconds,
+            sampleRateHz = 1f / SampleStepSeconds,
             profile = new GhostRacerProfile
             {
                racerKey = "synthetic-" + slotIndex,
