@@ -8,13 +8,17 @@ namespace TwinWings.Tests
 {
    public sealed class SlideMeleeTests
    {
-      [TestCase(true, false, true, TestName = "SlideHitsStandingTarget")]
-      [TestCase(true, true, false, TestName = "TwoSlidesCancelEachOther")]
-      [TestCase(false, false, false, TestName = "StandingAttackerCannotHit")]
-      [TestCase(false, true, false, TestName = "SlidingVictimIsNotHitByStandingAttacker")]
-      public void HitRule(bool attackerSliding, bool victimSliding, bool expected)
+      [TestCase(true, 12f, false, 0f, false, SlideMeleeResult.AttackerWins, TestName = "SlideHitsStandingTarget")]
+      [TestCase(true, 14f, true, 9f, false, SlideMeleeResult.AttackerWins, TestName = "FasterSlideWins")]
+      [TestCase(true, 8f, true, 13f, true, SlideMeleeResult.VictimWins, TestName = "SlowerAttackerLosesEvenWithTiePriority")]
+      [TestCase(true, 10f, true, 10f, true, SlideMeleeResult.AttackerWins, TestName = "PlayerWinsEqualSpeedTie")]
+      [TestCase(true, 10.02f, true, 10f, false, SlideMeleeResult.VictimWins, TestName = "TinySpeedDifferenceUsesTieRule")]
+      [TestCase(false, 20f, false, 0f, true, SlideMeleeResult.None, TestName = "StandingAttackerCannotHit")]
+      public void HitRule(bool attackerSliding, float attackerSpeed, bool victimSliding, float victimSpeed,
+         bool attackerWinsTie, SlideMeleeResult expected)
       {
-         Assert.That(SlideMeleeRules.CanHit(attackerSliding, victimSliding), Is.EqualTo(expected));
+         Assert.That(SlideMeleeRules.Resolve(attackerSliding, attackerSpeed, victimSliding, victimSpeed, attackerWinsTie),
+            Is.EqualTo(expected));
       }
 
       [Test]

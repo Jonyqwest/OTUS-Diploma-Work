@@ -405,10 +405,14 @@ namespace TwinWings.App.Race
                if (!IsInSlideContact(a.transform.position, b.transform.position, ghostPairSlideHitRadius))
                   continue;
 
-               if (SlideMeleeRules.CanHit(a.IsSliding, b.IsSliding))
-                  b.TryTriggerSlideKnockDown(a.transform.position);
-               if (SlideMeleeRules.CanHit(b.IsSliding, a.IsSliding))
-                  a.TryTriggerSlideKnockDown(b.transform.position);
+               // Для пары фантомов равные скорости разыгрываются один раз случайно на это столкновение.
+               bool aWinsTie = UnityEngine.Random.value < 0.5f;
+               SlideMeleeResult result = SlideMeleeRules.Resolve(a.IsSliding, a.PlanarSpeed,
+                  b.IsSliding, b.PlanarSpeed, aWinsTie);
+               if (result == SlideMeleeResult.AttackerWins)
+                  b.TryTriggerSlideKnockDown(a.transform.position, a.IsSliding, a.PlanarSpeed, aWinsTie);
+               else if (result == SlideMeleeResult.VictimWins)
+                  a.TryTriggerSlideKnockDown(b.transform.position, b.IsSliding, b.PlanarSpeed, !aWinsTie);
             }
          }
       }
@@ -421,16 +425,24 @@ namespace TwinWings.App.Race
          Vector3 playerCenter = _playerRigidbody != null ? _playerRigidbody.position : _playerBall.transform.position;
          foreach (GhostRunnerActor ghost in _ghosts)
          {
+            if (_playerBall.IsSlipping)
+               break;
             if (ghost == null || !ghost.IsSliding || !ghost.CanContactPlayer || ghost.HasCrossedFinishTrigger)
                continue;
             if (!IsInSlideContact(ghost.transform.position, playerCenter, ghostSlideHitRadius))
                continue;
-            if (!SlideMeleeRules.CanHit(true, _playerBall.IsSliding))
+
+            Vector3 playerVelocity = _playerRigidbody != null ? _playerRigidbody.linearVelocity : Vector3.zero;
+            float playerSpeed = SlideMeleeRules.PlanarSpeed(playerVelocity);
+            // Случай source=фантом: false на ничьей означает победу victim=Хары.
+            if (SlideMeleeRules.Resolve(true, ghost.PlanarSpeed, _playerBall.IsSliding, playerSpeed, false)
+                != SlideMeleeResult.AttackerWins)
                continue;
 
             _playerBall.TriggerSlip();
             ghost.NotifyPlayerSlideContact(ghostSlideAttackCooldown);
-            Debug.Log($"[SlideHit] Подкат фантома {ghost.DisplayName} сбил Хару. Встречный подкат гасит такой удар.");
+            Debug.Log($"[SlideHit] Подкат фантома {ghost.DisplayName} сбил Хару " +
+                      $"(скорости {ghost.PlanarSpeed:F1} против {playerSpeed:F1} м/с).");
          }
       }
 

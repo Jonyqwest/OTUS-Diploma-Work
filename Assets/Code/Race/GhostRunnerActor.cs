@@ -31,6 +31,7 @@ namespace TwinWings.Race
       public float FinishTriggerRaceTime { get; private set; }
       public bool FinishAssistActive => _assistToFinish && !HasCrossedFinishTrigger;
       public bool IsSliding => Player != null && !Player.IsPaused && (Player.IsSliding || _attackSlideRemaining > 0f);
+      public float PlanarSpeed { get; private set; }
       public bool CanContactPlayer => _playerContactCooldownRemaining <= 0f;
       public float finishAssistSpeed = 14f;
 
@@ -89,6 +90,7 @@ namespace TwinWings.Race
             return;
 
          float dt = Mathf.Max(0f, raceDeltaTime);
+         Vector3 positionBeforeTick = transform.position;
          _attackCooldownRemaining = Mathf.Max(0f, _attackCooldownRemaining - dt);
          _playerContactCooldownRemaining = Mathf.Max(0f, _playerContactCooldownRemaining - dt);
          _attackSlideRemaining = Mathf.Max(0f, _attackSlideRemaining - dt);
@@ -113,13 +115,17 @@ namespace TwinWings.Race
 
          // Стан/фриз/падение: фантом стоит на месте и НЕ подтягивается пружиной к линии!
          if (pausedNow)
+         {
+            PlanarSpeed = 0f;
             return;
+         }
 
          SetSlideVisual(IsSliding);
 
          if (_assistToFinish)
          {
             TickFinishAssist(dt);
+            MeasurePlanarSpeed(positionBeforeTick, dt);
             return;
          }
 
@@ -146,6 +152,20 @@ namespace TwinWings.Race
             }
             transform.SetPositionAndRotation(pos, rot);
          }
+
+         MeasurePlanarSpeed(positionBeforeTick, dt);
+      }
+
+      private void MeasurePlanarSpeed(Vector3 previousPosition, float dt)
+      {
+         if (dt <= 0.000001f)
+         {
+            PlanarSpeed = 0f;
+            return;
+         }
+
+         Vector3 delta = transform.position - previousPosition;
+         PlanarSpeed = SlideMeleeRules.PlanarSpeed(delta) / dt;
       }
 
       public void SetVisualsVisible(bool visible)
@@ -251,16 +271,24 @@ namespace TwinWings.Race
          }
       }
 
-      public bool TryTriggerSlideKnockDown(BallCharacterController source) =>
-         TryTriggerSlideKnockDown(source != null ? source.transform.position : transform.position - transform.forward);
+      public bool TryTriggerSlideKnockDown(BallCharacterController source)
+      {
+         Vector3 sourcePosition = source != null ? source.transform.position : transform.position - transform.forward;
+         Vector3 sourceVelocity = source != null && source.Rigidbody != null ? source.Rigidbody.linearVelocity : Vector3.zero;
+         // Этот интерфейс вызывается контроллером локальной Хары: при равенстве приоритет у игрока.
+         return TryTriggerSlideKnockDown(sourcePosition, source != null && source.IsSliding,
+            SlideMeleeRules.PlanarSpeed(sourceVelocity), true);
+      }
 
-      public bool TryTriggerSlideKnockDown(Vector3 sourcePosition)
+      public bool TryTriggerSlideKnockDown(Vector3 sourcePosition, bool sourceSliding, float sourceSpeed, bool sourceWinsTie)
       {
          if (Player == null || Player.IsPaused || Spring == null || HasCrossedFinishTrigger)
             return false;
 
-         // Встречные подкаты гасят друг друга: ни один участник не падает.
-         if (IsSliding)
+         bool victimSliding = IsSliding;
+         float victimSpeed = PlanarSpeed;
+         if (SlideMeleeRules.Resolve(sourceSliding, sourceSpeed, victimSliding, victimSpeed, sourceWinsTie)
+             != SlideMeleeResult.AttackerWins)
             return false;
 
          Vector3 away = transform.position - sourcePosition;
@@ -272,7 +300,8 @@ namespace TwinWings.Race
          Stun(slideKnockdownSeconds);
          // Импульс сохранится в пружине на время стана и вытолкнет фантома, когда он начнёт вставать.
          Push(away * slideKnockbackVelocity);
-         Debug.Log($"[SlideHit] Подкат сбил фантома {DisplayName} — стан {slideKnockdownSeconds:F2} с и отброс.");
+         Debug.Log($"[SlideHit] Подкат сбил фантома {DisplayName} — стан {slideKnockdownSeconds:F2} с и отброс " +
+                   $"(скорости {sourceSpeed:F1} против {victimSpeed:F1} м/с).");
          return true;
       }
 
