@@ -28,7 +28,12 @@ namespace TwinWings.App.Race
       public bool spawnBackRowBots = true;
       public int backRowBotCount = 10;
       public float countdownSeconds = 3f;
-      [Header("Выбегание и подбор")]
+      [Header("Высадка из светящихся конусов")]
+      public bool playSpawnSequence = true;
+      public float spawnRevealStagger = 0.2f;
+      public float spawnConeLead = 0.4f;
+      public float spawnDropDuration = 1.05f;
+      public float spawnDropHeight = 26f;      [Header("Выбегание и подбор")]
       [Tooltip("Синтетические боты временно выключены по решению автора — бегут только реальные записи.")]
       public bool useSyntheticGhosts = false;
       [Tooltip("Скорость сферы ниже этого значения (м/с) считается естественной остановкой выбегания.")]
@@ -151,11 +156,7 @@ namespace TwinWings.App.Race
 
          EnsurePlayerAvatar();
          if (_playerAvatar != null)
-         {
             PlacePlayerAtStart();
-            if (_controllerFacade != null)
-               _controllerFacade.Possess(_playerAvatar);
-         }
 
          if (_trackView != null)
          {
@@ -168,8 +169,17 @@ namespace TwinWings.App.Race
          _finishAssistTarget = finishObj != null ? finishObj.transform.position : _definition.finishPosition;
          _running = true;
 
-         Scenario.BeginCountdown();
-         Debug.Log($"[RaceSession] Гонка подготовлена: трасса {_definition.trackId} (v{_definition.trackVersion}), слот игрока {PlayerSlotIndex}, призраков {_ghosts.Count}. Отсчёт начался.");
+         if (playSpawnSequence)
+         {
+            StartTeleportShow();
+         }
+         else
+         {
+            if (_controllerFacade != null && _playerAvatar != null)
+               _controllerFacade.Possess(_playerAvatar);
+            Scenario.BeginCountdown();
+            Debug.Log($"[RaceSession] Гонка подготовлена (без высадки): слот игрока {PlayerSlotIndex}, соперников {_ghosts.Count}. Отсчёт начался.");
+         }
       }
 
       private void Update()
@@ -397,6 +407,35 @@ namespace TwinWings.App.Race
          }
       }
 
+      private void StartTeleportShow()
+      {
+         var targets = new List<(Transform root, Vector3 pos, Quaternion rot)>();
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost != null)
+               targets.Add((ghost.transform, ghost.transform.position, ghost.transform.rotation));
+         }
+         if (_playerAvatar != null)
+            targets.Add((_playerAvatar.transform, _slotPosition, _slotRotation));
+
+         _startSequence = RaceStartSequenceView.Create(transform, spawnDropDuration, spawnDropHeight, OnTeleportAllLanded);
+         _startSequence.Begin(targets, spawnRevealStagger, spawnConeLead);
+         Debug.Log($"[RaceSession] Запуск шоу высадки: участников {targets.Count}, конусы появляются в случайном порядке.");
+      }
+
+      private void OnTeleportAllLanded()
+      {
+         if (_exiting || Scenario == null || Scenario.Phase != RacePhase.Idle)
+            return;
+
+         // Все уже стоят на своих слотах — камера бесшовно подлетает и встраивается в Хару, и только теперь отсчёт.
+         if (_controllerFacade != null && _playerAvatar != null)
+            _controllerFacade.Possess(_playerAvatar);
+
+         Scenario.BeginCountdown();
+         Debug.Log($"[RaceSession] Высадка завершена, камера на Харе. Отсчёт старта. Соперников {_ghosts.Count}, слот игрока {PlayerSlotIndex}.");
+      }
+
       private void SpawnGhosts()
       {
          StartGridRules.PopulateTrackSlots(_definition);
@@ -518,6 +557,12 @@ namespace TwinWings.App.Race
 
       private void CleanupRunObjects()
       {
+         if (_startSequence != null)
+         {
+            Destroy(_startSequence.gameObject);
+            _startSequence = null;
+         }
+
          if (_recorder != null)
          {
             _recorder.Discard();
@@ -596,6 +641,7 @@ namespace TwinWings.App.Race
       }
 
       private GUIStyle _resultTextStyle;
+      private RaceStartSequenceView _startSequence;
 
       private void EnsureStyles()
       {

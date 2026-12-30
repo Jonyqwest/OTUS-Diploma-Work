@@ -130,6 +130,15 @@ namespace TwinWings.Race
          }
       }
 
+      public void SetVisualsVisible(bool visible)
+      {
+         foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+         {
+            if (r != null)
+               r.enabled = visible;
+         }
+      }
+
       public void EnableFinishAssist(Vector3 finishTarget)
       {
          if (_assistToFinish || HasCrossedFinishTrigger)
