@@ -157,9 +157,15 @@ namespace TwinWings.Race
          _raceTime = 0f;
 
          // Тело локальной Хары, если она уже стоит на сцене — получает метку игрока для сбора колец.
-         Rigidbody playerRigidbody = FindLocalPlayerRigidbody();
+         Rigidbody playerRigidbody = null;
          _fallbackPlayerTarget = null;
-         if (playerRigidbody == null && spawnHaraIfMissing)
+
+         AvatarFacade playerAvatar = null;
+         GameObject existingSlotAvatar = GameObject.Find("Unit_Hara_PlayerSlot");
+         if (existingSlotAvatar != null)
+            playerAvatar = existingSlotAvatar.GetComponentInChildren<AvatarFacade>();
+
+         if (playerAvatar == null && spawnHaraIfMissing)
          {
             GameObject prefab = haraPrefab != null ? haraPrefab : Resources.Load<GameObject>("Prefabs/Units/Unit_Hara");
             if (prefab != null)
@@ -178,22 +184,36 @@ namespace TwinWings.Race
 
                GameObject instance = Instantiate(prefab, spawnPos, spawnRot);
                instance.name = "Unit_Hara_PlayerSlot";
-               AvatarFacade avatar = instance.GetComponentInChildren<AvatarFacade>();
-               if (avatar != null)
-               {
-                  ControllerFacade facade = FindAnyObjectByType<ControllerFacade>();
-                  if (facade != null)
-                     facade.Possess(avatar);
-                  else
-                     _fallbackPlayerTarget = instance.transform;
-               }
-               playerRigidbody = FindLocalPlayerRigidbody();
-               Debug.Log($"[GhostFlowBench] Хары на сцене не было — спавн Хары в слот {playerSlotIndex}: {spawnPos}");
+               playerAvatar = instance.GetComponentInChildren<AvatarFacade>();
+               Debug.Log($"[GhostFlowBench] Спавн Хары в слот {playerSlotIndex}: {spawnPos}");
             }
             else
             {
                Debug.LogWarning("[GhostFlowBench] Префаб Prefabs/Units/Unit_Hara не найден в Resources — рекордер игрока не стартует.");
             }
+         }
+
+         if (playerAvatar != null)
+         {
+            // Гонка всегда отдаёт управление конкретному юниту напрямую через фасад контроллера, минуя переключатель по индексам.
+            ControllerFacade facade = FindAnyObjectByType<ControllerFacade>();
+            if (facade != null)
+            {
+               foreach (UnitManager unitManager in FindObjectsByType<UnitManager>(FindObjectsSortMode.None))
+                  unitManager.autoCycle = false;
+
+               facade.Possess(playerAvatar);
+               Debug.Log($"[GhostFlowBench] Хара привязана к контроллеру ({facade.name}), автоцикл юнитов выключен.");
+            }
+            else
+            {
+               _fallbackPlayerTarget = playerAvatar.transform;
+               Debug.LogWarning("[GhostFlowBench] ControllerFacade на сцене не найден — Хара без роутера ввода (нужен ControllerFacade для ручного управления).");
+            }
+
+            playerRigidbody = ResolveRigidbody(playerAvatar);
+            if (playerRigidbody != null)
+               RingCollectorBody.Setup(playerRigidbody.gameObject, 0, true);
          }
 
          if (_playerRecorder != null)
@@ -417,8 +437,7 @@ namespace TwinWings.Race
          foreach (AvatarFacade avatar in avatars)
          {
             if (avatar == null) continue;
-            Component driver = avatar.Driver != null ? avatar.Driver as Component : null;
-            Rigidbody rb = driver != null ? driver.GetComponentInChildren<Rigidbody>() : avatar.GetComponentInChildren<Rigidbody>();
+            Rigidbody rb = ResolveRigidbody(avatar);
             if (rb != null)
             {
                RingCollectorBody.Setup(rb.gameObject, 0, true);
@@ -426,6 +445,12 @@ namespace TwinWings.Race
             }
          }
          return null;
+      }
+
+      private static Rigidbody ResolveRigidbody(AvatarFacade avatar)
+      {
+         Component driver = avatar.Driver != null ? avatar.Driver as Component : null;
+         return driver != null ? driver.GetComponentInChildren<Rigidbody>() : avatar.GetComponentInChildren<Rigidbody>();
       }
 
       private static float EstimateBaseDuration(TrackDefinition track)
