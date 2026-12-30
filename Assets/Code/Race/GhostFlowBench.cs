@@ -31,6 +31,8 @@ namespace TwinWings.Race
 
       [Header("Запись трека живого игрока")]
       public bool recordLocalPlayer = true;
+      public bool spawnHaraIfMissing = true;
+      public GameObject haraPrefab;
 
       public TrackDefinition Definition
       {
@@ -60,6 +62,7 @@ namespace TwinWings.Race
       private float _raceTime;
       private Camera _debugCamera;
       private LocalPlayerGhostRecorder _playerRecorder;
+      private Transform _fallbackPlayerTarget;
 
       private void Start()
       {
@@ -93,7 +96,18 @@ namespace TwinWings.Race
 
       private void LateUpdate()
       {
-         if (_debugCamera == null || _ghosts.Count == 0)
+         if (_debugCamera == null)
+            return;
+
+         if (_fallbackPlayerTarget != null)
+         {
+            Vector3 followPos = _fallbackPlayerTarget.position + new Vector3(0f, 14f, -30f);
+            _debugCamera.transform.position = Vector3.Lerp(_debugCamera.transform.position, followPos, Time.deltaTime * 4f);
+            _debugCamera.transform.LookAt(_fallbackPlayerTarget.position + new Vector3(0f, 2f, 8f));
+            return;
+         }
+
+         if (_ghosts.Count == 0)
             return;
 
          Vector3 sum = Vector3.zero;
@@ -144,6 +158,43 @@ namespace TwinWings.Race
 
          // Тело локальной Хары, если она уже стоит на сцене — получает метку игрока для сбора колец.
          Rigidbody playerRigidbody = FindLocalPlayerRigidbody();
+         _fallbackPlayerTarget = null;
+         if (playerRigidbody == null && spawnHaraIfMissing)
+         {
+            GameObject prefab = haraPrefab != null ? haraPrefab : Resources.Load<GameObject>("Prefabs/Units/Unit_Hara");
+            if (prefab != null)
+            {
+               Vector3 spawnPos = Vector3.up * 300f;
+               Quaternion spawnRot = Quaternion.identity;
+               foreach (TrackSpawnSlot slot in _definition.spawnSlots)
+               {
+                  if (slot.slotIndex == playerSlotIndex)
+                  {
+                     spawnPos = slot.position;
+                     spawnRot = slot.rotation;
+                     break;
+                  }
+               }
+
+               GameObject instance = Instantiate(prefab, spawnPos, spawnRot);
+               instance.name = "Unit_Hara_PlayerSlot";
+               AvatarFacade avatar = instance.GetComponentInChildren<AvatarFacade>();
+               if (avatar != null)
+               {
+                  ControllerFacade facade = FindAnyObjectByType<ControllerFacade>();
+                  if (facade != null)
+                     facade.Possess(avatar);
+                  else
+                     _fallbackPlayerTarget = instance.transform;
+               }
+               playerRigidbody = FindLocalPlayerRigidbody();
+               Debug.Log($"[GhostFlowBench] Хары на сцене не было — спавн Хары в слот {playerSlotIndex}: {spawnPos}");
+            }
+            else
+            {
+               Debug.LogWarning("[GhostFlowBench] Префаб Prefabs/Units/Unit_Hara не найден в Resources — рекордер игрока не стартует.");
+            }
+         }
 
          if (_playerRecorder != null)
          {
