@@ -69,15 +69,27 @@ namespace TwinWings.Race
 
       private void OnTriggerEnter(Collider other)
       {
-         if (isChecked || _input == null)
+         if (_input == null)
             return;
 
          Rigidbody body = other.attachedRigidbody;
          if (body == null)
             return;
 
-         bool isPlayer = false;
          RingCollectorBody marker = body.GetComponent<RingCollectorBody>();
+
+         // Фантомы засчитываются ТОЛЬКО реальным физическим входом в триггер финиша.
+         // Ветка идёт до проверки isChecked, чтобы касание маяка игроком не глушило призраков (и наоборот).
+         if (_isFinish && marker != null && !marker.isLocalPlayer && marker.racerId > 0)
+         {
+            _input.PushFinishCrossing(marker.racerId);
+            return;
+         }
+
+         if (isChecked)
+            return;
+
+         bool isPlayer = false;
          if (marker != null)
             isPlayer = marker.isLocalPlayer || marker.racerId == 0;
          else if (_fallbackPlayerBody != null)

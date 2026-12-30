@@ -26,8 +26,13 @@ namespace TwinWings.App.Race
       public int preferredPlayerSlot = 0;
       public int desiredGhosts = 5;
       public float countdownSeconds = 3f;
-      [Tooltip("Сколько секунд после пересечения финиша дописывать выбегание игрока для трека призрака.")]
-      public float postFinishRecordSeconds = 6f;
+      [Header("Выбегание и подбор")]
+      [Tooltip("Синтетические боты временно выключены по решению автора — бегут только реальные записи.")]
+      public bool useSyntheticGhosts = false;
+      [Tooltip("Скорость сферы ниже этого значения (м/с) считается естественной остановкой выбегания.")]
+      public float postFinishStopSpeed = 0.35f;
+      [Tooltip("Максимум времени выбегания, после которого трек закрывается в любом случае.")]
+      public float postFinishMaxSeconds = 12f;
 
       [Header("Награда за финиш (колечки)")]
       public int finishBaseReward = 10;
@@ -60,8 +65,14 @@ namespace TwinWings.App.Race
       private bool _running;
       private bool _exiting;
       private bool _slotInitialized;
-      private float _coastRemaining;
+      private float _coastElapsed;
+      private float _stopHoldTimer;
       private bool _lastRunTrackSaved;
+      private float _raceClock;
+      private Vector3 _finishAssistTarget;
+      private GUIStyle _bodyStyle;
+      private GUIStyle _headerStyle;
+      private GUIStyle _buttonStyle;
       private GUIStyle _bigStyle;
       private GUIStyle _titleStyle;
 
@@ -111,8 +122,10 @@ namespace TwinWings.App.Race
 
          FlushFinishedRecording();
          CleanupRunObjects();
-         _coastRemaining = 0f;
+         _coastElapsed = 0f;
+         _stopHoldTimer = 0f;
          _lastRunTrackSaved = false;
+         _raceClock = 0f;
          _input.Clear();
          Scenario.ResetToIdle();
          _trackRun.ResetForTrack(_definition);
@@ -147,6 +160,8 @@ namespace TwinWings.App.Race
          }
 
          SpawnGhosts();
+         GameObject finishObj = GameObject.Find("FINISH");
+         _finishAssistTarget = finishObj != null ? finishObj.transform.position : _definition.finishPosition;
          _running = true;
 
          Scenario.BeginCountdown();
@@ -174,41 +189,53 @@ namespace TwinWings.App.Race
 
          if (Scenario.Phase == RacePhase.Countdown)
          {
-            // До сигнала старта держим Хару на линии (камера уже встроена в неё).
             PlacePlayerAtStart();
             return;
          }
 
-         if (Scenario.Phase == RacePhase.Finished)
+         if (Scenario.Phase == RacePhase.Running)
          {
-            // После финиша призраки и наша Хара продолжают выбегать и тормозить — хвост пишется в запись.
+            _raceClock += dt;
             foreach (GhostRunnerActor ghost in _ghosts)
             {
                if (ghost != null)
                   ghost.TickActor(dt);
             }
+            CheckGhostFinishAssist();
+            _recorder?.Tick(dt);
+            DrainTrackSignals();
+            return;
+         }
+
+         if (Scenario.Phase == RacePhase.Finished)
+         {
+            // Управление с Хары уже снято: физика сама катит сферу до остановки, а мы пишем этот хвост до реального стопа.
+            _raceClock += dt;
+            foreach (GhostRunnerActor ghost in _ghosts)
+            {
+               if (ghost != null)
+                  ghost.TickActor(dt);
+            }
+            CheckGhostFinishAssist();
+            ProcessGhostFinishCrossings();
 
             if (_recorder != null && _recorder.IsRecording)
             {
                _recorder.Tick(dt);
-               _coastRemaining -= dt;
-               if (_coastRemaining <= 0f)
+               _coastElapsed += dt;
+
+               Vector3 vel = _playerRigidbody != null ? _playerRigidbody.linearVelocity : Vector3.zero;
+               vel.y = 0f;
+               if (vel.magnitude <= postFinishStopSpeed)
+                  _stopHoldTimer += dt;
+               else
+                  _stopHoldTimer = 0f;
+
+               // Конец трека = момент естественной остановки тела (удерживаем порог 0.4 с против дрожания). Защитный предел сверху.
+               if (_stopHoldTimer >= 0.4f || _coastElapsed >= postFinishMaxSeconds)
                   FlushFinishedRecording();
             }
-            return;
          }
-
-         if (Scenario.Phase != RacePhase.Running)
-            return;
-
-         foreach (GhostRunnerActor ghost in _ghosts)
-         {
-            if (ghost != null)
-               ghost.TickActor(dt);
-         }
-
-         _recorder?.Tick(dt);
-         DrainTrackSignals();
       }
 
       private void OnGUI()
@@ -235,15 +262,16 @@ namespace TwinWings.App.Race
          while (_input.TryConsumeCheckpoint(out int order))
             _trackRun.PassCheckpoint(order);
 
-         // Сигнал финиша фиксирует официальное время и место, но НЕ режет запись: дописываем выбегание за аркой.
+         ProcessGhostFinishCrossings();
+
+         // Игрок получает финиш ТОЛЬКО от реального триггера арки FINISH.
          if (_input.TryConsumeFinish() && Scenario.Phase == RacePhase.Running)
          {
-            float crossTime = _recorder != null ? _recorder.RaceTime : Scenario.RaceTime;
             int place = 1;
             foreach (GhostRunnerActor ghost in _ghosts)
             {
-               // Место по официальным временам пересечения финиша — без сдвига пружины и точек остановки на линии.
-               if (ghost != null && ghost.Player.HasCrossedFinish && ghost.Player.FinishedRaceTime < crossTime - 0.001f)
+               // Только фантомы, РЕАЛЬНО вошедшие в триггер до нас. Стоящие перед аркой — позади, по-честному.
+               if (ghost != null && ghost.HasCrossedFinishTrigger && ghost.FinishTriggerRaceTime <= _raceClock + 0.0005f)
                   place++;
             }
 
@@ -252,9 +280,44 @@ namespace TwinWings.App.Race
 
             if (Scenario.TryFinishPlayer(place, _ghosts.Count + 1, _trackRun.CollectedRings, null))
             {
-               _coastRemaining = Mathf.Max(0.5f, postFinishRecordSeconds);
-               Debug.Log($"[RaceSession] Финиш на {place} месте! Дописываем выбегание за аркой {_coastRemaining:F1} с — трек сохранится автоматически.");
+               _coastElapsed = 0f;
+               _stopHoldTimer = 0f;
+
+               // Снимаем управление с Хары: роутер очищается, камера продолжает смотреть за физическим выбеганием.
+               if (_controllerFacade != null)
+                  _controllerFacade.Unpossess();
+
+               Debug.Log($"[RaceSession] Финиш по триггеру на {place} месте! Управление снято — тело выбегает по инерции до остановки, запись продолжается.");
             }
+         }
+      }
+
+      private void ProcessGhostFinishCrossings()
+      {
+         while (_input.TryConsumeFinishCrossing(out int racerId))
+         {
+            foreach (GhostRunnerActor ghost in _ghosts)
+            {
+               if (ghost != null && ghost.RacerId == racerId)
+               {
+                  ghost.NotifyFinishTriggerCrossed(_raceClock);
+                  break;
+               }
+            }
+         }
+      }
+
+      private void CheckGhostFinishAssist()
+      {
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost == null || ghost.HasCrossedFinishTrigger || ghost.FinishAssistActive || ghost.Player.IsPaused)
+               continue;
+
+            // Запись дошла до своего расчётного финиша, но физический триггер не сработал (бота вытолкнули) —
+            // включаем принудительное плавное дотягивание до точки реального триггера.
+            if (ghost.Player.CursorTime >= ghost.Player.FinishCursorTime - 0.06f)
+               ghost.EnableFinishAssist(_finishAssistTarget);
          }
       }
 
@@ -360,7 +423,7 @@ namespace TwinWings.App.Race
          for (int i = 0; i < _definition.spawnSlots.Count; i++)
          {
             int slot = _definition.spawnSlots[i].slotIndex;
-            if (slotsWithReal.Contains(slot) || slot == PlayerSlotIndex)
+            if (!useSyntheticGhosts || slotsWithReal.Contains(slot) || slot == PlayerSlotIndex)
                continue;
             float tempo = 0.9f + (i % 4) * 0.08f;
             available.Add(SyntheticGhostTrackFactory.Create(_definition, slot, baseDuration * tempo, "Bot " + (i + 1), 1000));
@@ -381,7 +444,8 @@ namespace TwinWings.App.Race
                realCount++;
          }
 
-         Debug.Log($"[RaceSession] Призраки расставлены по слотам: всего {_ghosts.Count}, из реальных твоих записей — {realCount}.");
+         Debug.Log($"[RaceSession] Подбор призраков: реальных файлов в папке {localRecords.Count}, совместимых с текущей версией и реальным финишом — {realCount}. " +
+                   $"На трассу поставлено {_ghosts.Count} призраков" + (useSyntheticGhosts ? " (синтетика включена)." : " (только реальные записи; синтетика выключена)."));
       }
 
       private void EnsurePlayerAvatar()
@@ -489,52 +553,79 @@ namespace TwinWings.App.Race
       private void DrawOverlay()
       {
          EnsureStyles();
-         float w = 440f;
-         Rect panel = new Rect(Screen.width * 0.5f - w * 0.5f, 14f, w, Scenario.Phase == RacePhase.Finished ? 215f : 92f);
-         GUI.Box(panel, GUIContent.none);
+         float w = 800f;
+         float x = Screen.width * 0.5f - w * 0.5f;
 
          if (Scenario.Phase == RacePhase.Countdown)
          {
+            Rect panel = new Rect(x, 20f, w, 195f);
+            GUI.Box(panel, GUIContent.none);
             int number = Mathf.Max(1, Mathf.CeilToInt(Scenario.CountdownRemaining));
-            GUI.Label(new Rect(panel.x, panel.y + 4f, w, 60f), number.ToString(), _bigStyle);
-            GUI.Label(new Rect(panel.x, panel.y + 62f, w, 24f), $"Приготовься — слот {PlayerSlotIndex}", _titleStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 8f, w, 125f), number.ToString(), _bigStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 136f, w, 44f), $"Приготовься — стартовый слот {PlayerSlotIndex}", _titleStyle);
          }
          else if (Scenario.Phase == RacePhase.Running)
          {
+            Rect panel = new Rect(x, 14f, w, 138f);
+            GUI.Box(panel, GUIContent.none);
             float p = TrackRouteProgress.Evaluate(_definition, _playerAvatar != null ? _playerAvatar.transform.position : Vector3.zero);
             var opp = new List<float>();
             foreach (GhostRunnerActor g in _ghosts)
-               if (g != null) opp.Add(TrackRouteProgress.Evaluate(_definition, g.transform.position));
+            {
+               if (g == null) continue;
+               // Кто уже прошёл реальный триггер — считается впереди независимо от текущего сдвига позиции.
+               float gp = g.HasCrossedFinishTrigger ? 2f : TrackRouteProgress.Evaluate(_definition, g.transform.position);
+               opp.Add(gp);
+            }
             int place = RaceRules.ComputePlace(p, opp);
 
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 8f, w - 28f, 28f), $"ГОНКА  {Scenario.RaceTime:F2} с   |   Место {place}/{_ghosts.Count + 1}", _titleStyle);
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 42f, w - 28f, 26f), $"Колечки: {_trackRun.CollectedRings}   Чекпоинты: {_trackRun.PassedCount}/{_trackRun.TotalCount}   Баланс: {Wallet.Balance}", GUI.skin.label);
-            GUI.Label(new Rect(panel.x + 14f, panel.y + 64f, w - 28f, 22f), $"{restartKey} — заново   {exitKey} — обзор/хаб", GUI.skin.label);
+            GUI.Label(new Rect(panel.x + 20f, panel.y + 10f, w - 40f, 44f), $"ГОНКА  {Scenario.RaceTime:F1} с   —   Место {place} из {_ghosts.Count + 1}", _headerStyle);
+            GUI.Label(new Rect(panel.x + 20f, panel.y + 62f, w - 40f, 34f), $"Колечки: {_trackRun.CollectedRings}    Чекпоинты: {_trackRun.PassedCount}/{_trackRun.TotalCount}    Баланс: {Wallet.Balance}", _bodyStyle);
+            GUI.Label(new Rect(panel.x + 20f, panel.y + 98f, w - 40f, 30f), $"{restartKey} — заново     {exitKey} — выход в обзор", _bodyStyle);
          }
          else if (Scenario.Phase == RacePhase.Finished && Scenario.LastResult != null)
          {
             RaceFinishResult r = Scenario.LastResult;
-            GUI.Label(new Rect(panel.x + 16f, panel.y + 10f, w - 32f, 32f), $"ФИНИШ — {r.Place} МЕСТО!", _titleStyle);
-            GUI.Label(new Rect(panel.x + 16f, panel.y + 46f, w - 32f, 26f), $"Время: {r.RaceTime:F2} с (участников {r.TotalRacers})", GUI.skin.label);
-            GUI.Label(new Rect(panel.x + 16f, panel.y + 72f, w - 32f, 26f), $"Колечки на трассе: {r.TrackRings}   Награда: +{r.RewardRings}   Баланс: {Wallet.Balance}", GUI.skin.label);
-            string recLabel = _lastRunTrackSaved
-               ? "Запись с выбеганием сохранена в базу призраков!"
-               : (_recorder != null && _recorder.IsRecording ? $"Дописываем выбегание... {Mathf.Max(0f, _coastRemaining):F1} с" : "Запись не сохранена.");
-            GUI.Label(new Rect(panel.x + 16f, panel.y + 98f, w - 32f, 24f), recLabel, GUI.skin.label);
+            Rect panel = new Rect(x, 22f, w, 420f);
+            GUI.Box(panel, GUIContent.none);
 
-            if (GUI.Button(new Rect(panel.x + 16f, panel.y + 136f, 190f, 46f), $"Ещё раз ({restartKey})"))
+            GUI.Label(new Rect(panel.x + 24f, panel.y + 16f, w - 48f, 60f), $"ФИНИШ — {r.Place} МЕСТО из {r.TotalRacers}!", _resultStyle());
+            GUI.Label(new Rect(panel.x + 32f, panel.y + 88f, w - 64f, 42f), $"Время прохождения: {r.RaceTime:F2} с", _bodyStyle);
+            GUI.Label(new Rect(panel.x + 32f, panel.y + 134f, w - 64f, 42f), $"Колечки на трассе: {r.TrackRings}     Награда: +{r.RewardRings}     Баланс: {Wallet.Balance}", _bodyStyle);
+
+            string recLabel = _lastRunTrackSaved
+               ? "Твой трек (с выбеганием до остановки) СОХРАНЁН и попадёт в призраки!"
+               : $"Физический выбег после снятия управления... запись идёт ({_coastElapsed:F1} с)";
+            GUI.Label(new Rect(panel.x + 32f, panel.y + 184f, w - 64f, 56f), recLabel, _bodyStyle);
+
+            if (GUI.Button(new Rect(panel.x + 32f, panel.y + 262f, 350f, 92f), $"Ещё раз ({restartKey})", _buttonStyle))
                BeginRace();
-            if (GUI.Button(new Rect(panel.x + 222f, panel.y + 136f, 200f, 46f), $"В обзор / хаб ({exitKey})"))
+            if (GUI.Button(new Rect(panel.x + 412f, panel.y + 262f, 356f, 92f), $"В обзор ({exitKey})", _buttonStyle))
                ExitToObserverOrHub();
          }
       }
 
+      private GUIStyle _resultStyle()
+      {
+         if (_resultTextStyle == null)
+            _resultTextStyle = new GUIStyle(GUI.skin.label) { fontSize = 42, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+         return _resultTextStyle;
+      }
+
+      private GUIStyle _resultTextStyle;
+
       private void EnsureStyles()
       {
          if (_bigStyle == null)
-            _bigStyle = new GUIStyle(GUI.skin.label) { fontSize = 52, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _bigStyle = new GUIStyle(GUI.skin.label) { fontSize = 100, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
          if (_titleStyle == null)
-            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+         if (_headerStyle == null)
+            _headerStyle = new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold };
+         if (_bodyStyle == null)
+            _bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 27, wordWrap = true };
+         if (_buttonStyle == null)
+            _buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 30, fontStyle = FontStyle.Bold };
       }
 
       private void OnDestroy()

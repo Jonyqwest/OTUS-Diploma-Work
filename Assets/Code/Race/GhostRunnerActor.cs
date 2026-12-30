@@ -15,6 +15,14 @@ namespace TwinWings.Race
       private AvatarAnimationBridge _animBridge;
       private bool _visualPaused;
       private Vector3 _prevRailPos;
+      private bool _assistToFinish;
+      private Vector3 _assistTarget;
+      private float _assistCoastSpeed;
+
+      public bool HasCrossedFinishTrigger { get; private set; }
+      public float FinishTriggerRaceTime { get; private set; }
+      public bool FinishAssistActive => _assistToFinish && !HasCrossedFinishTrigger;
+      public float finishAssistSpeed = 14f;
 
       [Header("Сбивание и толкание")]
       public float slideKnockdownSeconds = 1.4f;
@@ -91,6 +99,12 @@ namespace TwinWings.Race
          if (pausedNow)
             return;
 
+         if (_assistToFinish)
+         {
+            TickFinishAssist(dt);
+            return;
+         }
+
          if (Player.SamplePose(out Vector3 railPos, out Quaternion _))
          {
             Spring.Tick(dt);
@@ -114,6 +128,63 @@ namespace TwinWings.Race
             }
             transform.SetPositionAndRotation(pos, rot);
          }
+      }
+
+      public void EnableFinishAssist(Vector3 finishTarget)
+      {
+         if (_assistToFinish || HasCrossedFinishTrigger)
+            return;
+         _assistToFinish = true;
+         _assistTarget = finishTarget;
+         _assistCoastSpeed = finishAssistSpeed;
+         Debug.Log($"[Ghost] {DisplayName}: дотягивание до реального триггера финиша (запись дошла до конца, но в триггер не попал).");
+      }
+
+      public void NotifyFinishTriggerCrossed(float raceTime)
+      {
+         if (HasCrossedFinishTrigger)
+            return;
+         HasCrossedFinishTrigger = true;
+         FinishTriggerRaceTime = raceTime;
+         if (_assistToFinish)
+            _assistCoastSpeed = Mathf.Max(8f, _assistCoastSpeed);
+         Debug.Log($"[Ghost] {DisplayName}: реальный триггер FINISH пересечён на {raceTime:F2} с.");
+      }
+
+      private void TickFinishAssist(float dt)
+      {
+         Vector3 current = transform.position;
+         Vector3 target = _assistTarget;
+         Vector3 pos;
+         Quaternion rot = transform.rotation;
+
+         if (!HasCrossedFinishTrigger)
+         {
+            Vector3 toTarget = target - current;
+            Vector3 flat = new Vector3(toTarget.x, 0f, toTarget.z);
+            float dist = toTarget.magnitude;
+            if (dist < 0.05f)
+               pos = target;
+            else
+               pos = Vector3.MoveTowards(current, target, Mathf.Min(dist, finishAssistSpeed * dt));
+
+            if (flat.sqrMagnitude > 0.0001f)
+               rot = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flat.normalized, Vector3.up), Mathf.Clamp01(12f * dt));
+         }
+         else
+         {
+            // После реального пересечения мягко выбегаем по направлению вперёд и тормозим.
+            _assistCoastSpeed = Mathf.MoveTowards(_assistCoastSpeed, 0f, 5f * dt);
+            Vector3 forward = transform.forward;
+            pos = current + forward * (_assistCoastSpeed * dt);
+         }
+
+         if (_body != null)
+         {
+            _body.position = pos;
+            _body.rotation = rot;
+         }
+         transform.SetPositionAndRotation(pos, rot);
       }
 
       public bool TryTriggerSlideKnockDown(BallCharacterController source)

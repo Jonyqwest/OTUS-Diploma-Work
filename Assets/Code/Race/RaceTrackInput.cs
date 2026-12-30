@@ -13,6 +13,8 @@ namespace TwinWings.Race
       bool TryConsumeRingPickup(out RingPickupSignal signal);
       void PushFinish();
       bool TryConsumeFinish();
+      void PushFinishCrossing(int racerId);
+      bool TryConsumeFinishCrossing(out int racerId);
       void Clear();
    }
 
@@ -22,6 +24,7 @@ namespace TwinWings.Race
       private readonly InputChannel<int> _rings = new();
       private readonly InputChannel<RingPickupSignal> _ringPickups = new();
       private readonly InputChannel<bool> _finish = new();
+      private readonly InputChannel<int> _finishCrossings = new();
 
       public void PushCheckpoint(int order) => _checkpoints.Publish(order);
       public void PushRing(int ringId) => _rings.Publish(ringId);
@@ -30,6 +33,8 @@ namespace TwinWings.Race
       public bool TryConsumeRing(out int ringId) => _rings.TryConsume(out ringId);
       public bool TryConsumeRingPickup(out RingPickupSignal signal) => _ringPickups.TryConsume(out signal);
       public void PushFinish() => _finish.Publish(true);
+      public void PushFinishCrossing(int racerId) => _finishCrossings.Publish(racerId);
+      public bool TryConsumeFinishCrossing(out int racerId) => _finishCrossings.TryConsume(out racerId);
       public bool TryConsumeFinish()
       {
          bool any = false;
@@ -44,6 +49,7 @@ namespace TwinWings.Race
          _rings.Clear();
          _ringPickups.Clear();
          _finish.Clear();
+         _finishCrossings.Clear();
       }
    }
 }

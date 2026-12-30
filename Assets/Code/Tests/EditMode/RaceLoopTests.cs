@@ -124,6 +124,12 @@ namespace TwinWings.Tests.EditMode
          input.PushFinish();
          input.Clear();
          Assert.That(input.TryConsumeFinish(), Is.False);
+         input.PushFinishCrossing(3);
+         Assert.That(input.TryConsumeFinishCrossing(out int id), Is.True);
+         Assert.That(id, Is.EqualTo(3));
+         input.PushFinishCrossing(4);
+         input.Clear();
+         Assert.That(input.TryConsumeFinishCrossing(out _), Is.False);
       }
    }
 }
