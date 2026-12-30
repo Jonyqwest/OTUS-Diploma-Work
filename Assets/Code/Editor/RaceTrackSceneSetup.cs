@@ -84,6 +84,12 @@ namespace TwinWings.Editor
          view.Definition = asset;
          EditorUtility.SetDirty(view);
 
+         var ghostGo = new GameObject("GhostFlowBench (тестовый поток призраков)");
+         var bench = ghostGo.AddComponent<GhostFlowBench>();
+         bench.TrackView = view;
+         bench.Definition = asset;
+         EditorUtility.SetDirty(bench);
+
          bool saved = EditorSceneManager.SaveScene(scene, RaceScenePath);
          if (!saved)
          {

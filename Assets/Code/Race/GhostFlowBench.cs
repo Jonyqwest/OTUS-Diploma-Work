@@ -1,0 +1,370 @@
+using System;
+using System.Collections.Generic;
+using Core.Character.Controllers;
+using TwinWings.Data;
+using TwinWings.Domains.Ghost;
+using TwinWings.Domains.Track;
+using UnityEngine;
+
+namespace TwinWings.Race
+{
+   // Тестовый полигон «потока призраков» (самодостаточный для проверки без запуска всей машины состояний):
+   // строит трассы из TrackDefinition, спавнит призраков слот-в-слот, гоняет их плееры/пружины и показывает имена, статус и таблицу колец.
+   // В боевом режиме ставится autoStart = false, а игроками управляет игровой сценарий через те же публичные методы Stun/Slow/Push.
+   public sealed class GhostFlowBench : MonoBehaviour
+   {
+      [SerializeField] private TrackDefinition _definition;
+      [SerializeField] private RaceTrackRuntimeView _trackView;
+
+      [Header("Старт и состав соперников")]
+      public bool autoStart = true;
+      public int desiredGhosts = 5;
+      public int playerSlotIndex = 0;
+      public int randomSeed = -1;
+
+      [Header("Отладка и толкания")]
+      public bool enableTestHotkeys = true;
+      public bool enablePackBumping = true;
+      public float packPushRadius = 4.5f;
+      public bool showDebugOverlay = true;
+
+      public TrackDefinition Definition
+      {
+         get => _definition;
+         set => _definition = value;
+      }
+
+      public RaceTrackRuntimeView TrackView
+      {
+         get => _trackView;
+         set => _trackView = value;
+      }
+
+      private static readonly string[] Names =
+      {
+         "Aurelius", "Seraphina", "Kassiel", "Zadkiel", "Mikael", "Raphael", "Gabriel", "Uriel"
+      };
+      private static readonly int[] SkillRatings = { 1280, 1150, 1090, 1210, 1040, 1310, 1170, 1125 };
+      private static readonly float[] TempoMultipliers = { 0.88f, 1.02f, 1.13f, 0.95f, 1.06f, 0.92f, 1.18f, 1.0f };
+
+      private readonly List<GhostRunnerActor> _ghosts = new();
+      private RaceTrackInput _trackInput;
+      private TrackRunAggregate _trackRun;
+      private RingCompetition _ringCompetition;
+      private bool _running;
+      private bool _debugPausedAll;
+      private float _raceTime;
+
+      private void Start()
+      {
+         if (autoStart)
+            StartTestRace();
+      }
+
+      public void StartTestRace()
+      {
+         ClearGhosts();
+
+         if (_definition == null)
+            _definition = Resources.Load<TrackDefinition>("TrackDefinitions/paradise-tutorial-01");
+
+         if (_definition == null)
+         {
+            Debug.LogError("[GhostFlowBench] TrackDefinition не найден (ни в ссылке, ни в Resources/TrackDefinitions/paradise-tutorial-01).");
+            return;
+         }
+
+         if (_trackView == null)
+            _trackView = FindAnyObjectByType<RaceTrackRuntimeView>();
+         if (_trackView != null)
+            _definition = _trackView.Definition != null ? _trackView.Definition : _definition;
+
+         _trackInput = new RaceTrackInput();
+         _trackRun = new TrackRunAggregate();
+         _trackRun.ResetForTrack(_definition);
+         _ringCompetition = new RingCompetition();
+         _ringCompetition.Reset();
+         _debugPausedAll = false;
+         _raceTime = 0f;
+
+         // Тело локальной Хары, если она уже стоит на сцене — получает метку игрока для сбора колец.
+         Rigidbody playerRigidbody = FindLocalPlayerRigidbody();
+
+         if (_trackView != null)
+            _trackView.Build(_trackInput, playerRigidbody);
+
+         // Синтетические эталонные записи, каждая изначально построена под СВОЙ слот (для тестового полигона).
+         var availableRecords = new List<GhostTrackRecord>();
+         float baseDuration = EstimateBaseDuration(_definition);
+         for (int i = 0; i < _definition.spawnSlots.Count && i < Names.Length; i++)
+         {
+            int slot = _definition.spawnSlots[i].slotIndex;
+            float duration = baseDuration * TempoMultipliers[i];
+            availableRecords.Add(SyntheticGhostTrackFactory.Create(_definition, slot, duration, Names[i], SkillRatings[i]));
+         }
+
+         int seed = randomSeed >= 0 ? randomSeed : Environment.TickCount;
+         List<GhostSlotAssignment> roster = GhostRosterBuilder.Build(_definition, availableRecords, playerSlotIndex,
+            desiredGhosts, null, baseDuration, seed);
+
+         foreach (GhostSlotAssignment item in roster)
+         {
+            int slot = item.SlotIndex;
+            Vector3 pos = Vector3.zero;
+            Quaternion rot = Quaternion.identity;
+            foreach (TrackSpawnSlot s in _definition.spawnSlots)
+            {
+               if (s.slotIndex == slot)
+               {
+                  pos = s.position;
+                  rot = s.rotation;
+                  break;
+               }
+            }
+
+            var actor = GhostRunnerActor.Create(item.Record, item.RacerId, pos, rot, transform,
+               10f, 5.2f, 10f, 80f);
+            _ghosts.Add(actor);
+         }
+
+         _running = true;
+         Debug.Log($"[GhostFlowBench] Старт потока: призраков {_ghosts.Count} (слоты в журнале объектов Ghost_*), игрок в слоте {playerSlotIndex}.");
+      }
+
+      private void Update()
+      {
+         if (!_running || _ghosts.Count == 0)
+            return;
+
+         float dt = Time.deltaTime;
+         _raceTime += dt;
+
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost != null)
+               ghost.TickActor(dt);
+         }
+
+         if (enablePackBumping)
+            ApplyPackBumping(dt);
+
+         DrainTrackSignals();
+         _trackRun.Tick(dt);
+
+         if (enableTestHotkeys)
+            HandleHotkeys();
+      }
+
+      // Публичные методы для будущей системы оружия/толкания (стан, замедление, ускорение, импульс).
+      public bool StunGhost(int racerId, float seconds)
+      {
+         GhostRunnerActor g = FindGhost(racerId);
+         if (g == null) return false;
+         g.Stun(seconds);
+         return true;
+      }
+
+      public bool SlowGhost(int racerId, float rateMultiplier, float seconds)
+      {
+         GhostRunnerActor g = FindGhost(racerId);
+         if (g == null) return false;
+         g.Slow(rateMultiplier, seconds);
+         return true;
+      }
+
+      public bool PushGhost(int racerId, Vector3 impulse)
+      {
+         GhostRunnerActor g = FindGhost(racerId);
+         if (g == null) return false;
+         g.Push(impulse);
+         return true;
+      }
+
+      private GhostRunnerActor FindGhost(int racerId)
+      {
+         foreach (GhostRunnerActor g in _ghosts)
+         {
+            if (g != null && g.RacerId == racerId)
+               return g;
+         }
+         return null;
+      }
+
+      private void HandleHotkeys()
+      {
+         if (Input.GetKeyDown(KeyCode.P))
+         {
+            _debugPausedAll = !_debugPausedAll;
+            foreach (GhostRunnerActor g in _ghosts)
+            {
+               if (_debugPausedAll)
+                  g.Stun(3600f);
+               else
+                  g.ClearStun();
+            }
+         }
+
+         GhostRunnerActor target = FindLeaderNotFinished();
+         if (Input.GetKeyDown(KeyCode.K) && target != null)
+            target.Slow(0.35f, 3.5f);
+
+         if (Input.GetKeyDown(KeyCode.U) && target != null)
+            target.Haste(1.8f, 3.5f);
+
+         if (Input.GetKeyDown(KeyCode.G) || Input.GetKeyDown(KeyCode.Space))
+         {
+            GhostRunnerActor victim = _ghosts[UnityEngine.Random.Range(0, _ghosts.Count)];
+            if (victim != null)
+            {
+               Vector3 right = victim.transform.right;
+               victim.Push(right * 22f);
+            }
+         }
+
+         if (Input.GetKeyDown(KeyCode.R))
+            StartTestRace();
+      }
+
+      private GhostRunnerActor FindLeaderNotFinished()
+      {
+         GhostRunnerActor best = null;
+         float bestCursor = -1f;
+         foreach (GhostRunnerActor g in _ghosts)
+         {
+            if (g != null && !g.Player.IsFinished && g.Player.CursorTime > bestCursor)
+            {
+               bestCursor = g.Player.CursorTime;
+               best = g;
+            }
+         }
+         return best != null ? best : (_ghosts.Count > 0 ? _ghosts[0] : null);
+      }
+
+      private void ApplyPackBumping(float dt)
+      {
+         for (int i = 0; i < _ghosts.Count; i++)
+         {
+            if (_ghosts[i] == null) continue;
+            for (int j = i + 1; j < _ghosts.Count; j++)
+            {
+               if (_ghosts[j] == null) continue;
+               Vector3 delta = _ghosts[i].transform.position - _ghosts[j].transform.position;
+               float dist = delta.magnitude;
+               if (dist < packPushRadius && dist > 0.01f)
+               {
+                  float strength = (packPushRadius - dist) / packPushRadius;
+                  Vector3 impulse = delta / dist * (22f * strength * dt);
+                  _ghosts[i].Push(impulse);
+                  _ghosts[j].Push(-impulse);
+               }
+            }
+         }
+      }
+
+      private void DrainTrackSignals()
+      {
+         if (_trackInput == null)
+            return;
+
+         while (_trackInput.TryConsumeRingPickup(out RingPickupSignal signal))
+         {
+            _ringCompetition.RecordPickup(signal.RacerId, signal.RingId);
+            if (signal.IsLocalPlayer)
+               _trackRun.CollectRing(signal.RingId);
+         }
+
+         while (_trackInput.TryConsumeRing(out int ringId))
+         {
+            _ringCompetition.RecordPickup(0, ringId);
+            _trackRun.CollectRing(ringId);
+         }
+
+         while (_trackInput.TryConsumeCheckpoint(out int order))
+            _trackRun.PassCheckpoint(order);
+      }
+
+      private Rigidbody FindLocalPlayerRigidbody()
+      {
+         var avatars = FindObjectsByType<AvatarFacade>(FindObjectsSortMode.None);
+         foreach (AvatarFacade avatar in avatars)
+         {
+            if (avatar == null) continue;
+            Component driver = avatar.Driver != null ? avatar.Driver as Component : null;
+            Rigidbody rb = driver != null ? driver.GetComponentInChildren<Rigidbody>() : avatar.GetComponentInChildren<Rigidbody>();
+            if (rb != null)
+            {
+               RingCollectorBody.Setup(rb.gameObject, 0, true);
+               return rb;
+            }
+         }
+         return null;
+      }
+
+      private static float EstimateBaseDuration(TrackDefinition track)
+      {
+         float length = 0f;
+         Vector3 prev = track.spawnSlots.Count > 0 ? track.spawnSlots[0].position : Vector3.zero;
+         foreach (TrackCheckpoint cp in track.checkpoints)
+         {
+            length += Vector3.Distance(prev, cp.position);
+            prev = cp.position;
+         }
+         if (track.finishPosition.sqrMagnitude > 0.01f)
+            length += Vector3.Distance(prev, track.finishPosition);
+
+         return Mathf.Max(6f, length / 28f);
+      }
+
+      private void ClearGhosts()
+      {
+         foreach (GhostRunnerActor g in _ghosts)
+         {
+            if (g != null)
+               Destroy(g.gameObject);
+         }
+         _ghosts.Clear();
+
+         if (_trackView != null)
+            _trackView.ClearGenerated();
+      }
+
+      private void OnDestroy() => ClearGhosts();
+
+      private void OnGUI()
+      {
+         if (!showDebugOverlay || !_running)
+            return;
+
+         float w = 420f;
+         float h = 210f + _ghosts.Count * 20f;
+         GUILayout.BeginArea(new Rect(12f, 12f, w, h), GUI.skin.box);
+         GUILayout.Label($"<b>Поток призраков</b> | время гонки {_raceTime:F1} с | твои кольца: {_trackRun.CollectedRings}");
+         GUILayout.Label("Клавиши: [P] пауза/пуск всех  [K] тормоз лидеру  [U] рывок  [G/Пробел] толчок  [R] рестарт");
+
+         foreach (GhostRunnerActor g in _ghosts)
+         {
+            if (g == null) continue;
+            g.TryGetStatus(out string status);
+            float pct = g.Player.Duration > 0f ? Mathf.Clamp01(g.Player.CursorTime / g.Player.Duration) * 100f : 0f;
+            int rings = _ringCompetition != null ? _ringCompetition.GetCount(g.RacerId) : 0;
+            GUILayout.Label($"{g.DisplayName} [#{g.RacerId}] — {status} | трек {pct:F0}% | колечки: {rings}");
+         }
+
+         GUILayout.Label($"Пройдено чекпоинтов игрока: {_trackRun.PassedCount}/{_trackRun.TotalCount}");
+         GUILayout.EndArea();
+
+         // Плавающие имена призраков в мировом пространстве (если есть активная камера на сцене).
+         Camera cam = Camera.main;
+         if (cam == null)
+            return;
+
+         foreach (GhostRunnerActor g in _ghosts)
+         {
+            if (g == null) continue;
+            Vector3 sp = cam.WorldToScreenPoint(g.transform.position + Vector3.up * 2.7f);
+            if (sp.z > 0f)
+               GUI.Label(new Rect(sp.x - 45f, Screen.height - sp.y - 12f, 150f, 24f), g.DisplayName);
+         }
+      }
+   }
+}

@@ -1,0 +1,181 @@
+using TwinWings.Data;
+using TwinWings.Domains.Ghost;
+using UnityEngine;
+
+namespace TwinWings.Race
+{
+   // Живой агент фантома на сцене: плеер записи + пружина толкания + сбор колец + визуал с нимбом.
+   public sealed class GhostRunnerActor : MonoBehaviour
+   {
+      private Rigidbody _body;
+      private SphereCollider _collider;
+
+      public ITrackPlaybackPlayer Player { get; private set; }
+      public IRailSpringModel Spring { get; private set; }
+      public GhostTrackRecord Record { get; private set; }
+      public int RacerId { get; private set; }
+      public string DisplayName => Record != null && Record.profile != null ? Record.profile.displayName : ("Ghost " + RacerId);
+
+      public static GhostRunnerActor Create(GhostTrackRecord record, int racerId, Vector3 position, Quaternion rotation,
+         Transform parent, float stiffness, float damping, float maxOffset, float maxPushVelocity)
+      {
+         var go = new GameObject($"Ghost_{racerId}_{(record != null && record.profile != null ? record.profile.displayName : racerId.ToString())}");
+         if (parent != null)
+            go.transform.SetParent(parent, true);
+         go.transform.SetPositionAndRotation(position, rotation);
+
+         var body = go.AddComponent<Rigidbody>();
+         body.isKinematic = true;
+         body.useGravity = false;
+         body.interpolation = RigidbodyInterpolation.Interpolate;
+
+         var col = go.AddComponent<SphereCollider>();
+         col.isTrigger = true;
+         col.radius = 1.4f;
+
+         RingCollectorBody.Setup(go, racerId, false);
+
+         GhostRunnerActor actor = go.AddComponent<GhostRunnerActor>();
+         actor._body = body;
+         actor._collider = col;
+         actor.Initialize(record, racerId, stiffness, damping, maxOffset, maxPushVelocity, position, rotation);
+         actor.BuildVisual();
+         return actor;
+      }
+
+      private void Initialize(GhostTrackRecord record, int racerId, float k, float c, float maxOffset, float maxPushVel,
+         Vector3 position, Quaternion rotation)
+      {
+         Record = record;
+         RacerId = racerId;
+         Player = new TrackPlaybackPlayer(record);
+         Spring = new RailSpringModel(k, c, maxOffset, maxPushVel);
+         transform.SetPositionAndRotation(position, rotation);
+      }
+
+      public void TickActor(float raceDeltaTime)
+      {
+         if (Player == null || Spring == null || Record == null)
+            return;
+
+         float dt = Mathf.Max(0f, raceDeltaTime);
+         Player.Tick(dt);
+
+         if (!Player.SamplePose(out Vector3 railPos, out Quaternion railRot))
+            railPos = transform.position;
+         else
+         {
+            Spring.Tick(dt);
+            Vector3 pos = Spring.ComposePosition(railPos);
+            // Крен корпуса при боковом сносе и выравнивании на рельс.
+            Vector3 localOffsetVelocity = Quaternion.Inverse(railRot) * Spring.OffsetVelocity;
+            float roll = Mathf.Clamp(-localOffsetVelocity.x * 1.2f, -28f, 28f);
+            Quaternion rot = railRot * Quaternion.Euler(0f, 0f, roll);
+
+            if (_body != null)
+            {
+               _body.position = pos;
+               _body.rotation = rot;
+            }
+            transform.SetPositionAndRotation(pos, rot);
+            return;
+         }
+
+         Spring.Tick(dt);
+         Vector3 fallbackPos = Spring.ComposePosition(railPos);
+         if (_body != null)
+            _body.position = fallbackPos;
+         transform.position = fallbackPos;
+      }
+
+      public void Stun(float seconds) => Player?.AddPauseEffect("stun_" + RacerId, seconds);
+
+      public void ClearStun() => Player?.RemoveEffect("stun_" + RacerId);
+
+      public void Slow(float rateMultiplier, float seconds) => Player?.AddTimeScaleEffect("slow_" + RacerId, rateMultiplier, seconds);
+
+      public void Haste(float rateMultiplier, float seconds) => Player?.AddTimeScaleEffect("haste_" + RacerId, rateMultiplier, seconds);
+
+      public void Push(Vector3 velocityDelta) => Spring?.ApplyPush(velocityDelta);
+
+      public bool TryGetStatus(out string status)
+      {
+         status = "ПОЛЁТ";
+         if (Player == null)
+            return false;
+         if (Player.IsFinished)
+            status = "ФИНИШ";
+         else if (Player.EffectivePlaybackRate <= 0f)
+            status = "СТАН";
+         else if (Player.EffectivePlaybackRate < 0.95f)
+            status = "ТОРМОЗ";
+         else if (Player.EffectivePlaybackRate > 1.05f)
+            status = "РЫВОК";
+         return true;
+      }
+
+      private void BuildVisual()
+      {
+         // Капсула-тело призрака (её встроенный CapsuleCollider удаляем — физику делает только триггер на корне).
+         GameObject bodyGo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+         bodyGo.name = "VisualBody";
+         Destroy(bodyGo.GetComponent<Collider>());
+         bodyGo.transform.SetParent(transform, false);
+         bodyGo.transform.localPosition = Vector3.zero;
+         bodyGo.transform.localScale = new Vector3(0.85f, 1.35f, 0.85f);
+         SetUnlitColor(bodyGo, new Color(0.55f, 0.9f, 1f, 1f));
+
+         // Два крыла-пластины для узнаваемого силуэта ангела.
+         CreateWing(-0.65f, 22f);
+         CreateWing(0.65f, -22f);
+
+         // Золотой нимб над головой через LineRenderer (без лишних ассетов).
+         var haloGo = new GameObject("Halo");
+         haloGo.transform.SetParent(transform, false);
+         haloGo.transform.localPosition = new Vector3(0f, 1.85f, 0f);
+         var line = haloGo.AddComponent<LineRenderer>();
+         line.useWorldSpace = false;
+         line.loop = true;
+         line.positionCount = 24;
+         line.startWidth = 0.12f;
+         line.endWidth = 0.12f;
+         Shader sh = Shader.Find("Sprites/Default");
+         if (sh == null)
+            sh = Shader.Find("Universal Render Pipeline/Unlit");
+         line.material = new Material(sh) { color = new Color(1f, 0.85f, 0.25f, 1f) };
+         for (int i = 0; i < 24; i++)
+         {
+            float a = i * Mathf.PI * 2f / 24f;
+            line.SetPosition(i, new Vector3(Mathf.Cos(a) * 0.55f, 0f, Mathf.Sin(a) * 0.55f));
+         }
+      }
+
+      private void CreateWing(float xOffset, float zAngle)
+      {
+         GameObject wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+         wing.name = "Wing";
+         Destroy(wing.GetComponent<Collider>());
+         wing.transform.SetParent(transform, false);
+         wing.transform.localPosition = new Vector3(xOffset, 0.2f, -0.25f);
+         wing.transform.localRotation = Quaternion.Euler(0f, xOffset > 0 ? -25f : 25f, zAngle);
+         wing.transform.localScale = new Vector3(0.12f, 0.75f, 0.55f);
+         SetUnlitColor(wing, new Color(1f, 0.92f, 0.65f, 1f));
+      }
+
+      private static void SetUnlitColor(GameObject go, Color color)
+      {
+         var renderer = go.GetComponent<MeshRenderer>();
+         if (renderer == null)
+            return;
+
+         Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+         if (sh == null)
+            sh = Shader.Find("Sprites/Default");
+         var mat = new Material(sh);
+         if (mat.HasProperty("_BaseColor"))
+            mat.SetColor("_BaseColor", color);
+         mat.color = color;
+         renderer.material = mat;
+      }
+   }
+}

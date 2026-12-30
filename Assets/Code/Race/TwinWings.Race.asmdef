@@ -8,7 +8,8 @@
     "TwinWings.Systems",
     "TwinWings.Domains",
     "Zenject",
-    "UniTask"
+    "UniTask",
+    "Character.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
