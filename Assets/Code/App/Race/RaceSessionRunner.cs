@@ -42,6 +42,8 @@ namespace TwinWings.App.Race
       public float postFinishStopSpeed = 0.35f;
       [Tooltip("Максимум времени выбегания, после которого трек закрывается в любом случае.")]
       public float postFinishMaxSeconds = 12f;
+      [Tooltip("Мягкое сопротивление инерционного выбегания (1/с): больше — короче пробег до остановки. 1.5 даёт ~3 с и несколько метров.")]
+      public float postFinishCoastDrag = 1.5f;
 
       [Header("Награда за финиш (колечки)")]
       public int finishBaseReward = 10;
@@ -82,6 +84,7 @@ namespace TwinWings.App.Race
       private LocalPlayerGhostRecorder _recorder;
       private AvatarFacade _playerAvatar;
       private Rigidbody _playerRigidbody;
+      private PlayerPostFinishCoast _postFinishCoast;
       private ControllerFacade _controllerFacade;
       private Vector3 _slotPosition;
       private Quaternion _slotRotation;
@@ -171,6 +174,7 @@ namespace TwinWings.App.Race
          _slotRotation = slot.rotation;
 
          EnsurePlayerAvatar();
+         _postFinishCoast?.RestoreDrive();
          if (_playerAvatar != null)
             PlacePlayerAtStart();
 
@@ -265,6 +269,12 @@ namespace TwinWings.App.Race
          }
       }
 
+      private void FixedUpdate()
+      {
+         if (_postFinishCoast != null && _postFinishCoast.IsCoasting && Scenario != null && Scenario.Phase == RacePhase.Finished)
+            _postFinishCoast.TickFixed(Time.fixedDeltaTime, postFinishCoastDrag);
+      }
+
       private void OnGUI()
       {
          if (showOverlay && Scenario != null)
@@ -310,9 +320,10 @@ namespace TwinWings.App.Race
                _coastElapsed = 0f;
                _stopHoldTimer = 0f;
 
-               // Снимаем управление с Хары: роутер очищается, камера продолжает смотреть за физическим выбеганием.
-               if (_controllerFacade != null)
-                  _controllerFacade.Unpossess();
+               // ВАЖНО: не зовём Unpossess — он обнуляет скорость. Ставим на паузу ввод/контроллер, сохраняя инерцию и камеру на Харе.
+               if (_postFinishCoast == null)
+                  _postFinishCoast = new PlayerPostFinishCoast(_playerRigidbody);
+               _postFinishCoast.BeginCoast();
 
                Debug.Log($"[RaceSession] Финиш по триггеру на {place} месте! Управление снято — тело выбегает по инерции до остановки, запись продолжается.");
             }
@@ -402,6 +413,7 @@ namespace TwinWings.App.Race
          if (_trackView != null)
             _trackView.ClearGenerated();
 
+         _postFinishCoast?.RestoreDrive();
          if (_controllerFacade != null)
             _controllerFacade.ReturnToObserver(true);
 
