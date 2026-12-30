@@ -32,7 +32,8 @@ Transform:
   - {fileID: 6965338906528206772}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!PrefabInstance:
+--- !u!1001 &1146597767349614043
+PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
