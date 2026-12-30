@@ -1,4 +1,6 @@
 using Core.Character.Animation;
+using Core.Character.Controllers;
+using Core.Character.Events;
 using TwinWings.Data;
 using TwinWings.Domains.Ghost;
 using UnityEngine;
@@ -6,13 +8,17 @@ using UnityEngine;
 namespace TwinWings.Race
 {
    // Живой агент фантома на сцене: плеер записи + пружина толкания + сбор колец + визуал с нимбом.
-   public sealed class GhostRunnerActor : MonoBehaviour
+   public sealed class GhostRunnerActor : MonoBehaviour, ISlideKnockdownTarget
    {
       private Rigidbody _body;
       private SphereCollider _collider;
       private AvatarAnimationBridge _animBridge;
       private bool _visualPaused;
       private Vector3 _prevRailPos;
+
+      [Header("Сбивание и толкание")]
+      public float slideKnockdownSeconds = 1.4f;
+      public float slideKnockbackVelocity = 12f;
 
       public ITrackPlaybackPlayer Player { get; private set; }
       public IRailSpringModel Spring { get; private set; }
@@ -34,8 +40,10 @@ namespace TwinWings.Race
          body.interpolation = RigidbodyInterpolation.Interpolate;
 
          var col = go.AddComponent<SphereCollider>();
-         col.isTrigger = true;
-         col.radius = 1.4f;
+         // Не триггер: подкат использует Physics.OverlapSphere с QueryTriggerInteraction.Ignore,
+         // а физический контакт со сферой игрока не даёт проходить сквозь фантома.
+         col.isTrigger = false;
+         col.radius = 1.05f;
 
          RingCollectorBody.Setup(go, racerId, false);
 
@@ -106,6 +114,24 @@ namespace TwinWings.Race
             }
             transform.SetPositionAndRotation(pos, rot);
          }
+      }
+
+      public bool TryTriggerSlideKnockDown(BallCharacterController source)
+      {
+         if (Player == null || Player.IsPaused || Spring == null)
+            return false;
+
+         Vector3 away = transform.position - (source != null ? source.transform.position : transform.position - transform.forward);
+         away.y = 0f;
+         if (away.sqrMagnitude < 0.0001f)
+            away = -transform.forward;
+         away.Normalize();
+
+         Stun(slideKnockdownSeconds);
+         // Импульс сохранится в пружине на время стана и вытолкнет фантома, когда он начнёт вставать.
+         Push(away * slideKnockbackVelocity);
+         Debug.Log($"[SlideHit] Подкат сбил фантома {DisplayName} — стан {slideKnockdownSeconds:F2} с и отброс.");
+         return true;
       }
 
       public void Stun(float seconds) => Player?.AddPauseEffect("stun_" + RacerId, seconds);

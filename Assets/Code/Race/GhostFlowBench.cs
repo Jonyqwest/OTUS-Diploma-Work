@@ -74,6 +74,7 @@ namespace TwinWings.Race
       private LocalPlayerGhostRecorder _playerRecorder;
       private GhostTrackFileStore _fileStore;
       private int _startCounter;
+      private Rigidbody _playerRigidbody;
       private Transform _fallbackPlayerTarget;
 
       private void Start()
@@ -285,6 +286,8 @@ namespace TwinWings.Race
             Debug.Log("[GhostFlowBench] Запись трека Хары начата: 20 Гц + ключи событий. F9 — завершить и сохранить JSON.");
          }
 
+         _playerRigidbody = playerRigidbody;
+
          if (_trackView != null)
             _trackView.Build(_trackInput, playerRigidbody);
 
@@ -488,6 +491,25 @@ namespace TwinWings.Race
                   Vector3 impulse = delta / dist * (22f * strength * dt);
                   _ghosts[i].Push(impulse);
                   _ghosts[j].Push(-impulse);
+               }
+            }
+         }
+
+         // Близкий контакт Хары с фантомом выталкивает фантома в сторону (сфера при этом ещё и физически упирается).
+         if (_playerRigidbody != null)
+         {
+            Vector3 playerPos = _playerRigidbody.position;
+            foreach (GhostRunnerActor ghost in _ghosts)
+            {
+               if (ghost == null) continue;
+               Vector3 away = ghost.transform.position - playerPos;
+               away.y = 0f;
+               float dist = away.magnitude;
+               if (dist < packPushRadius && dist > 0.01f)
+               {
+                  float strength = (packPushRadius - dist) / packPushRadius;
+                  Vector3 impulse = away / dist * (65f * strength * dt);
+                  ghost.Push(impulse);
                }
             }
          }
