@@ -44,7 +44,8 @@ namespace TwinWings.App.Race
       public float postFinishMaxSeconds = 12f;
       [Tooltip("Мягкое сопротивление инерционного выбегания (1/с): больше — короче пробег до остановки. 1.5 даёт ~3 с и несколько метров.")]
       public float postFinishCoastDrag = 1.5f;
-
+      [Tooltip("Радиус проверки сбивания фантомов активным подкатом Хары (от центра сферы).")]
+      public float playerSlideHitRadius = 3.2f;
       [Header("Награда за финиш (колечки)")]
       public int finishBaseReward = 10;
       public int winBonus = 15;
@@ -85,6 +86,7 @@ namespace TwinWings.App.Race
       private AvatarFacade _playerAvatar;
       private Rigidbody _playerRigidbody;
       private PlayerPostFinishCoast _postFinishCoast;
+      private global::Core.Character.Controllers.BallCharacterController _playerBall;
       private ControllerFacade _controllerFacade;
       private Vector3 _slotPosition;
       private Quaternion _slotRotation;
@@ -233,6 +235,7 @@ namespace TwinWings.App.Race
                   ghost.TickActor(dt);
             }
             CheckGhostFinishAssist();
+            CheckPlayerSlideAgainstGhosts();
             _recorder?.Tick(dt);
             DrainTrackSignals();
             return;
@@ -327,6 +330,29 @@ namespace TwinWings.App.Race
 
                Debug.Log($"[RaceSession] Финиш по триггеру на {place} месте! Управление снято — тело выбегает по инерции до остановки, запись продолжается.");
             }
+         }
+      }
+
+      // Прямая проверка подката Хары по фантомам в гонке: не зависит от буфера OverlapSphere на 16 слотов,
+      // от плотности толпы и от разницы высот коллайдеров. Сработало — вызывается ISlideKnockdownTarget призрака.
+      private void CheckPlayerSlideAgainstGhosts()
+      {
+         if (_playerBall == null || !_playerBall.IsSliding)
+            return;
+
+         Vector3 playerCenter = _playerRigidbody != null ? _playerRigidbody.position : _playerBall.transform.position;
+         float radiusSqr = Mathf.Max(0.5f, playerSlideHitRadius);
+         radiusSqr *= radiusSqr;
+
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost == null || ghost.Player == null || ghost.Player.IsPaused)
+               continue;
+
+            Vector3 d = ghost.transform.position - playerCenter;
+            float horizontalSqr = d.x * d.x + d.z * d.z;
+            if (horizontalSqr <= radiusSqr && Mathf.Abs(d.y) <= 2.6f)
+               ghost.TryTriggerSlideKnockDown(_playerBall);
          }
       }
 
@@ -557,6 +583,10 @@ namespace TwinWings.App.Race
 
          _playerRigidbody = ResolveRigidbody(_playerAvatar);
          if (_playerRigidbody != null)
+            _playerBall = _playerRigidbody.GetComponent<global::Core.Character.Controllers.BallCharacterController>();
+         if (_playerBall == null && _playerAvatar != null)
+            _playerBall = _playerAvatar.GetComponentInChildren<global::Core.Character.Controllers.BallCharacterController>();
+         if (_playerRigidbody != null)
             RingCollectorBody.Setup(_playerRigidbody.gameObject, 0, true);
 
          if (_controllerFacade == null)
@@ -671,7 +701,8 @@ namespace TwinWings.App.Race
             int place = RaceRules.ComputePlace(p, opp);
 
             GUI.Label(new Rect(panel.x + 20f, panel.y + 10f, w - 40f, 44f), $"ГОНКА  {Scenario.RaceTime:F1} с   —   Место {place} из {_ghosts.Count + 1}", _headerStyle);
-            GUI.Label(new Rect(panel.x + 20f, panel.y + 62f, w - 40f, 34f), $"Колечки: {_trackRun.CollectedRings}    Чекпоинты: {_trackRun.PassedCount}/{_trackRun.TotalCount}    Баланс: {Wallet.Balance}", _bodyStyle);
+            string slideTag = _playerBall != null && _playerBall.IsSliding ? "   [ПОДКАТ АКТИВЕН]" : "";
+            GUI.Label(new Rect(panel.x + 20f, panel.y + 62f, w - 40f, 34f), $"Колечки: {_trackRun.CollectedRings}    Чекпоинты: {_trackRun.PassedCount}/{_trackRun.TotalCount}    Баланс: {Wallet.Balance}{slideTag}", _bodyStyle);
             GUI.Label(new Rect(panel.x + 20f, panel.y + 98f, w - 40f, 30f), $"{restartKey} — заново     {exitKey} — выход в обзор", _bodyStyle);
          }
          else if (Scenario.Phase == RacePhase.Finished && Scenario.LastResult != null)
