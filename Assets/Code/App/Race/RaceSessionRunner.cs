@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Core.Character.Controllers;
+using Cysharp.Threading.Tasks;
 using TwinWings.Data;
 using TwinWings.Domains.Ghost;
 using TwinWings.Domains.Meta;
+using TwinWings.Contracts;
 using TwinWings.Domains.Track;
 using TwinWings.Modes.Game.Race;
 using TwinWings.Race;
@@ -189,11 +191,7 @@ namespace TwinWings.App.Race
          }
          else
          {
-            _camPlacer?.StopAndRelease();
-            if (_controllerFacade != null && _playerAvatar != null)
-               _controllerFacade.Possess(_playerAvatar);
-            Scenario.BeginCountdown();
-            Debug.Log($"[RaceSession] Гонка подготовлена (без высадки): слот игрока {PlayerSlotIndex}, соперников {_ghosts.Count}. Отсчёт начался.");
+            AttachAndCountdownAsync().Forget();
          }
       }
 
@@ -422,20 +420,49 @@ namespace TwinWings.App.Race
          }
       }
 
+      private async UniTaskVoid EstablishingShotAsync()
+      {
+         if (_definition == null || _definition.spawnSlots == null || _definition.spawnSlots.Count == 0)
+            return;
+
+         Vector3 center = Vector3.zero;
+         int front = Mathf.Min(_definition.slotsPerRow > 0 ? _definition.slotsPerRow : 9, _definition.spawnSlots.Count);
+         for (int i = 0; i < front; i++)
+            center += _definition.spawnSlots[i].position;
+         center /= front;
+
+         Quaternion rot = _definition.spawnSlots[0].rotation;
+         Vector3 targetPos = center + rot * new Vector3(0f, 24f, -48f);
+         Vector3 lookPoint = center + rot * new Vector3(0f, 3f, 2f);
+         Vector3 dir = lookPoint - targetPos;
+         Quaternion targetRot = dir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(dir.normalized, Vector3.up) : rot;
+
+         EffectiveDirector.StopAllMotions();
+         await EffectiveDirector.MoveToAsync(targetPos, targetRot, 2.2f);
+      }
+
+      private async UniTaskVoid AttachAndCountdownAsync()
+      {
+         EffectiveDirector.StopAllMotions();
+
+         if (_controllerFacade != null && _playerAvatar != null)
+            await EffectiveDirector.FollowUnitAsync(_playerAvatar, 1.1f);
+
+         if (_exiting || Scenario == null || Scenario.Phase != RacePhase.Idle)
+            return;
+
+         Scenario.BeginCountdown();
+         Debug.Log($"[RaceSession] Камера долетела и встроена в Хару. Начинается отсчёт. Соперников {_ghosts.Count}, слот {PlayerSlotIndex}.");
+      }
+
       private void StartTeleportShow()
       {
          if (_controllerFacade == null)
             _controllerFacade = FindAnyObjectByType<ControllerFacade>();
 
-         // Плавный установочный кадр на решётку до начала высадки (через цель обзора контроллера или GlobalCameraService).
+         // Плавный кинематографичный подлёт камеры к решётке через единый директор (камера отцепляется от рига на время шота).
          if (frameObserverCameraForShow)
-         {
-            if (_camPlacer == null)
-               _camPlacer = GetComponent<GlobalCameraPrestartPlacer>();
-            if (_camPlacer == null)
-               _camPlacer = gameObject.AddComponent<GlobalCameraPrestartPlacer>();
-            _camPlacer.Play(_definition);
-         }
+            EstablishingShotAsync().Forget();
 
          var targets = new List<(Transform root, Vector3 pos, Quaternion rot)>();
          foreach (GhostRunnerActor ghost in _ghosts)
@@ -456,15 +483,8 @@ namespace TwinWings.App.Race
          if (_exiting || Scenario == null || Scenario.Phase != RacePhase.Idle)
             return;
 
-         // Отпускаем установочную камеру до передачи управления фасаду — только один владелец у камеры.
-         _camPlacer?.StopAndRelease();
-
-         // Все уже стоят на своих слотах — камера бесшовно подлетает и встраивается в Хару, и только теперь отсчёт.
-         if (_controllerFacade != null && _playerAvatar != null)
-            _controllerFacade.Possess(_playerAvatar);
-
-         Scenario.BeginCountdown();
-         Debug.Log($"[RaceSession] Высадка завершена, камера на Харе. Отсчёт старта. Соперников {_ghosts.Count}, слот игрока {PlayerSlotIndex}.");
+         // Камеру передаёт только директор. Отсчёт начнётся ПОСЛЕ того, как камера реально долетит до Хары.
+         AttachAndCountdownAsync().Forget();
       }
 
       private void SpawnGhosts()
@@ -673,7 +693,10 @@ namespace TwinWings.App.Race
 
       private GUIStyle _resultTextStyle;
       private RaceStartSequenceView _startSequence;
-      private GlobalCameraPrestartPlacer _camPlacer;
+      private ICameraDirector _ownedDirector;
+      public ICameraDirector CameraDirector { get; set; }
+
+      private ICameraDirector EffectiveDirector => CameraDirector ?? (_ownedDirector ??= new TwinWings.Bridges.CameraDirector());
 
       private void EnsureStyles()
       {

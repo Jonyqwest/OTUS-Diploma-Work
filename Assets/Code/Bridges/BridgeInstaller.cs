@@ -15,6 +15,9 @@ namespace TwinWings.Bridges
 
       public override void InstallBindings()
       {
+         // Единый инструмент управления вечной камерой — один экземпляр на контейнер.
+         Container.Bind<ICameraDirector>().To<CameraDirector>().AsSingle();
+
          if (_wingsBridge != null)
          {
             Container.Bind<IWingsFlightBridge>().FromInstance(_wingsBridge).AsSingle();
