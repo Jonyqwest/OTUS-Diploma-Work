@@ -26,6 +26,8 @@ namespace TwinWings.App.Race
       public int preferredPlayerSlot = 0;
       public int desiredGhosts = 5;
       public float countdownSeconds = 3f;
+      [Tooltip("Сколько секунд после пересечения финиша дописывать выбегание игрока для трека призрака.")]
+      public float postFinishRecordSeconds = 6f;
 
       [Header("Награда за финиш (колечки)")]
       public int finishBaseReward = 10;
@@ -58,6 +60,8 @@ namespace TwinWings.App.Race
       private bool _running;
       private bool _exiting;
       private bool _slotInitialized;
+      private float _coastRemaining;
+      private bool _lastRunTrackSaved;
       private GUIStyle _bigStyle;
       private GUIStyle _titleStyle;
 
@@ -105,7 +109,10 @@ namespace TwinWings.App.Race
          if (_definition == null || Scenario == null || _exiting)
             return;
 
+         FlushFinishedRecording();
          CleanupRunObjects();
+         _coastRemaining = 0f;
+         _lastRunTrackSaved = false;
          _input.Clear();
          Scenario.ResetToIdle();
          _trackRun.ResetForTrack(_definition);
@@ -172,6 +179,25 @@ namespace TwinWings.App.Race
             return;
          }
 
+         if (Scenario.Phase == RacePhase.Finished)
+         {
+            // После финиша призраки и наша Хара продолжают выбегать и тормозить — хвост пишется в запись.
+            foreach (GhostRunnerActor ghost in _ghosts)
+            {
+               if (ghost != null)
+                  ghost.TickActor(dt);
+            }
+
+            if (_recorder != null && _recorder.IsRecording)
+            {
+               _recorder.Tick(dt);
+               _coastRemaining -= dt;
+               if (_coastRemaining <= 0f)
+                  FlushFinishedRecording();
+            }
+            return;
+         }
+
          if (Scenario.Phase != RacePhase.Running)
             return;
 
@@ -209,23 +235,46 @@ namespace TwinWings.App.Race
          while (_input.TryConsumeCheckpoint(out int order))
             _trackRun.PassCheckpoint(order);
 
-         // Только сигнал от финишного маяка завершает забег и сохраняет запись трека игрока.
-         if (_input.TryConsumeFinish())
+         // Сигнал финиша фиксирует официальное время и место, но НЕ режет запись: дописываем выбегание за аркой.
+         if (_input.TryConsumeFinish() && Scenario.Phase == RacePhase.Running)
          {
-            float playerProgress = TrackRouteProgress.Evaluate(_definition, _playerAvatar != null ? _playerAvatar.transform.position : Vector3.zero);
-            var opponentProgress = new List<float>(_ghosts.Count);
+            float crossTime = _recorder != null ? _recorder.RaceTime : Scenario.RaceTime;
+            int place = 1;
             foreach (GhostRunnerActor ghost in _ghosts)
             {
-               if (ghost != null)
-                  opponentProgress.Add(TrackRouteProgress.Evaluate(_definition, ghost.transform.position));
+               // Место по официальным временам пересечения финиша — без сдвига пружины и точек остановки на линии.
+               if (ghost != null && ghost.Player.HasCrossedFinish && ghost.Player.FinishedRaceTime < crossTime - 0.001f)
+                  place++;
             }
 
-            int place = RaceRules.ComputePlace(playerProgress, opponentProgress);
-            GhostTrackRecord record = _recorder != null && _recorder.CompleteAndSave() != null
-               ? _recorder.LastCompletedRecord
-               : null;
-            Scenario.TryFinishPlayer(place, _ghosts.Count + 1, _trackRun.CollectedRings, record);
+            if (_recorder != null)
+               _recorder.MarkFinishCrossing();
+
+            if (Scenario.TryFinishPlayer(place, _ghosts.Count + 1, _trackRun.CollectedRings, null))
+            {
+               _coastRemaining = Mathf.Max(0.5f, postFinishRecordSeconds);
+               Debug.Log($"[RaceSession] Финиш на {place} месте! Дописываем выбегание за аркой {_coastRemaining:F1} с — трек сохранится автоматически.");
+            }
          }
+      }
+
+      private void FlushFinishedRecording()
+      {
+         if (_recorder == null)
+            return;
+
+         if (_recorder.IsRecording)
+         {
+            string path = _recorder.CompleteAndSave();
+            _lastRunTrackSaved = path != null;
+         }
+         else if (_recorder.LastCompletedRecord != null)
+         {
+            _lastRunTrackSaved = true;
+         }
+
+         if (_lastRunTrackSaved && Scenario != null && Scenario.LastResult != null && _recorder.LastCompletedRecord != null)
+            Scenario.LastResult.PlayerRecord = _recorder.LastCompletedRecord;
       }
 
       private void OnRaceStarted()
@@ -249,7 +298,7 @@ namespace TwinWings.App.Race
 
          Debug.Log($"[RaceSession] ФИНИШ! Место {result.Place} из {result.TotalRacers}, время {result.RaceTime:F2} с, " +
                    $"колечек на трассе {result.TrackRings}, награда +{result.RewardRings} колечек (баланс {Wallet.Balance}). " +
-                   $"Трек {(result.PlayerRecord != null ? "сохранён в базу призраков" : "НЕ сохранён (слишком короткий)")}.");
+                   $"Трек пишется с выбеганием — сохранение в базу через несколько секунд после финиша.");
       }
 
       public void ExitToObserverOrHub()
@@ -258,6 +307,7 @@ namespace TwinWings.App.Race
             return;
 
          _exiting = true;
+         FlushFinishedRecording();
          CleanupRunObjects();
          if (_trackView != null)
             _trackView.ClearGenerated();
@@ -296,7 +346,7 @@ namespace TwinWings.App.Race
                    && record.trackId == _definition.trackId
                    && record.trackVersion == _definition.trackVersion
                    && record.landscapeVersion == _definition.landscapeVersion
-                   && record.duration > 0.5f && record.frames != null && record.frames.Count >= 2)
+                   && record.finishTime > 0f && record.duration > 0.5f && record.frames != null && record.frames.Count >= 2)
                {
                   available.Add(record);
                   hasReal = true;
@@ -467,7 +517,10 @@ namespace TwinWings.App.Race
             GUI.Label(new Rect(panel.x + 16f, panel.y + 10f, w - 32f, 32f), $"ФИНИШ — {r.Place} МЕСТО!", _titleStyle);
             GUI.Label(new Rect(panel.x + 16f, panel.y + 46f, w - 32f, 26f), $"Время: {r.RaceTime:F2} с (участников {r.TotalRacers})", GUI.skin.label);
             GUI.Label(new Rect(panel.x + 16f, panel.y + 72f, w - 32f, 26f), $"Колечки на трассе: {r.TrackRings}   Награда: +{r.RewardRings}   Баланс: {Wallet.Balance}", GUI.skin.label);
-            GUI.Label(new Rect(panel.x + 16f, panel.y + 98f, w - 32f, 24f), r.PlayerRecord != null ? "Запись трека сохранена в базу призраков!" : "Запись не сохранена (слишком короткая).", GUI.skin.label);
+            string recLabel = _lastRunTrackSaved
+               ? "Запись с выбеганием сохранена в базу призраков!"
+               : (_recorder != null && _recorder.IsRecording ? $"Дописываем выбегание... {Mathf.Max(0f, _coastRemaining):F1} с" : "Запись не сохранена.");
+            GUI.Label(new Rect(panel.x + 16f, panel.y + 98f, w - 32f, 24f), recLabel, GUI.skin.label);
 
             if (GUI.Button(new Rect(panel.x + 16f, panel.y + 136f, 190f, 46f), $"Ещё раз ({restartKey})"))
                BeginRace();

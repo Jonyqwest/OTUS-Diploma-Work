@@ -45,6 +45,8 @@ namespace TwinWings.Data
       public int landscapeVersion = 1;
       public int recordedSpawnSlotIndex;
       public float duration;
+      // Официальное время пересечения финиша. duration — конец всей записи (включая выбегание). 0 — совпадает с duration (старые записи).
+      public float finishTime;
       public float sampleInterval = 0.05f;
       public float sampleRateHz = 20f;
       public GhostRacerProfile profile = new GhostRacerProfile();

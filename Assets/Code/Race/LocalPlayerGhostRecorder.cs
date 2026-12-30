@@ -19,6 +19,7 @@ namespace TwinWings.Race
       public int FrameCount => _recorder != null ? _recorder.FrameCount : 0;
       public float RaceTime => _raceTime;
       public GhostTrackRecord LastCompletedRecord { get; private set; }
+      public bool HasMarkedFinish => _recorder != null && _recorder.HasFinishCrossing;
 
       public void Begin(TrackDefinition track, int spawnSlotIndex, GhostRacerProfile profile, Transform target,
          GhostTrackFileStore store = null)
@@ -43,6 +44,12 @@ namespace TwinWings.Race
       }
 
       // Прыжки/взмахи/подкаты живого игрока: ключ позы и событие анимации в одной временной точке.
+      public void MarkFinishCrossing()
+      {
+         if (IsRecording)
+            _recorder.MarkFinishCrossing(_raceTime);
+      }
+
       public void CaptureAnimationEvent(string animId, int actionId = 0)
       {
          if (!IsRecording || _target == null)

@@ -26,7 +26,13 @@ namespace TwinWings.Tests
          Assert.That(rec.trackVersion, Is.EqualTo(2));
          Assert.That(rec.landscapeVersion, Is.EqualTo(3));
          Assert.That(Vector3.Distance(rec.frames[0].position, new Vector3(18f, 300f, -5f)), Is.LessThan(0.001f));
-         Assert.That(rec.frames[rec.frames.Count - 1].time, Is.EqualTo(20f).Within(0.001f));
+         Assert.That(rec.finishTime, Is.EqualTo(20f).Within(0.001f));
+         Assert.That(rec.duration, Is.EqualTo(24f).Within(0.001f));
+         Assert.That(rec.profile.bestTimeOnTrack, Is.EqualTo(20f).Within(0.001f));
+         // Кадр в момент пересечения финиша (t = 20 с при шаге 0.05 с) стоит точно на finishPosition, а хвост выбегает дальше.
+         int crossFrame = Mathf.RoundToInt(20f / rec.sampleInterval);
+         Assert.That(Vector3.Distance(rec.frames[crossFrame].position, track.finishPosition), Is.LessThan(0.5f));
+         Assert.That(Vector3.Distance(rec.frames[rec.frames.Count - 1].position, track.finishPosition), Is.GreaterThan(5f));
          Object.DestroyImmediate(track);
       }
 

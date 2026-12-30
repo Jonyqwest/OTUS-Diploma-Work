@@ -11,6 +11,7 @@ namespace TwinWings.Domains.Ghost
    {
       private const float SampleStepSeconds = 0.05f;
       private const float LaunchAccelerationFraction = 0.15f;
+      private const float PostFinishCoastSeconds = 4f;
 
       public static GhostTrackRecord Create(TrackDefinition track, int slotIndex, float targetDurationSeconds,
          string displayName, int skillRating, string avatarModelId = "angel_default")
@@ -47,14 +48,34 @@ namespace TwinWings.Domains.Ghost
             waypoints.Add(last + forward * 25f);
          }
 
+         float finishTime = Mathf.Max(3f, targetDurationSeconds);
+         Vector3 finishPoint = waypoints[waypoints.Count - 1];
+         Vector3 prevPoint = waypoints.Count > 1 ? waypoints[waypoints.Count - 2] : slot.position;
+         Vector3 tailDir = (finishPoint - prevPoint).sqrMagnitude > 0.0001f
+            ? (finishPoint - prevPoint).normalized
+            : (slot.rotation * Vector3.forward);
+
+         float finishDistance = 0f;
+         for (int i = 1; i < waypoints.Count; i++)
+            finishDistance += Vector3.Distance(waypoints[i - 1], waypoints[i]);
+
+         // Пиковая скорость подобрана так, чтобы интеграл разгона до finishTime давал ровно finishDistance:
+         // бот пересекает физическую точку финиша строго в момент finishTime на полном ходу.
+         float a = LaunchAccelerationFraction;
+         float rampTime = a * finishTime;
+         float vPeak = finishDistance / Mathf.Max(0.1f, finishTime - 0.5f * rampTime);
+
+         // Хвост после финиша: равномерное торможение с vPeak до 0 за PostFinishCoastSeconds секунд.
+         float coastDistance = 0.5f * vPeak * PostFinishCoastSeconds;
+         waypoints.Add(finishPoint + tailDir * Mathf.Max(5f, coastDistance));
+
          var lengths = new float[waypoints.Count];
          lengths[0] = 0f;
          for (int i = 1; i < waypoints.Count; i++)
             lengths[i] = lengths[i - 1] + Vector3.Distance(waypoints[i - 1], waypoints[i]);
 
-         float totalLength = lengths[lengths.Length - 1];
-         float duration = Mathf.Max(3f, targetDurationSeconds);
-         int frameCount = Mathf.Max(2, Mathf.CeilToInt(duration / SampleStepSeconds)) + 1;
+         float totalDuration = finishTime + PostFinishCoastSeconds;
+         int frameCount = Mathf.Max(2, Mathf.CeilToInt(totalDuration / SampleStepSeconds)) + 1;
 
          var record = new GhostTrackRecord
          {
@@ -64,7 +85,8 @@ namespace TwinWings.Domains.Ghost
             trackVersion = track.trackVersion,
             landscapeVersion = track.landscapeVersion,
             recordedSpawnSlotIndex = slotIndex,
-            duration = duration,
+            duration = totalDuration,
+            finishTime = finishTime,
             sampleInterval = SampleStepSeconds,
             sampleRateHz = 1f / SampleStepSeconds,
             profile = new GhostRacerProfile
@@ -73,21 +95,29 @@ namespace TwinWings.Domains.Ghost
                displayName = displayName,
                skillRating = skillRating,
                avatarModelId = avatarModelId,
-               bestTimeOnTrack = duration,
+               bestTimeOnTrack = finishTime,
             }
          };
 
-         float a = LaunchAccelerationFraction;
-         float normalizer = 1f - a * 0.5f;
-
          for (int i = 0; i < frameCount; i++)
          {
-            float t = duration * i / (frameCount - 1);
-            float u = t / duration;
-            // Профиль скорости: плавный разгон первые 15% заезда, затем равномерный полёт.
-            float distanceFraction = u < a ? (u * u / (2f * a)) / normalizer : ((u - a * 0.5f) / normalizer);
-            Vector3 pos = SamplePolyline(waypoints, lengths, totalLength * Mathf.Clamp01(distanceFraction));
-            record.frames.Add(new TrackPoseKey { time = t, position = pos, rotation = Quaternion.identity });
+            float t = totalDuration * i / (frameCount - 1);
+            float distance;
+            if (t <= finishTime)
+            {
+               distance = t < rampTime
+                  ? (0.5f * vPeak / rampTime) * t * t
+                  : vPeak * (t - 0.5f * rampTime);
+               distance = Mathf.Min(finishDistance, distance);
+            }
+            else
+            {
+               float tau = Mathf.Min(PostFinishCoastSeconds, t - finishTime);
+               distance = finishDistance + vPeak * (tau - 0.5f * tau * tau / PostFinishCoastSeconds);
+            }
+
+            Vector3 pos = SamplePolyline(waypoints, lengths, Mathf.Clamp(distance, 0f, lengths[lengths.Length - 1]));
+            record.frames.Add(new TrackPoseKey { time = t, position = pos, rotation = slot.rotation });
          }
 
          for (int i = 0; i < frameCount; i++)
@@ -100,7 +130,8 @@ namespace TwinWings.Domains.Ghost
             else
                dir = record.frames[i + 1].position - record.frames[i - 1].position;
 
-            Quaternion targetRot = dir.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(dir, Vector3.up) : slot.rotation;
+            Quaternion fallback = i > 0 ? record.frames[i - 1].rotation : slot.rotation;
+            Quaternion targetRot = dir.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(dir, Vector3.up) : fallback;
             Quaternion rot = i == 0 ? slot.rotation : Quaternion.Slerp(record.frames[i - 1].rotation, targetRot, 0.35f);
             TrackPoseKey key = record.frames[i];
             key.rotation = rot;

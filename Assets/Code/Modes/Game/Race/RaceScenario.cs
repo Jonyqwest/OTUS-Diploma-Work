@@ -18,7 +18,7 @@ namespace TwinWings.Modes.Game.Race
       public float RaceTime { get; }
       public int TrackRings { get; }
       public int RewardRings { get; }
-      public GhostTrackRecord PlayerRecord { get; }
+      public GhostTrackRecord PlayerRecord { get; set; }
 
       public RaceFinishResult(int place, int totalRacers, float raceTime, int trackRings, int rewardRings, GhostTrackRecord playerRecord)
       {

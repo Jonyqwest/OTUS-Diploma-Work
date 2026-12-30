@@ -15,6 +15,7 @@ namespace TwinWings.Domains.Ghost
       private GhostTrackRecord _record;
       private float _nextSampleTime;
       private float _lastFrameTime = -1f;
+      private float _finishCrossTime = -1f;
 
       public bool IsRecording { get; private set; }
       public int FrameCount => _record != null ? _record.frames.Count : 0;
@@ -45,6 +46,7 @@ namespace TwinWings.Domains.Ghost
          };
          _nextSampleTime = 0f;
          _lastFrameTime = -1f;
+         _finishCrossTime = -1f;
          IsRecording = true;
       }
 
@@ -83,18 +85,29 @@ namespace TwinWings.Domains.Ghost
             WriteFrame(raceTime, position, rotation);
       }
 
-      // Завершает запись настоящим финишем: финальный кадр строго в момент пересечения финиша.
-      public GhostTrackRecord Complete(float finishRaceTime, Vector3 position, Quaternion rotation)
+      // Запоминаем момент пересечения финиша, но продолжаем писать хвост выбегания до конца записи.
+      public void MarkFinishCrossing(float raceTime)
+      {
+         if (IsRecording && _finishCrossTime < 0f && raceTime >= 0f)
+            _finishCrossTime = raceTime;
+      }
+
+      public bool HasFinishCrossing => _finishCrossTime >= 0f;
+
+      // Завершает полную запись (включая выбегание). duration — конец всего трека, finishTime — пересечение финиша.
+      public GhostTrackRecord Complete(float recordEndTime, Vector3 position, Quaternion rotation)
       {
          if (!IsRecording || _record == null)
             return null;
 
-         if (finishRaceTime > _lastFrameTime + 0.0001f)
-            WriteFrame(finishRaceTime, position, rotation);
+         if (recordEndTime > _lastFrameTime + 0.0001f)
+            WriteFrame(recordEndTime, position, rotation);
 
-         _record.duration = Mathf.Max(0f, finishRaceTime);
+         float cross = _finishCrossTime >= 0f ? _finishCrossTime : Mathf.Max(0f, recordEndTime);
+         _record.duration = Mathf.Max(cross, recordEndTime);
+         _record.finishTime = cross;
          if (_record.profile != null)
-            _record.profile.bestTimeOnTrack = _record.duration;
+            _record.profile.bestTimeOnTrack = cross;
 
          IsRecording = false;
          return _record;
@@ -107,6 +120,7 @@ namespace TwinWings.Domains.Ghost
          _record = null;
          _lastFrameTime = -1f;
          _nextSampleTime = 0f;
+         _finishCrossTime = -1f;
       }
 
       private void WriteFrame(float time, Vector3 position, Quaternion rotation)

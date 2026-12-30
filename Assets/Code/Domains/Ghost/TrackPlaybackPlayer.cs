@@ -15,6 +15,8 @@ namespace TwinWings.Domains.Ghost
       float CursorTime { get; }
       float Duration { get; }
       bool IsFinished { get; }
+      bool HasCrossedFinish { get; }
+      float FinishCursorTime { get; }
       bool IsPaused { get; }
       bool IsUnfreezeRamping { get; }
       float FinishedRaceTime { get; }
@@ -50,6 +52,7 @@ namespace TwinWings.Domains.Ghost
       private float _cursor;
       private float _elapsedRaceTime;
       private bool _finished;
+      private bool _crossedFinish;
       private float _finishedRaceTime;
       private bool _wasPaused;
       private float _unfreezeDuration = 1f;
@@ -58,6 +61,8 @@ namespace TwinWings.Domains.Ghost
       public float CursorTime => _cursor;
       public float Duration => _record != null ? _record.duration : 0f;
       public bool IsFinished => _finished;
+      public bool HasCrossedFinish => _crossedFinish;
+      public float FinishCursorTime => _record != null ? (_record.finishTime > 0f ? _record.finishTime : _record.duration) : 0f;
       public bool IsPaused => !_finished && HasActivePause();
 
       public bool IsUnfreezeRamping =>
@@ -141,14 +146,28 @@ namespace TwinWings.Domains.Ghost
          float deltaCursor = unpausedDt * averageRate;
          float nextCursor = prevCursor + deltaCursor;
          float targetDuration = Duration;
+         float finishTarget = FinishCursorTime;
+
+         // Официальный финиш фиксируется ровно на пересечении finishTime, но плеер продолжает
+         // играть хвост записи до duration — фантом выбегает за финиш и тормозит естественно.
+         if (!_crossedFinish && finishTarget > 0f && nextCursor >= finishTarget)
+         {
+            float crossFraction = deltaCursor > 0.000001f ? Mathf.Clamp01((finishTarget - prevCursor) / deltaCursor) : 1f;
+            _crossedFinish = true;
+            _finishedRaceTime = prevElapsed + pausedPart + unpausedDt * crossFraction;
+         }
 
          if (targetDuration > 0f && nextCursor >= targetDuration)
          {
             float fraction = deltaCursor > 0.000001f ? Mathf.Clamp01((targetDuration - prevCursor) / deltaCursor) : 1f;
             _cursor = targetDuration;
             _finished = true;
-            _finishedRaceTime = prevElapsed + pausedPart + unpausedDt * fraction;
-            _elapsedRaceTime = _finishedRaceTime;
+            _elapsedRaceTime = prevElapsed + raceDeltaTime;
+            if (!_crossedFinish)
+            {
+               _crossedFinish = true;
+               _finishedRaceTime = prevElapsed + pausedPart + unpausedDt * fraction;
+            }
          }
          else
          {

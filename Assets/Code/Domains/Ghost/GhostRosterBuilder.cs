@@ -68,7 +68,7 @@ namespace TwinWings.Domains.Ghost
             if (pool.Count == 0)
                continue;
 
-            pool.Sort((a, b) => Mathf_Abs(a.duration - targetDurationSeconds).CompareTo(Mathf_Abs(b.duration - targetDurationSeconds)));
+            pool.Sort((a, b) => Mathf_Abs(GetFinishDuration(a) - targetDurationSeconds).CompareTo(Mathf_Abs(GetFinishDuration(b) - targetDurationSeconds)));
             int topCount = Math.Min(3, pool.Count);
             GhostTrackRecord chosen = pool[rng.Next(topCount)];
             usedRecordIds.Add(chosen.recordId);
@@ -83,6 +83,8 @@ namespace TwinWings.Domains.Ghost
 
          return result;
       }
+
+      private static float GetFinishDuration(GhostTrackRecord r) => r.finishTime > 0f ? r.finishTime : r.duration;
 
       private static float Mathf_Abs(float v) => v < 0f ? -v : v;
 
