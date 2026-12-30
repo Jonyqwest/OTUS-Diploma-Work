@@ -25,6 +25,12 @@ namespace TwinWings.Data
       public Quaternion rotation;
    }
 
+   public static class GhostAnimIds
+   {
+      public const string SlideStart = "SlideStart";
+      public const string SlideEnd = "SlideEnd";
+   }
+
    // Отдельный список событий анимации (JsonUtility не сериализует полиморфный общий список ключей).
    [Serializable]
    public struct GhostAnimEvent

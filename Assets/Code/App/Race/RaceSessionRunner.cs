@@ -47,6 +47,15 @@ namespace TwinWings.App.Race
       public float postFinishCoastDrag = 1.5f;
       [Tooltip("Радиус проверки сбивания фантомов активным подкатом Хары (от центра сферы).")]
       public float playerSlideHitRadius = 3.2f;
+      [Header("Месево: подкаты фантомов")]
+      [Tooltip("Разрешает ботам иногда начинать собственный подкат рядом с Харой. Записанные подкаты работают всегда.")]
+      public bool enableGhostSlideAttacks = true;
+      [Tooltip("Вероятность начала атаки в секунду для одного бота рядом с Харой.")]
+      [Range(0f, 1f)] public float ghostSlideAttackChancePerSecond = 0.035f;
+      public float ghostSlideAttackDuration = 0.8f;
+      public float ghostSlideAttackCooldown = 7f;
+      public float ghostSlideHitRadius = 3f;
+      public float ghostPairSlideHitRadius = 2.4f;
       [Header("Награда за финиш (колечки)")]
       public int finishBaseReward = 10;
       public int winBonus = 15;
@@ -236,7 +245,10 @@ namespace TwinWings.App.Race
                   ghost.TickActor(dt);
             }
             CheckGhostFinishAssist();
+            CheckGhostAttackStarts(dt);
             CheckPlayerSlideAgainstGhosts();
+            CheckGhostSlidePairs();
+            CheckGhostSlidesAgainstPlayer();
             _recorder?.Tick(dt);
             DrainTrackSignals();
             return;
@@ -357,6 +369,78 @@ namespace TwinWings.App.Race
          }
       }
 
+      private void CheckGhostAttackStarts(float dt)
+      {
+         if (!enableGhostSlideAttacks || _playerBall == null || _playerBall.IsSlipping || dt <= 0f)
+            return;
+
+         Vector3 playerCenter = _playerRigidbody != null ? _playerRigidbody.position : _playerBall.transform.position;
+         float probability = 1f - Mathf.Exp(-Mathf.Max(0f, ghostSlideAttackChancePerSecond) * dt);
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost == null || ghost.HasCrossedFinishTrigger || !IsInSlideContact(ghost.transform.position, playerCenter, ghostSlideHitRadius))
+               continue;
+            if (UnityEngine.Random.value > probability)
+               continue;
+
+            ghost.TryStartSlideAttack(ghostSlideAttackDuration, ghostSlideAttackCooldown);
+         }
+      }
+
+      private void CheckGhostSlidePairs()
+      {
+         for (int i = 0; i < _ghosts.Count; i++)
+         {
+            GhostRunnerActor a = _ghosts[i];
+            if (a == null || a.HasCrossedFinishTrigger || a.Player == null || a.Player.IsPaused)
+               continue;
+
+            for (int j = i + 1; j < _ghosts.Count; j++)
+            {
+               GhostRunnerActor b = _ghosts[j];
+               if (b == null || b.HasCrossedFinishTrigger || b.Player == null || b.Player.IsPaused)
+                  continue;
+               if (!a.IsSliding && !b.IsSliding)
+                  continue;
+               if (!IsInSlideContact(a.transform.position, b.transform.position, ghostPairSlideHitRadius))
+                  continue;
+
+               if (SlideMeleeRules.CanHit(a.IsSliding, b.IsSliding))
+                  b.TryTriggerSlideKnockDown(a.transform.position);
+               if (SlideMeleeRules.CanHit(b.IsSliding, a.IsSliding))
+                  a.TryTriggerSlideKnockDown(b.transform.position);
+            }
+         }
+      }
+
+      private void CheckGhostSlidesAgainstPlayer()
+      {
+         if (_playerBall == null || _playerBall.IsSlipping)
+            return;
+
+         Vector3 playerCenter = _playerRigidbody != null ? _playerRigidbody.position : _playerBall.transform.position;
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost == null || !ghost.IsSliding || !ghost.CanContactPlayer || ghost.HasCrossedFinishTrigger)
+               continue;
+            if (!IsInSlideContact(ghost.transform.position, playerCenter, ghostSlideHitRadius))
+               continue;
+            if (!SlideMeleeRules.CanHit(true, _playerBall.IsSliding))
+               continue;
+
+            _playerBall.TriggerSlip();
+            ghost.NotifyPlayerSlideContact(ghostSlideAttackCooldown);
+            Debug.Log($"[SlideHit] Подкат фантома {ghost.DisplayName} сбил Хару. Встречный подкат гасит такой удар.");
+         }
+      }
+
+      private static bool IsInSlideContact(Vector3 a, Vector3 b, float radius)
+      {
+         Vector3 d = a - b;
+         float r = Mathf.Max(0.5f, radius);
+         return d.x * d.x + d.z * d.z <= r * r && Mathf.Abs(d.y) <= 2.6f;
+      }
+
       private void ProcessGhostFinishCrossings()
       {
          while (_input.TryConsumeFinishCrossing(out int racerId))
@@ -414,7 +498,7 @@ namespace TwinWings.App.Race
             _recorder = go.AddComponent<LocalPlayerGhostRecorder>();
             _recorder.Begin(_definition, PlayerSlotIndex,
                new GhostRacerProfile { racerKey = "local-player", displayName = "Hara", avatarModelId = "hara" },
-               _playerAvatar.transform, _fileStore);
+               _playerAvatar.transform, _fileStore, _playerBall);
          }
          Debug.Log("[RaceSession] СТАРТ! Запись трека игрока запущена с нуля.");
       }

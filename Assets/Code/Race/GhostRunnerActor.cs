@@ -10,18 +10,28 @@ namespace TwinWings.Race
    // Живой агент фантома на сцене: плеер записи + пружина толкания + сбор колец + визуал с нимбом.
    public sealed class GhostRunnerActor : MonoBehaviour, ISlideKnockdownTarget
    {
+      private static readonly int SlideStartHash = Animator.StringToHash(GhostAnimIds.SlideStart);
+      private static readonly int SlideEndHash = Animator.StringToHash(GhostAnimIds.SlideEnd);
+
       private Rigidbody _body;
       private SphereCollider _collider;
       private AvatarAnimationBridge _animBridge;
+      private Animator _animator;
       private bool _visualPaused;
+      private bool _visualSliding;
       private Vector3 _prevRailPos;
       private bool _assistToFinish;
       private Vector3 _assistTarget;
       private float _assistCoastSpeed;
+      private float _attackSlideRemaining;
+      private float _attackCooldownRemaining;
+      private float _playerContactCooldownRemaining;
 
       public bool HasCrossedFinishTrigger { get; private set; }
       public float FinishTriggerRaceTime { get; private set; }
       public bool FinishAssistActive => _assistToFinish && !HasCrossedFinishTrigger;
+      public bool IsSliding => Player != null && !Player.IsPaused && (Player.IsSliding || _attackSlideRemaining > 0f);
+      public bool CanContactPlayer => _playerContactCooldownRemaining <= 0f;
       public float finishAssistSpeed = 14f;
 
       [Header("Сбивание и толкание")]
@@ -79,6 +89,9 @@ namespace TwinWings.Race
             return;
 
          float dt = Mathf.Max(0f, raceDeltaTime);
+         _attackCooldownRemaining = Mathf.Max(0f, _attackCooldownRemaining - dt);
+         _playerContactCooldownRemaining = Mathf.Max(0f, _playerContactCooldownRemaining - dt);
+         _attackSlideRemaining = Mathf.Max(0f, _attackSlideRemaining - dt);
          Player.Tick(dt);
 
          // Как у NPC-прототипа с UncontrolledWanderTest: на подсечке тело стоит (velocity 0),
@@ -87,17 +100,22 @@ namespace TwinWings.Race
          if (pausedNow && !_visualPaused)
          {
             _visualPaused = true;
+            SetSlideVisual(false);
             _animBridge?.PlaySlipFall();
          }
          else if (!pausedNow && _visualPaused)
          {
             _visualPaused = false;
+            SetSlideVisual(IsSliding);
+            // Подъём имеет приоритет над возобновившимся окном подката и не даёт резко переключить позу.
             _animBridge?.PlaySlipRecovery();
          }
 
          // Стан/фриз/падение: фантом стоит на месте и НЕ подтягивается пружиной к линии!
          if (pausedNow)
             return;
+
+         SetSlideVisual(IsSliding);
 
          if (_assistToFinish)
          {
@@ -196,12 +214,56 @@ namespace TwinWings.Race
          transform.SetPositionAndRotation(pos, rot);
       }
 
-      public bool TryTriggerSlideKnockDown(BallCharacterController source)
+      public bool TryStartSlideAttack(float duration, float cooldown)
       {
-         if (Player == null || Player.IsPaused || Spring == null)
+         if (Player == null || Player.IsPaused || Player.IsFinished || HasCrossedFinishTrigger ||
+             IsSliding || _attackCooldownRemaining > 0f)
             return false;
 
-         Vector3 away = transform.position - (source != null ? source.transform.position : transform.position - transform.forward);
+         _attackSlideRemaining = Mathf.Max(0.1f, duration);
+         _attackCooldownRemaining = Mathf.Max(_attackSlideRemaining, cooldown);
+         return true;
+      }
+
+      public void NotifyPlayerSlideContact(float cooldown)
+      {
+         _playerContactCooldownRemaining = Mathf.Max(0f, cooldown);
+      }
+
+      private void SetSlideVisual(bool active)
+      {
+         if (_visualSliding == active)
+            return;
+
+         _visualSliding = active;
+         if (_animator == null)
+            return;
+
+         if (active)
+         {
+            _animator.ResetTrigger(SlideEndHash);
+            _animator.SetTrigger(SlideStartHash);
+         }
+         else
+         {
+            _animator.ResetTrigger(SlideStartHash);
+            _animator.SetTrigger(SlideEndHash);
+         }
+      }
+
+      public bool TryTriggerSlideKnockDown(BallCharacterController source) =>
+         TryTriggerSlideKnockDown(source != null ? source.transform.position : transform.position - transform.forward);
+
+      public bool TryTriggerSlideKnockDown(Vector3 sourcePosition)
+      {
+         if (Player == null || Player.IsPaused || Spring == null || HasCrossedFinishTrigger)
+            return false;
+
+         // Встречные подкаты гасят друг друга: ни один участник не падает.
+         if (IsSliding)
+            return false;
+
+         Vector3 away = transform.position - sourcePosition;
          away.y = 0f;
          if (away.sqrMagnitude < 0.0001f)
             away = -transform.forward;
@@ -214,7 +276,11 @@ namespace TwinWings.Race
          return true;
       }
 
-      public void Stun(float seconds) => Player?.AddPauseEffect("stun_" + RacerId, seconds);
+      public void Stun(float seconds)
+      {
+         _attackSlideRemaining = 0f;
+         Player?.AddPauseEffect("stun_" + RacerId, seconds);
+      }
 
       public void ClearStun() => Player?.RemoveEffect("stun_" + RacerId);
 
@@ -262,6 +328,7 @@ namespace TwinWings.Race
             Animator animator = model.GetComponentInChildren<Animator>();
             if (animator != null)
             {
+               _animator = animator;
                // Мост в режиме NPC сам считает скорость по перемещению модели: стойка/ходьба/бег без ключей.
                _animBridge = gameObject.AddComponent<AvatarAnimationBridge>();
                _animBridge.AutoDetectJumpLand = false;

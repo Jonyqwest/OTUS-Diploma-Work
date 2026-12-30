@@ -19,6 +19,7 @@ namespace TwinWings.Domains.Ghost
       float FinishCursorTime { get; }
       bool IsPaused { get; }
       bool IsUnfreezeRamping { get; }
+      bool IsSliding { get; }
       float FinishedRaceTime { get; }
       float ElapsedRaceTime { get; }
       float EffectivePlaybackRate { get; }
@@ -57,6 +58,8 @@ namespace TwinWings.Domains.Ghost
       private bool _wasPaused;
       private float _unfreezeDuration = 1f;
       private float _unfreezeElapsed;
+      private int _slideEventIndex;
+      private bool _slideActive;
 
       public float CursorTime => _cursor;
       public float Duration => _record != null ? _record.duration : 0f;
@@ -64,6 +67,7 @@ namespace TwinWings.Domains.Ghost
       public bool HasCrossedFinish => _crossedFinish;
       public float FinishCursorTime => _record != null ? (_record.finishTime > 0f ? _record.finishTime : _record.duration) : 0f;
       public bool IsPaused => !_finished && HasActivePause();
+      public bool IsSliding => !_finished && _slideActive;
 
       public bool IsUnfreezeRamping =>
          !_finished && !HasActivePause() && _unfreezeDuration > 0f && _unfreezeElapsed < _unfreezeDuration;
@@ -84,6 +88,7 @@ namespace TwinWings.Domains.Ghost
          _record = record;
          // Свежий плеер играет сразу (без разгона); разгон включается только после пережитой паузы.
          _unfreezeElapsed = _unfreezeDuration;
+         AdvanceSlideEvents();
       }
 
       public void Tick(float raceDeltaTime)
@@ -174,6 +179,8 @@ namespace TwinWings.Domains.Ghost
             _cursor = nextCursor;
             _elapsedRaceTime += raceDeltaTime;
          }
+
+         AdvanceSlideEvents();
       }
 
       public bool SamplePose(out Vector3 position, out Quaternion rotation)
@@ -202,6 +209,23 @@ namespace TwinWings.Domains.Ghost
          position = Vector3.Lerp(a.position, b.position, u);
          rotation = Quaternion.Slerp(a.rotation, b.rotation, u);
          return true;
+      }
+
+      private void AdvanceSlideEvents()
+      {
+         if (_record == null || _record.animEvents == null)
+            return;
+
+         List<GhostAnimEvent> events = _record.animEvents;
+         while (_slideEventIndex < events.Count && events[_slideEventIndex].time <= _cursor + 0.000001f)
+         {
+            string animId = events[_slideEventIndex].animId;
+            if (animId == GhostAnimIds.SlideStart)
+               _slideActive = true;
+            else if (animId == GhostAnimIds.SlideEnd)
+               _slideActive = false;
+            _slideEventIndex++;
+         }
       }
 
       private static int FindSegment(List<TrackPoseKey> frames, float t)
