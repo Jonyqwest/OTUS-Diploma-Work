@@ -12,7 +12,7 @@ namespace TwinWings.Tests.EditMode
       [Test]
       public void GridBuildsFromCenterAlternatingLeftRightAndCheckerRows()
       {
-         List<TrackSpawnSlot> slots = StartGridRules.GenerateSlots(Vector3.zero, Quaternion.identity, 21, 10, 2f, 6f);
+         List<TrackSpawnSlot> slots = StartGridRules.GenerateSlots(Vector3.zero, Quaternion.identity, 21, 9, 2f, 6f);
          Assert.That(slots.Count, Is.EqualTo(21));
          Assert.That(slots[0].position.x, Is.EqualTo(0f).Within(0.001f));
          Assert.That(slots[1].position.x, Is.EqualTo(-2f).Within(0.001f));
@@ -21,12 +21,14 @@ namespace TwinWings.Tests.EditMode
          Assert.That(slots[4].position.x, Is.EqualTo(4f).Within(0.001f));
          Assert.That(slots[0].position.z, Is.EqualTo(0f).Within(0.001f));
 
-         // Первый слот второго ряда (index 10): ряд назад на 6 м и шахматный сдвиг на полшага (+1 м).
-         Assert.That(slots[10].position.z, Is.EqualTo(-6f).Within(0.001f));
-         Assert.That(slots[10].position.x, Is.EqualTo(1f).Within(0.001f));
-         // Третий ряд (index 20) снова без сдвига — настоящий шахматный порядок.
-         Assert.That(slots[20].position.z, Is.EqualTo(-12f).Within(0.001f));
-         Assert.That(slots[20].position.x, Is.EqualTo(0f).Within(0.001f));
+         Assert.That(slots[7].position.x, Is.EqualTo(-8f).Within(0.001f));
+         Assert.That(slots[8].position.x, Is.EqualTo(8f).Within(0.001f));
+         // Первый слот второго ряда (index 9 при ширине ряда 9): ряд назад на 6 м и шахматный сдвиг на полшага (+1 м).
+         Assert.That(slots[9].position.z, Is.EqualTo(-6f).Within(0.001f));
+         Assert.That(slots[9].position.x, Is.EqualTo(1f).Within(0.001f));
+         // Третий ряд (index 18) снова без сдвига — настоящий шахматный порядок.
+         Assert.That(slots[18].position.z, Is.EqualTo(-12f).Within(0.001f));
+         Assert.That(slots[18].position.x, Is.EqualTo(0f).Within(0.001f));
       }
 
       [Test]

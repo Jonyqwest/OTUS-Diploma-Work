@@ -36,10 +36,15 @@ namespace TwinWings.Editor
             return;
          }
 
-         root.trackVersion++;
+         int current = root.trackVersion;
+         if (root.Definition != null)
+            current = Mathf.Max(current, root.Definition.trackVersion);
+
+         int nextVersion = current + 1;
+         root.trackVersion = nextVersion;
          if (root.Definition != null)
          {
-            root.Definition.trackVersion = root.trackVersion;
+            root.Definition.trackVersion = nextVersion;
             root.Definition.landscapeVersion = root.landscapeVersion;
             EditorUtility.SetDirty(root.Definition);
          }

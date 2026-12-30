@@ -10,7 +10,7 @@ namespace TwinWings.Domains.Ghost
    // и физически получится только центр + ±шаг.
    public static class StartGridRules
    {
-      public const int DefaultSlotsPerRow = 10;
+      public const int DefaultSlotsPerRow = 9;
       public const float DefaultColumnStep = 2f;
       public const float DefaultRowSpacing = 6f;
       public const int DefaultMaxGridSlots = 21;

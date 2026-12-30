@@ -32,7 +32,7 @@ namespace TwinWings.Data
       public string sceneName = "Race_ParadiseTutorial";
 
       [Header("Стартовая решётка от центра")]
-      public int slotsPerRow = 10;
+      public int slotsPerRow = 9;
       public float columnSpacing = 2f;
       public float rowSpacing = 6f;
       public int maxGridSlots = 21;
