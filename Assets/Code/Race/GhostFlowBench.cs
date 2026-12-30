@@ -281,7 +281,7 @@ namespace TwinWings.Race
             _playerRecorder = recorderGo.AddComponent<LocalPlayerGhostRecorder>();
             _playerRecorder.Begin(_definition, playerSlotIndex,
                new GhostRacerProfile { racerKey = "local-player", displayName = "Hara", avatarModelId = "hara" },
-               playerRigidbody.transform);
+               playerAvatar.transform);
             Debug.Log("[GhostFlowBench] Запись трека Хары начата: 20 Гц + ключи событий. F9 — завершить и сохранить JSON.");
          }
 

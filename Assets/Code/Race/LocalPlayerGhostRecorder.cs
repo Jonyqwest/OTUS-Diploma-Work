@@ -46,7 +46,7 @@ namespace TwinWings.Race
          if (!IsRecording || _target == null)
             return;
 
-         _recorder.CaptureAnimationEvent(_raceTime, animId, _target.position, _target.rotation, actionId);
+         _recorder.CaptureAnimationEvent(_raceTime, animId, _target.position, FlatRotation(_target.rotation), actionId);
       }
 
       public string CompleteAndSave()
@@ -54,7 +54,7 @@ namespace TwinWings.Race
          if (!IsRecording || _target == null)
             return null;
 
-         GhostTrackRecord record = _recorder.Complete(_raceTime, _target.position, _target.rotation);
+         GhostTrackRecord record = _recorder.Complete(_raceTime, _target.position, FlatRotation(_target.rotation));
          if (record == null || record.frames.Count < 2 || record.duration <= 0.1f)
          {
             Debug.LogWarning("[LocalPlayerGhostRecorder] Слишком короткий забег не сохраняем как фантома.");
@@ -98,10 +98,13 @@ namespace TwinWings.Race
             CaptureAnimationEvent(type.ToString());
       }
 
+      private static Quaternion FlatRotation(Quaternion rotation) =>
+         Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
+
       private void CaptureNow()
       {
          if (_target != null)
-            _recorder.Capture(_raceTime, _target.position, _target.rotation);
+            _recorder.Capture(_raceTime, _target.position, FlatRotation(_target.rotation));
       }
    }
 }

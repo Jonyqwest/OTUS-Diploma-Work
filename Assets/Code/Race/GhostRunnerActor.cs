@@ -10,6 +10,9 @@ namespace TwinWings.Race
    {
       private Rigidbody _body;
       private SphereCollider _collider;
+      private AvatarAnimationBridge _animBridge;
+      private bool _visualPaused;
+      private Vector3 _prevRailPos;
 
       public ITrackPlaybackPlayer Player { get; private set; }
       public IRailSpringModel Spring { get; private set; }
@@ -62,18 +65,39 @@ namespace TwinWings.Race
          float dt = Mathf.Max(0f, raceDeltaTime);
          Player.Tick(dt);
 
+         // Как у NPC-прототипа с UncontrolledWanderTest: на подсечке тело стоит (velocity 0),
+         // а мост проигрывает SlipFall, затем SlipRecovery — без поворота от кувыркающейся сферы.
+         bool pausedNow = Player.IsPaused;
+         if (pausedNow && !_visualPaused)
+         {
+            _visualPaused = true;
+            _animBridge?.PlaySlipFall();
+         }
+         else if (!pausedNow && _visualPaused)
+         {
+            _visualPaused = false;
+            _animBridge?.PlaySlipRecovery();
+         }
+
          // Стан/фриз/падение: фантом стоит на месте и НЕ подтягивается пружиной к линии!
-         // Пружина включается только когда пауза снята (игрок снова побежал).
-         if (Player.IsPaused)
+         if (pausedNow)
             return;
 
-         if (Player.SamplePose(out Vector3 railPos, out Quaternion railRot))
+         if (Player.SamplePose(out Vector3 railPos, out Quaternion _))
          {
             Spring.Tick(dt);
             Vector3 pos = Spring.ComposePosition(railPos);
-            Vector3 localOffsetVelocity = Quaternion.Inverse(railRot) * Spring.OffsetVelocity;
-            float roll = Mathf.Clamp(-localOffsetVelocity.x * 1.2f, -28f, 28f);
-            Quaternion rot = railRot * Quaternion.Euler(0f, 0f, roll);
+
+            // Поворот вычисляется из горизонтального движения рельса (как у NPC), а не из углов записанного драйвера.
+            Vector3 flatDelta = new Vector3(railPos.x - _prevRailPos.x, 0f, railPos.z - _prevRailPos.z);
+            _prevRailPos = railPos;
+
+            Quaternion rot = transform.rotation;
+            if (flatDelta.sqrMagnitude > 0.00001f)
+            {
+               Quaternion targetRot = Quaternion.LookRotation(flatDelta.normalized, Vector3.up);
+               rot = Quaternion.Slerp(transform.rotation, targetRot, Mathf.Clamp01(10f * dt));
+            }
 
             if (_body != null)
             {
@@ -130,9 +154,9 @@ namespace TwinWings.Race
             if (animator != null)
             {
                // Мост в режиме NPC сам считает скорость по перемещению модели: стойка/ходьба/бег без ключей.
-               var bridge = gameObject.AddComponent<AvatarAnimationBridge>();
-               bridge.AutoDetectJumpLand = false;
-               bridge.SetAnimator(animator);
+               _animBridge = gameObject.AddComponent<AvatarAnimationBridge>();
+               _animBridge.AutoDetectJumpLand = false;
+               _animBridge.SetAnimator(animator);
             }
          }
          else
