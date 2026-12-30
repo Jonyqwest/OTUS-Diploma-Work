@@ -8,6 +8,13 @@ using UnityEngine;
 
 namespace TwinWings.Race
 {
+   public enum PlayerSlotSelectionMode
+   {
+      Fixed = 0,
+      RoundRobin = 1,
+      Random = 2,
+   }
+
    // Тестовый полигон «потока призраков» (самодостаточный для проверки без запуска всей машины состояний):
    // строит трассы из TrackDefinition, спавнит призраков слот-в-слот, гоняет их плееры/пружины и показывает имена, статус и таблицу колец.
    // В боевом режиме ставится autoStart = false, а игроками управляет игровой сценарий через те же публичные методы Stun/Slow/Push.
@@ -20,6 +27,8 @@ namespace TwinWings.Race
       public bool autoStart = true;
       public int desiredGhosts = 5;
       public int playerSlotIndex = 0;
+      [Tooltip("Fixed — всегда слот playerSlotIndex; RoundRobin — каждый новый заезд (R) следующий слот для набора базы; Random — случайный слот.")]
+      public PlayerSlotSelectionMode playerSlotMode = PlayerSlotSelectionMode.RoundRobin;
       public int randomSeed = -1;
 
       [Header("Отладка и толкания")]
@@ -64,6 +73,7 @@ namespace TwinWings.Race
       private Camera _debugCamera;
       private LocalPlayerGhostRecorder _playerRecorder;
       private GhostTrackFileStore _fileStore;
+      private int _startCounter;
       private Transform _fallbackPlayerTarget;
 
       private void Start()
@@ -145,6 +155,29 @@ namespace TwinWings.Race
             return;
          }
 
+         if (_definition.spawnSlots != null && _definition.spawnSlots.Count > 0)
+         {
+            if (_startCounter > 0 && playerSlotMode == PlayerSlotSelectionMode.RoundRobin)
+            {
+               int currentListIndex = 0;
+               for (int i = 0; i < _definition.spawnSlots.Count; i++)
+               {
+                  if (_definition.spawnSlots[i].slotIndex == playerSlotIndex)
+                  {
+                     currentListIndex = i;
+                     break;
+                  }
+               }
+               playerSlotIndex = _definition.spawnSlots[(currentListIndex + 1) % _definition.spawnSlots.Count].slotIndex;
+            }
+            else if (_startCounter > 0 && playerSlotMode == PlayerSlotSelectionMode.Random)
+            {
+               playerSlotIndex = _definition.spawnSlots[UnityEngine.Random.Range(0, _definition.spawnSlots.Count)].slotIndex;
+            }
+            _startCounter++;
+            Debug.Log($"[GhostFlowBench] Стартовый слот игрока на этот заезд: {playerSlotIndex} (режим {playerSlotMode}).");
+         }
+
          if (_trackView == null)
             _trackView = FindAnyObjectByType<RaceTrackRuntimeView>();
          if (_trackView != null)
@@ -216,6 +249,22 @@ namespace TwinWings.Race
             playerRigidbody = ResolveRigidbody(playerAvatar);
             if (playerRigidbody != null)
                RingCollectorBody.Setup(playerRigidbody.gameObject, 0, true);
+         }
+
+         if (playerAvatar != null && playerRigidbody != null)
+         {
+            foreach (TrackSpawnSlot slot in _definition.spawnSlots)
+            {
+               if (slot.slotIndex != playerSlotIndex)
+                  continue;
+               playerAvatar.transform.SetPositionAndRotation(slot.position, slot.rotation);
+               playerRigidbody.position = slot.position;
+               playerRigidbody.rotation = slot.rotation;
+               playerRigidbody.linearVelocity = Vector3.zero;
+               playerRigidbody.angularVelocity = Vector3.zero;
+               break;
+            }
+            Physics.SyncTransforms();
          }
 
          if (_playerRecorder != null)
