@@ -1,3 +1,4 @@
+using Core.Character.Animation;
 using TwinWings.Data;
 using TwinWings.Domains.Ghost;
 using UnityEngine;
@@ -113,23 +114,46 @@ namespace TwinWings.Race
 
       private void BuildVisual()
       {
-         // Капсула-тело призрака (её встроенный CapsuleCollider удаляем — физику делает только триггер на корне).
-         GameObject bodyGo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-         bodyGo.name = "VisualBody";
-         Destroy(bodyGo.GetComponent<Collider>());
-         bodyGo.transform.SetParent(transform, false);
-         bodyGo.transform.localPosition = Vector3.zero;
-         bodyGo.transform.localScale = new Vector3(0.85f, 1.35f, 0.85f);
-         SetUnlitColor(bodyGo, new Color(0.55f, 0.9f, 1f, 1f));
+         GameObject visualPrefab = Resources.Load<GameObject>("Prefabs/Ghosts/GhostAngelVisual");
+         bool modelLoaded = visualPrefab != null;
 
-         // Два крыла-пластины для узнаваемого силуэта ангела.
-         CreateWing(-0.65f, 22f);
-         CreateWing(0.65f, -22f);
+         if (modelLoaded)
+         {
+            // Только чистый визуальный префаб: без AvatarFacade, физического драйвера и лишних коллайдеров.
+            GameObject model = Instantiate(visualPrefab, transform, false);
+            model.name = "AngelVisual";
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            model.transform.localScale = Vector3.one;
 
-         // Золотой нимб над головой через LineRenderer (без лишних ассетов).
+            Animator animator = model.GetComponentInChildren<Animator>();
+            if (animator != null)
+            {
+               // Мост в режиме NPC сам считает скорость по перемещению модели: стойка/ходьба/бег без ключей.
+               var bridge = gameObject.AddComponent<AvatarAnimationBridge>();
+               bridge.AutoDetectJumpLand = false;
+               bridge.SetAnimator(animator);
+            }
+         }
+         else
+         {
+            // Запасной простой силуэт, если префаб модели не найден в Resources.
+            GameObject bodyGo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            bodyGo.name = "VisualBody";
+            Destroy(bodyGo.GetComponent<Collider>());
+            bodyGo.transform.SetParent(transform, false);
+            bodyGo.transform.localPosition = Vector3.zero;
+            bodyGo.transform.localScale = new Vector3(0.85f, 1.35f, 0.85f);
+            SetUnlitColor(bodyGo, new Color(0.55f, 0.9f, 1f, 1f));
+            CreateWing(-0.65f, 22f);
+            CreateWing(0.65f, -22f);
+            Debug.LogWarning("[GhostRunnerActor] GhostAngelVisual.prefab не найден — использован запасной капсульный визуал.");
+         }
+
+         // Золотой нимб над головой ангела (сохраняем наш фирменный маркер призрака).
          var haloGo = new GameObject("Halo");
          haloGo.transform.SetParent(transform, false);
-         haloGo.transform.localPosition = new Vector3(0f, 1.85f, 0f);
+         haloGo.transform.localPosition = new Vector3(0f, modelLoaded ? 1.35f : 1.85f, 0f);
          var line = haloGo.AddComponent<LineRenderer>();
          line.useWorldSpace = false;
          line.loop = true;
