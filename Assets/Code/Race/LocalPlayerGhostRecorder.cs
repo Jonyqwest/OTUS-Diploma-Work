@@ -30,7 +30,7 @@ namespace TwinWings.Race
          GhostTrackFileStore store = null, BallCharacterController slideSource = null,
          Vector3? spawnOriginPosition = null, Quaternion? spawnOriginRotation = null)
       {
-         _target = target;
+         _target = ResolveAnimationRoot(target);
          _slideSource = slideSource;
          _slideActive = false;
          _recordingOriginPosition = spawnOriginPosition ?? (target != null ? target.position : Vector3.zero);
@@ -41,6 +41,7 @@ namespace TwinWings.Race
          LastCompletedRecord = null;
          _recorder = new GhostTrackRecorder();
          _recorder.Begin(track, spawnSlotIndex, profile, GhostCoordinateSpace.SpawnLocal, positionRelativeToSlot: true);
+         _recorder.Recording.positionUsesAnimationRoot = true;
          _raceTime = 0f;
          SubscribeBridge(target != null ? target.GetComponentInParent<AvatarAnimationBridge>() : null);
          CaptureNow();
@@ -150,6 +151,14 @@ namespace TwinWings.Race
 
       private static Quaternion FlatRotation(Quaternion rotation) =>
          Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
+
+      private static Transform ResolveAnimationRoot(Transform fallback)
+      {
+         if (fallback == null)
+            return null;
+         Animator animator = fallback.GetComponentInChildren<Animator>();
+         return animator != null ? animator.transform : fallback;
+      }
 
       private void CaptureNow()
       {

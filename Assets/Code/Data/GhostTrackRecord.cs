@@ -56,6 +56,8 @@ namespace TwinWings.Data
       public GhostCoordinateSpace coordinateSpace = GhostCoordinateSpace.World;
       // true: позиции записаны относительно мирового якоря слота (а не текущего центра аватара).
       public bool positionRelativeToSlot;
+      // true: position кадра — мировая позиция Transform компонента Animator модели, а не внешнего AvatarFacade.
+      public bool positionUsesAnimationRoot;
       public string recordId;
       public string trackId;
       public int trackVersion = 1;

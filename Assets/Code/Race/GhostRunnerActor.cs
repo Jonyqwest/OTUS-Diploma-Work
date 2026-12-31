@@ -28,8 +28,7 @@ namespace TwinWings.Race
       private float _playerContactCooldownRemaining;
       private Vector3 _playbackOriginPosition;
       private Quaternion _playbackOriginRotation = Quaternion.identity;
-      private bool _needsLegacySlotOriginCompensation;
-      private float _legacyOriginVerticalOffset;
+      private float _animatorLiftFromVisualContainer;
 
       public bool HasCrossedFinishTrigger { get; private set; }
       public float FinishTriggerRaceTime { get; private set; }
@@ -67,6 +66,7 @@ namespace TwinWings.Race
          // а физический контакт со сферой игрока не даёт проходить сквозь фантома.
          col.isTrigger = false;
          col.radius = 1.05f;
+         col.center = new Vector3(0f, 1f, 0f);
 
          RingCollectorBody.Setup(go, racerId, false);
 
@@ -87,10 +87,6 @@ namespace TwinWings.Race
          Spring = new RailSpringModel(k, c, maxOffset, maxPushVel);
          _playbackOriginPosition = position;
          _playbackOriginRotation = rotation;
-         _needsLegacySlotOriginCompensation = Record != null &&
-            Record.coordinateSpace == GhostCoordinateSpace.SpawnLocal &&
-            !Record.positionRelativeToSlot &&
-            Record.profile != null && Record.profile.racerKey == "local-player";
          _prevRailPos = position;
          transform.SetPositionAndRotation(position, rotation);
       }
@@ -142,10 +138,16 @@ namespace TwinWings.Race
 
          if (Player.SamplePose(out Vector3 recordedPosition, out Quaternion recordedRotation))
          {
+            // Промежуточные треки хранили корень аватара; пересчитываем их в якорь Animator до проигрывания.
+            if (Record.coordinateSpace == GhostCoordinateSpace.SpawnLocal &&
+                Record.positionRelativeToSlot && !Record.positionUsesAnimationRoot &&
+                Record.profile != null && Record.profile.racerKey == "local-player")
+            {
+               recordedPosition -= Vector3.up * _animatorLiftFromVisualContainer;
+            }
+
             GhostTrackPoseMath.ToWorld(Record.coordinateSpace, recordedPosition, recordedRotation,
                _playbackOriginPosition, _playbackOriginRotation, out Vector3 railPos, out Quaternion _);
-            if (_needsLegacySlotOriginCompensation)
-               railPos += _playbackOriginRotation * (Vector3.up * _legacyOriginVerticalOffset);
             Spring.Tick(dt);
             Vector3 pos = Spring.ComposePosition(railPos);
 
@@ -356,24 +358,16 @@ namespace TwinWings.Race
       {
          GameObject visualPrefab = Resources.Load<GameObject>("Prefabs/Ghosts/GhostAngelVisual");
          bool modelLoaded = visualPrefab != null;
+         GameObject model = null;
 
          if (modelLoaded)
          {
             // Только чистый визуальный префаб: без AvatarFacade, физического драйвера и лишних коллайдеров.
-            GameObject model = Instantiate(visualPrefab, transform, false);
+            model = Instantiate(visualPrefab, transform, false);
             model.name = "AngelVisual";
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;
             model.transform.localScale = Vector3.one;
-
-            if (_needsLegacySlotOriginCompensation)
-            {
-               Transform innerAvatar = model.transform.Find("AnghellHara");
-               float innerOffsetY = innerAvatar != null ? innerAvatar.localPosition.y : -1.1f;
-               _legacyOriginVerticalOffset = Mathf.Max(0f, -innerOffsetY);
-               // Для кадров до первого Tick тоже сразу показываем правильную высоту.
-               transform.position += _playbackOriginRotation * (Vector3.up * _legacyOriginVerticalOffset);
-            }
 
             foreach (AvatarAnimationBridge nestedBridge in model.GetComponentsInChildren<AvatarAnimationBridge>(true))
                nestedBridge.enabled = false;
@@ -386,6 +380,7 @@ namespace TwinWings.Race
                _animBridge = gameObject.AddComponent<AvatarAnimationBridge>();
                _animBridge.AutoDetectJumpLand = false;
                _animBridge.SetAnimator(animator);
+               AlignAnimatorToActorRoot(model);
             }
          }
          else
@@ -395,7 +390,7 @@ namespace TwinWings.Race
             bodyGo.name = "VisualBody";
             Destroy(bodyGo.GetComponent<Collider>());
             bodyGo.transform.SetParent(transform, false);
-            bodyGo.transform.localPosition = Vector3.zero;
+            bodyGo.transform.localPosition = new Vector3(0f, 1.35f, 0f);
             bodyGo.transform.localScale = new Vector3(0.85f, 1.35f, 0.85f);
             SetUnlitColor(bodyGo, new Color(0.55f, 0.9f, 1f, 1f));
             CreateWing(-0.65f, 22f);
@@ -406,7 +401,7 @@ namespace TwinWings.Race
          // Золотой нимб над головой ангела (сохраняем наш фирменный маркер призрака).
          var haloGo = new GameObject("Halo");
          haloGo.transform.SetParent(transform, false);
-         haloGo.transform.localPosition = new Vector3(0f, modelLoaded ? 1.35f : 1.85f, 0f);
+         haloGo.transform.localPosition = new Vector3(0f, modelLoaded ? ComputeHaloHeight(model) : 1.85f, 0f);
          var line = haloGo.AddComponent<LineRenderer>();
          line.useWorldSpace = false;
          line.loop = true;
@@ -422,6 +417,29 @@ namespace TwinWings.Race
             float a = i * Mathf.PI * 2f / 24f;
             line.SetPosition(i, new Vector3(Mathf.Cos(a) * 0.55f, 0f, Mathf.Sin(a) * 0.55f));
          }
+      }
+
+      // В позиции записи и на фантоме используется один и тот же смысловой узел — Transform компонента Animator.
+      // Сдвигаем внешний контейнер модели так, чтобы именно этот узел совпадал с рельсовой позицией актора.
+      private void AlignAnimatorToActorRoot(GameObject model)
+      {
+         if (_animator == null || model == null)
+            return;
+         Vector3 animatorOffsetInModel = model.transform.InverseTransformPoint(_animator.transform.position);
+         _animatorLiftFromVisualContainer = Mathf.Max(0f, -animatorOffsetInModel.y);
+         model.transform.localPosition -= animatorOffsetInModel;
+      }
+
+      private float ComputeHaloHeight(GameObject model)
+      {
+         float topWorldY = float.NegativeInfinity;
+         foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>())
+         {
+            if (renderer is ParticleSystemRenderer || renderer is LineRenderer || renderer is TrailRenderer)
+               continue;
+            topWorldY = Mathf.Max(topWorldY, renderer.bounds.max.y);
+         }
+         return float.IsNegativeInfinity(topWorldY) ? 1.85f : (topWorldY - transform.position.y) + 0.25f;
       }
 
       private void CreateWing(float xOffset, float zAngle)
