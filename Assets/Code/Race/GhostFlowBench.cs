@@ -480,7 +480,7 @@ namespace TwinWings.Race
          }
 
          if (Input.GetKeyDown(KeyCode.F9) && _playerRecorder != null)
-            _playerRecorder.CompleteAndSave();
+            _playerRecorder.CompleteAndSave(allowWithoutFinish: true); // Только ручной отладочный срез на тестовом полигоне.
 
          if (Input.GetKeyDown(KeyCode.R))
             StartTestRace();

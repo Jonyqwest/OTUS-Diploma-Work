@@ -74,10 +74,18 @@ namespace TwinWings.Race
          _recorder.CaptureAnimationEvent(_raceTime, animId, position, rotation, actionId);
       }
 
-      public string CompleteAndSave()
+      public string CompleteAndSave(bool allowWithoutFinish = false)
       {
          if (!IsRecording || _target == null)
             return null;
+
+         if (!allowWithoutFinish && !HasMarkedFinish)
+         {
+            Debug.Log("[LocalPlayerGhostRecorder] Запись отброшена: пересечения финиша не было. " +
+                      "Прерванный забег в базу фантомов не сохраняется.");
+            Discard();
+            return null;
+         }
 
          CaptureSlideTransition();
          // Запись никогда не остаётся с незакрытым боевым окном, даже если финиш совпал с подкатом.

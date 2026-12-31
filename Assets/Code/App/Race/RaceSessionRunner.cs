@@ -599,6 +599,16 @@ namespace TwinWings.App.Race
 
          if (_recorder.IsRecording)
          {
+            bool officialFinish = Scenario != null &&
+               Scenario.Phase == RacePhase.Finished && Scenario.LastResult != null &&
+               _recorder.HasMarkedFinish;
+            if (!officialFinish)
+            {
+               _recorder.Discard();
+               Debug.Log("[RaceSession] Активная запись отброшена при сбросе/выходе: финиш не пересечён. Файл в базу не сохранён.");
+               return;
+            }
+
             string path = _recorder.CompleteAndSave();
             _lastRunTrackSaved = path != null;
          }
