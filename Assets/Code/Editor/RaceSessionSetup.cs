@@ -56,6 +56,43 @@ namespace TwinWings.Editor
          EnsureSessionObject();
       }
 
+      [MenuItem("TwinWings/Track/Инструменты расстановки/Вынести RaceSessionRunner на отдельный объект", false, 20)]
+      public static void MoveSessionToOwnGameObject()
+      {
+         RaceSessionRunner existing = Object.FindAnyObjectByType<RaceSessionRunner>();
+         if (existing == null)
+         {
+            Debug.LogWarning("[RaceSession] На открытой сцене не найден RaceSessionRunner — переносить нечего.");
+            return;
+         }
+
+         string sourceName = existing.gameObject.name;
+         var go = new GameObject("RaceSession (петля гонки)");
+         go.transform.SetParent(null, false);
+         go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+         Undo.RegisterCreatedObjectUndo(go, "Create dedicated RaceSession root");
+
+         var session = go.AddComponent<RaceSessionRunner>();
+         EditorUtility.CopySerialized(existing, session);
+
+         // У отдельной сессии свой рантайм-строитель трассы, чтобы не ссылаться на компонент CameraDirector.
+         var view = go.GetComponent<RaceTrackRuntimeView>();
+         if (view == null)
+            view = go.AddComponent<RaceTrackRuntimeView>();
+         view.Definition = session.Definition;
+         session.TrackView = view;
+
+         Undo.DestroyObjectImmediate(existing);
+         EditorUtility.SetDirty(view);
+         EditorUtility.SetDirty(session);
+         EditorUtility.SetDirty(go);
+         EditorSceneManager.MarkSceneDirty(go.scene);
+         Selection.activeGameObject = go;
+
+         Debug.Log($"[RaceSession] Компонент перенесён с объекта '{sourceName}' на отдельный узел '{go.name}'. " +
+                   "Все настройки сохранены, CameraDirector и его камерные компоненты не тронуты. Сохрани сцену (Ctrl/Cmd+S).");
+      }
+
       private static RaceSessionRunner EnsureSessionObject()
       {
          RaceSessionRunner existing = Object.FindAnyObjectByType<RaceSessionRunner>();
