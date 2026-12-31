@@ -58,6 +58,40 @@ namespace TwinWings.Race
          return null;
       }
 
+      public int CountFilesForTrack(string trackId)
+      {
+         if (string.IsNullOrWhiteSpace(trackId))
+            return 0;
+         string directory = Path.Combine(_rootDirectory, Sanitize(trackId));
+         return Directory.Exists(directory) ? Directory.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly).Length : 0;
+      }
+
+      // Удаляет все версии записей одной трассы (по trackId), независимо от trackVersion внутри JSON.
+      public int DeleteAllForTrack(string trackId)
+      {
+         if (string.IsNullOrWhiteSpace(trackId))
+            return 0;
+
+         string directory = Path.Combine(_rootDirectory, Sanitize(trackId));
+         if (!Directory.Exists(directory))
+            return 0;
+
+         int deleted = 0;
+         foreach (string path in Directory.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly))
+         {
+            try
+            {
+               File.Delete(path);
+               deleted++;
+            }
+            catch (Exception e)
+            {
+               Debug.LogWarning($"[GhostTrackFileStore] Не удалось удалить {path}: {e.Message}");
+            }
+         }
+         return deleted;
+      }
+
       private IEnumerable<string> GetFilesNewestFirst(string trackId)
       {
          string directory = Path.Combine(_rootDirectory, Sanitize(trackId));
