@@ -32,6 +32,25 @@ namespace TwinWings.Tests.EditMode
       }
 
       [Test]
+      public void ExplicitStartAnchorBuildsGridWithoutPreexistingSlots()
+      {
+         var track = ScriptableObject.CreateInstance<TrackDefinition>();
+         track.maxGridSlots = 3;
+         track.slotsPerRow = 3;
+         track.columnSpacing = 2f;
+         track.rowSpacing = 6f;
+         Quaternion yaw = Quaternion.Euler(0f, 90f, 0f);
+         Vector3 anchor = new Vector3(450f, 80f, -275f);
+         track.spawnSlots.Clear();
+
+         StartGridRules.PopulateTrackSlots(track, anchor, yaw);
+
+         Assert.That(track.spawnSlots[0].position, Is.EqualTo(anchor));
+         Assert.That(Vector3.Dot(track.spawnSlots[1].position - anchor, yaw * -Vector3.right), Is.EqualTo(2f).Within(0.001f));
+         Object.DestroyImmediate(track);
+      }
+
+      [Test]
       public void NarrowTrackOfThreeSlotsKeepsCenteredPositions()
       {
          List<TrackSpawnSlot> slots = StartGridRules.GenerateSlots(new Vector3(10f, 0f, 5f), Quaternion.identity, 3, 10, 2f, 6f);

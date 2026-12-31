@@ -74,7 +74,7 @@ namespace TwinWings.Race
          bool hasFinish = finishPrefab != null && (_definition.finishPosition.sqrMagnitude > 0.01f);
          if (hasFinish)
          {
-            GameObject go = Object.Instantiate(finishPrefab, _definition.finishPosition, Quaternion.identity, _generatedRoot.transform);
+            GameObject go = Object.Instantiate(finishPrefab, _definition.finishPosition, _definition.finishRotation, _generatedRoot.transform);
             go.name = "FINISH";
             var finishBeacon = go.GetComponentInChildren<TrackBeaconView>();
             if (finishBeacon != null)

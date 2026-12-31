@@ -32,6 +32,8 @@ namespace TwinWings.Data
       public string sceneName = "Race_ParadiseTutorial";
 
       [Header("Стартовая решётка от центра")]
+      public Vector3 startGridPosition;
+      public Quaternion startGridRotation = Quaternion.identity;
       public int slotsPerRow = 9;
       public float columnSpacing = 2f;
       public float rowSpacing = 6f;
@@ -41,6 +43,7 @@ namespace TwinWings.Data
       public List<TrackCheckpoint> checkpoints = new();
       public List<Vector3> ringPoints = new();
       public Vector3 finishPosition;
+      public Quaternion finishRotation = Quaternion.identity;
       public float finishRadius = 10f;
       public int targetTimeEasySeconds = 90;
       public int targetTimeNormalSeconds = 60;

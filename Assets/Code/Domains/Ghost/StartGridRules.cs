@@ -57,6 +57,15 @@ namespace TwinWings.Domains.Ghost
          Quaternion rotation = track.spawnSlots != null && track.spawnSlots.Count > 0
             ? track.spawnSlots[0].rotation
             : Quaternion.identity;
+         PopulateTrackSlots(track, anchor, rotation, overrideTotalSlots);
+      }
+
+      // Явный якорь из маркера START: не зависит от того, были ли уже заполнены spawnSlots в ассете.
+      public static void PopulateTrackSlots(TrackDefinition track, Vector3 anchor, Quaternion rotation,
+         int? overrideTotalSlots = null)
+      {
+         if (track == null)
+            return;
 
          int total = overrideTotalSlots ?? (track.maxGridSlots > 0 ? track.maxGridSlots : DefaultMaxGridSlots);
          int perRow = track.slotsPerRow > 0 ? track.slotsPerRow : DefaultSlotsPerRow;

@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using TwinWings.Data;
-using TwinWings.Domains.Track;
 using TwinWings.Domains.Ghost;
+using TwinWings.Domains.Track;
 using TwinWings.Race;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace TwinWings.Editor
@@ -18,21 +19,20 @@ namespace TwinWings.Editor
          TrackAuthoringRoot root = FindRoot();
          if (root == null)
          {
-            Debug.LogWarning("[Track] Выдели объект с TrackAuthoringRoot (или добавь его в сцену трассы).");
+            Debug.LogWarning("[Track] Выдели корень нужного варианта TrackAuthoringRoot (или любой его маркер), затем повтори сбор.");
             return;
          }
 
          CollectFromRoot(root);
       }
 
-      // Поднимает версию и в корне сцены, и в ассете одновременно — при следующем сборе из маркеров версия не откатится.
       [MenuItem("TwinWings/Track/Поднять версию трассы (TrackVersion +1)")]
       public static void BumpTrackVersion()
       {
          TrackAuthoringRoot root = FindRoot();
          if (root == null)
          {
-            Debug.LogWarning("[Track] Для смены версии открой сцену трассы с объектом TrackAuthoringRoot.");
+            Debug.LogWarning("[Track] Для смены версии выдели TrackAuthoringRoot нужного варианта трассы.");
             return;
          }
 
@@ -50,51 +50,144 @@ namespace TwinWings.Editor
          }
 
          EditorUtility.SetDirty(root);
-         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
+         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
          AssetDatabase.SaveAssets();
          Debug.Log($"[Track] Версия трассы {root.trackId} поднята до trackVersion={root.trackVersion}. " +
                    "Старые записи с другой версией автоматически не подберутся призраками.");
       }
 
+      // Создаёт только редактируемый каркас в сцене. Ассет появится после проверки trackId и нажатия «Собрать».
+      [MenuItem("TwinWings/Track/Создать новый вариант разметки трассы")]
+      public static void CreateEmptyVariant()
+      {
+         Vector3 position = Selection.activeTransform != null ? Selection.activeTransform.position : Vector3.zero;
+         var rootGo = new GameObject("TrackAuthoring_NewVariant");
+         rootGo.transform.position = position;
+         var root = rootGo.AddComponent<TrackAuthoringRoot>();
+         root.trackId = "paradise-custom-01";
+         root.sceneName = rootGo.scene.name;
+
+         CreateChildMarker(rootGo.transform, "START", Vector3.zero, Quaternion.identity).AddComponent<TrackStartMarker>();
+
+         Vector3[] localPoints =
+         {
+            new Vector3(0f, 0f, 40f),
+            new Vector3(15f, 4f, 85f),
+            new Vector3(-10f, 8f, 130f),
+         };
+         for (int i = 0; i < localPoints.Length; i++)
+         {
+            GameObject cp = CreateChildMarker(rootGo.transform, $"Checkpoint_{i + 1}", localPoints[i], Quaternion.identity);
+            TrackCheckpointMarker marker = cp.AddComponent<TrackCheckpointMarker>();
+            marker.order = i + 1;
+            marker.radius = 12f;
+         }
+
+         for (int i = 0; i < 8; i++)
+         {
+            float t = (i + 1f) / 9f;
+            Vector3 p = Vector3.Lerp(new Vector3(0f, 0f, 12f), localPoints[localPoints.Length - 1], t);
+            p.x += Mathf.Sin(t * Mathf.PI * 2f) * 5f;
+            CreateChildMarker(rootGo.transform, $"Ring_{i + 1}", p, Quaternion.identity).AddComponent<TrackRingMarker>();
+         }
+
+         GameObject finishGo = CreateChildMarker(rootGo.transform, "FINISH", new Vector3(0f, 0f, 175f), Quaternion.identity);
+         TrackFinishMarker finish = finishGo.AddComponent<TrackFinishMarker>();
+         finish.radius = 14f;
+
+         Selection.activeGameObject = rootGo;
+         Undo.RegisterCreatedObjectUndo(rootGo, "Create track authoring variant");
+         EditorSceneManager.MarkSceneDirty(rootGo.scene);
+         Debug.Log($"[Track] Создан новый каркас разметки в позиции {position}. Первым делом задай уникальный Track Id " +
+                   "(сейчас paradise-custom-01), расставь START/FINISH/чекпоинты, затем вызови «Собрать TrackDefinition из маркеров».");
+      }
+
       public static TrackDefinition CollectFromRoot(TrackAuthoringRoot root)
       {
-         var spawns = new List<TrackSpawnSlotMarker>(root.GetComponentsInChildren<TrackSpawnSlotMarker>(true));
-         spawns.Sort((a, b) => a.slotIndex.CompareTo(b.slotIndex));
-
-         var checkpoints = new List<TrackCheckpointMarker>(root.GetComponentsInChildren<TrackCheckpointMarker>(true));
-         checkpoints.Sort((a, b) => a.order.CompareTo(b.order));
-
-         var rings = root.GetComponentsInChildren<TrackRingMarker>(true);
+         if (root == null)
+            return null;
 
          TrackDefinition asset = root.Definition;
          bool isNew = asset == null;
          if (isNew)
             asset = ScriptableObject.CreateInstance<TrackDefinition>();
 
+         List<string> notes = new List<string>();
+         TrackStartMarker start = root.GetComponentInChildren<TrackStartMarker>(true);
+         Vector3 startPosition;
+         Quaternion startRotation;
+         if (start != null)
+         {
+            startPosition = start.transform.position;
+            startRotation = FlatYaw(start.transform.rotation);
+         }
+         else
+         {
+            // Совместимость со старыми сценами, но без сброса старта в (0,0,0).
+            TrackSpawnSlotMarker legacy = FindFirstLegacySpawn(root);
+            if (legacy != null)
+            {
+               startPosition = legacy.transform.position;
+               startRotation = FlatYaw(legacy.transform.rotation);
+            }
+            else if (asset.spawnSlots != null && asset.spawnSlots.Count > 0)
+            {
+               startPosition = asset.spawnSlots[0].position;
+               startRotation = asset.spawnSlots[0].rotation;
+            }
+            else
+            {
+               startPosition = root.transform.position;
+               startRotation = FlatYaw(root.transform.rotation);
+            }
+            notes.Add($"не найден явный START — использован якорь {startPosition}");
+         }
+
+         List<TrackCheckpointMarker> checkpoints = new List<TrackCheckpointMarker>(
+            root.GetComponentsInChildren<TrackCheckpointMarker>(true));
+         checkpoints.Sort((a, b) => a.order.CompareTo(b.order));
+         TrackRingMarker[] rings = root.GetComponentsInChildren<TrackRingMarker>(true);
+
          asset.trackId = root.trackId;
-         asset.trackVersion = root.trackVersion;
-         asset.landscapeVersion = root.landscapeVersion;
-         asset.sceneName = root.sceneName;
-         asset.spawnSlots.Clear();
+         asset.trackVersion = Mathf.Max(1, root.trackVersion);
+         asset.landscapeVersion = Mathf.Max(1, root.landscapeVersion);
+         asset.sceneName = string.IsNullOrEmpty(root.sceneName) ? root.gameObject.scene.name : root.sceneName;
+
+         asset.startGridPosition = startPosition;
+         asset.startGridRotation = startRotation;
+         StartGridRules.PopulateTrackSlots(asset, startPosition, startRotation);
+
          asset.checkpoints.Clear();
-         asset.ringPoints.Clear();
-
-         // Слоты трассы формируются единым правилом решётки от центра (маркеры отвечают за чекпоинты/кольца).
-         TwinWings.Domains.Ghost.StartGridRules.PopulateTrackSlots(asset);
-
          foreach (TrackCheckpointMarker c in checkpoints)
             asset.checkpoints.Add(new TrackCheckpoint { order = c.order, position = c.transform.position, rotation = c.transform.rotation, radius = c.radius });
 
+         asset.ringPoints.Clear();
          foreach (TrackRingMarker r in rings)
             asset.ringPoints.Add(r.transform.position);
 
-         if (asset.checkpoints.Count > 0)
+         TrackFinishMarker finish = root.GetComponentInChildren<TrackFinishMarker>(true);
+         if (finish != null)
+         {
+            asset.finishPosition = finish.transform.position;
+            asset.finishRotation = finish.transform.rotation;
+            asset.finishRadius = Mathf.Max(0.5f, finish.radius);
+         }
+         else if (asset.finishPosition.sqrMagnitude <= 0.01f && asset.checkpoints.Count > 0)
          {
             TrackCheckpoint last = asset.checkpoints[asset.checkpoints.Count - 1];
             asset.finishPosition = last.position + (last.rotation * Vector3.forward) * 22f;
+            asset.finishRotation = last.rotation;
+            notes.Add("не найден явный FINISH — позиция вычислена от последнего чекпоинта");
+         }
+         else
+         {
+            notes.Add("не найден явный FINISH — сохранена прежняя позиция финиша");
          }
 
          List<string> errors = TrackRules.Validate(asset);
+         if (HasDuplicateTrackId(asset))
+            errors.Add($"trackId '{asset.trackId}' уже используется другим TrackDefinition — фантомы разных трасс смешаются");
+
          if (isNew)
          {
             EnsureFolder(AssetFolder);
@@ -107,13 +200,20 @@ namespace TwinWings.Editor
          }
 
          root.SetDefinition(asset);
+         root.trackVersion = asset.trackVersion;
          EditorUtility.SetDirty(root);
+         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
          AssetDatabase.SaveAssets();
 
          if (errors.Count > 0)
             Debug.LogWarning($"[Track] Ассет {AssetDatabase.GetAssetPath(asset)} собран, но есть замечания: {string.Join("; ", errors)}");
          else
-            Debug.Log($"[Track] TrackDefinition сохранён: {AssetDatabase.GetAssetPath(asset)} (слотов: {asset.spawnSlots.Count}, чекпоинтов: {asset.checkpoints.Count}, колец: {asset.ringPoints.Count}).");
+         {
+            string extra = notes.Count > 0 ? $" Примечания: {string.Join("; ", notes)}." : "";
+            Debug.Log($"[Track] TrackDefinition сохранён: {AssetDatabase.GetAssetPath(asset)} (слотов: {asset.spawnSlots.Count}, " +
+                      $"старт: {startPosition}, чекпоинтов: {asset.checkpoints.Count}, колец: {asset.ringPoints.Count}, " +
+                      $"финиш: {asset.finishPosition}).{extra}");
+         }
          return asset;
       }
 
@@ -124,12 +224,7 @@ namespace TwinWings.Editor
          var root = rootGo.AddComponent<TrackAuthoringRoot>();
          rootGo.transform.position = new Vector3(0f, 300f, 0f);
 
-         // Слот старта + стартовые слоты для соперников-фантомов (по 6 м в сторону).
-         for (int i = 0; i < 6; i++)
-         {
-            GameObject slot = CreateChildMarker(rootGo.transform, $"SpawnSlot_{i}", new Vector3(i * 6f - 15f, 0f, 0f));
-            slot.AddComponent<TrackSpawnSlotMarker>().slotIndex = i;
-         }
+         CreateChildMarker(rootGo.transform, "START", Vector3.zero, Quaternion.identity).AddComponent<TrackStartMarker>();
 
          Vector3[] points =
          {
@@ -140,8 +235,8 @@ namespace TwinWings.Editor
          };
          for (int i = 0; i < points.Length; i++)
          {
-            GameObject cp = CreateChildMarker(rootGo.transform, $"Checkpoint_{i + 1}", points[i]);
-            var marker = cp.AddComponent<TrackCheckpointMarker>();
+            GameObject cp = CreateChildMarker(rootGo.transform, $"Checkpoint_{i + 1}", points[i], Quaternion.identity);
+            TrackCheckpointMarker marker = cp.AddComponent<TrackCheckpointMarker>();
             marker.order = i + 1;
             marker.radius = 12f;
          }
@@ -149,33 +244,78 @@ namespace TwinWings.Editor
          for (int i = 0; i < 12; i++)
          {
             float t = i / 11f;
-            Vector3 pos = Vector3.Lerp(points[0], points[points.Length - 1], t) + Vector3.up * (Mathf.Sin(t * Mathf.PI * 2f) * 3f);
-            CreateChildMarker(rootGo.transform, $"Ring_{i + 1}", pos).AddComponent<TrackRingMarker>();
+            Vector3 pos = Vector3.Lerp(points[0], points[points.Length - 1], t);
+            pos.y += Mathf.Sin(t * Mathf.PI * 2f) * 3f;
+            CreateChildMarker(rootGo.transform, $"Ring_{i + 1}", pos, Quaternion.identity).AddComponent<TrackRingMarker>();
          }
+
+         GameObject finish = CreateChildMarker(rootGo.transform, "FINISH", points[points.Length - 1] + Vector3.forward * 48f, Quaternion.identity);
+         finish.AddComponent<TrackFinishMarker>().radius = 14f;
 
          Selection.activeGameObject = rootGo;
          Undo.RegisterCreatedObjectUndo(rootGo, "Create track authoring markers");
-         Debug.Log("[Track] Демо-маркеры созданы в позиции (0, 300, 0). Подвигай их в Scene и вызови «Собрать TrackDefinition из маркеров».");
+         Debug.Log("[Track] Демонстрационные маркеры созданы. Подвигай их и вызови «Собрать TrackDefinition из маркеров».");
       }
 
-      private static GameObject CreateChildMarker(Transform parent, string name, Vector3 localPos)
+      private static TrackSpawnSlotMarker FindFirstLegacySpawn(TrackAuthoringRoot root)
       {
-         var go = new GameObject(name);
-         go.transform.SetParent(parent, false);
-         go.transform.localPosition = localPos;
-         return go;
+         TrackSpawnSlotMarker[] markers = root.GetComponentsInChildren<TrackSpawnSlotMarker>(true);
+         if (markers.Length == 0)
+            return null;
+         TrackSpawnSlotMarker best = markers[0];
+         foreach (TrackSpawnSlotMarker marker in markers)
+         {
+            if (marker.slotIndex < best.slotIndex)
+               best = marker;
+         }
+         return best;
+      }
+
+      private static bool HasDuplicateTrackId(TrackDefinition target)
+      {
+         foreach (string guid in AssetDatabase.FindAssets("t:TrackDefinition"))
+         {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            TrackDefinition other = AssetDatabase.LoadAssetAtPath<TrackDefinition>(path);
+            if (other != null && other != target && other.trackId == target.trackId)
+               return true;
+         }
+         return false;
+      }
+
+      private static Quaternion FlatYaw(Quaternion rotation) => Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
+
+      private static GameObject CreateChildMarker(Transform parent, string name, Vector3 localPosition, Quaternion localRotation)
+      {
+         GameObject marker = new GameObject(name);
+         marker.transform.SetParent(parent, false);
+         marker.transform.localPosition = localPosition;
+         marker.transform.localRotation = localRotation;
+         return marker;
       }
 
       private static TrackAuthoringRoot FindRoot()
       {
          if (Selection.activeGameObject != null)
          {
-            TrackAuthoringRoot selected = Selection.activeGameObject.GetComponent<TrackAuthoringRoot>();
+            TrackAuthoringRoot selected = Selection.activeGameObject.GetComponentInParent<TrackAuthoringRoot>();
             if (selected != null)
                return selected;
          }
 
-         return Object.FindAnyObjectByType<TrackAuthoringRoot>();
+         TrackAuthoringRoot found = null;
+         foreach (TrackAuthoringRoot candidate in Resources.FindObjectsOfTypeAll<TrackAuthoringRoot>())
+         {
+            if (candidate == null || !candidate.gameObject.scene.IsValid())
+               continue;
+            if (found != null && found != candidate)
+            {
+               Debug.LogWarning("[Track] В открытых сценах несколько TrackAuthoringRoot. Выдели конкретный корень варианта — автоматически его не выбираю.");
+               return null;
+            }
+            found = candidate;
+         }
+         return found;
       }
 
       private static void EnsureFolder(string path)
