@@ -19,7 +19,21 @@ namespace TwinWings.Race
          Gizmos.DrawWireCube(Vector3.zero, safeSize);
          Gizmos.color = new Color(1f, 0.35f, 0.2f, 1f);
          Gizmos.DrawLine(new Vector3(-safeSize.x * 0.5f, 0f, 0f), new Vector3(safeSize.x * 0.5f, 0f, 0f));
-         Gizmos.DrawLine(Vector3.zero, Vector3.forward * safeSize.z);
+
+         // Игроки подбегают со стороны local -Z и пересекают линию по local +Z.
+         // Стрелка начинается перед линией (там, где трасса) и направлена внутрь финиша.
+         float arrowLength = Mathf.Max(16f, safeSize.x * 0.5f);
+         Vector3 from = new Vector3(0f, 0f, -arrowLength);
+         Vector3 to = new Vector3(0f, 0f, safeSize.z * 0.5f);
+         float headLength = Mathf.Clamp(arrowLength * 0.18f, 3f, 6f);
+         float headWidth = headLength * 0.45f;
+         Vector3 leftWing = to + new Vector3(-headWidth, 0f, -headLength);
+         Vector3 rightWing = to + new Vector3(headWidth, 0f, -headLength);
+
+         Gizmos.DrawLine(from, to);
+         Gizmos.DrawLine(to, leftWing);
+         Gizmos.DrawLine(to, rightWing);
+         Gizmos.DrawWireSphere(from, 1.2f);
          Gizmos.matrix = previousMatrix;
       }
    }

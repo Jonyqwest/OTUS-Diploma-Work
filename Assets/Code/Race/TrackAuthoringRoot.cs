@@ -15,6 +15,8 @@ namespace TwinWings.Race
       [Header("Линия маршрута в Scene view (только для редактирования)")]
       public bool drawRoutePreview = true;
       public Color routePreviewColor = new Color(0.75f, 0.95f, 1f, 0.45f);
+      [Header("Предпросмотр (только в редакторе)")]
+      public bool showRuntimePrefabsInEditor = true;
 
       [SerializeField] private TrackDefinition _definition;
       [SerializeField] private TrackInstance _environment;
