@@ -47,6 +47,21 @@ namespace TwinWings.App.Race
       public float postFinishCoastDrag = 1.5f;
       [Tooltip("Радиус проверки сбивания фантомов активным подкатом Хары (от центра сферы).")]
       public float playerSlideHitRadius = 3.2f;
+      [Header("Влияние толпы и пружина фантомов")]
+      [Tooltip("Физическое тело фантома не сбивает и не блокирует шар Хары. Подкаты и OverlapSphere по-прежнему находят фантомов.")]
+      public bool ghostBodiesIgnorePlayerPhysics = true;
+      [Tooltip("Радиус мягкого расступания фантомов от близкой Хары (м).")]
+      public float playerPushRadius = 2.8f;
+      [Tooltip("Сила бокового отталкивания фантомов от Хары (импульс в секунду контакта).")]
+      public float playerPushStrengthPerSecond = 45f;
+      [Tooltip("Жёсткость пружины возврата фантома к своей траектории. Больше — сильнее тянется обратно на рельс.")]
+      public float ghostSpringStiffness = 10f;
+      [Tooltip("Демпфирование пружины. Больше — меньше раскачивания и перелёта мимо цели.")]
+      public float ghostSpringDamping = 5.2f;
+      [Tooltip("Максимальное отклонение фантома от записанной траектории (поводок, метры).")]
+      public float ghostSpringMaxOffset = 10f;
+      [Tooltip("Предел скорости пружинного смещения фантома.")]
+      public float ghostSpringMaxPushVelocity = 80f;
       [Header("Месево: подкаты фантомов")]
       [Tooltip("Разрешает ботам иногда начинать собственный подкат рядом с Харой. Записанные подкаты работают всегда.")]
       public bool enableGhostSlideAttacks = true;
@@ -279,6 +294,7 @@ namespace TwinWings.App.Race
             CheckGhostFinishAssist();
             CheckGhostAttackStarts(dt);
             CheckPlayerSlideAgainstGhosts();
+            ApplyPlayerProximityPush(dt);
             CheckGhostSlidePairs();
             CheckGhostSlidesAgainstPlayer();
             _recorder?.Tick(dt);
@@ -768,7 +784,7 @@ namespace TwinWings.App.Race
          {
             TrackSpawnSlot slot = ResolveSlot(item.SlotIndex);
             GhostRunnerActor actor = GhostRunnerActor.Create(item.Record, item.RacerId, slot.position, slot.rotation,
-               transform, 10f, 5.2f, 10f, 80f);
+               transform, ghostSpringStiffness, ghostSpringDamping, ghostSpringMaxOffset, ghostSpringMaxPushVelocity);
             _ghosts.Add(actor);
             if (item.Record != null && item.Record.profile != null && item.Record.profile.racerKey == "local-player")
                realCount++;
@@ -778,6 +794,60 @@ namespace TwinWings.App.Race
 
          Debug.Log($"[RaceSession] Решётка: {trackGridInfo()}. На трассе соперников {_ghosts.Count} — реальных фантомов во фронте: {realCount}, " +
                    $"ботов массовки в задних рядах: {botCount}. Игрок стартует в слоте {PlayerSlotIndex} (первый ряд).");
+
+         ApplyPlayerGhostCollisionPolicy();
+      }
+
+      private void ApplyPlayerGhostCollisionPolicy()
+      {
+         if (!ghostBodiesIgnorePlayerPhysics || _playerRigidbody == null)
+            return;
+
+         Collider[] playerColliders = _playerRigidbody.GetComponentsInChildren<Collider>(true);
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost == null)
+               continue;
+            Collider[] ghostColliders = ghost.GetComponentsInChildren<Collider>(true);
+            foreach (Collider ghostCollider in ghostColliders)
+            {
+               if (ghostCollider == null || ghostCollider.isTrigger)
+                  continue;
+               foreach (Collider playerCollider in playerColliders)
+               {
+                  if (playerCollider != null && !playerCollider.isTrigger)
+                     Physics.IgnoreCollision(ghostCollider, playerCollider, true);
+               }
+            }
+         }
+      }
+
+      private void ApplyPlayerProximityPush(float dt)
+      {
+         if (_playerRigidbody == null || dt <= 0f || playerPushStrengthPerSecond <= 0f)
+            return;
+
+         Vector3 playerCenter = _playerRigidbody.position;
+         float radius = Mathf.Max(0.5f, playerPushRadius);
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost == null || ghost.Player == null || ghost.Player.IsPaused || ghost.HasCrossedFinishTrigger)
+               continue;
+
+            Vector3 away = ghost.transform.position - playerCenter;
+            away.y = 0f;
+            float distance = away.magnitude;
+            if (distance >= radius)
+               continue;
+
+            if (distance < 0.05f)
+               away = -ghost.transform.forward;
+            away.y = 0f;
+            away.Normalize();
+
+            float strength = 1f - Mathf.Clamp01(distance / radius);
+            ghost.Push(away * (playerPushStrengthPerSecond * strength * dt));
+         }
       }
 
       private string trackGridInfo()
