@@ -106,7 +106,9 @@ namespace TwinWings.Editor
          Undo.RegisterCreatedObjectUndo(rootGo, "Create track authoring variant");
          EditorSceneManager.MarkSceneDirty(rootGo.scene);
          Debug.Log($"[Track] Создан новый каркас разметки в позиции {position}. Первым делом задай уникальный Track Id " +
-                   "(сейчас paradise-custom-01), расставь START/FINISH/чекпоинты, затем вызови «2. Собрать TrackDefinition».");
+                   $"(сейчас {root.trackId}), расставь START/FINISH/чекпоинты и вызови «2. Собрать TrackDefinition». " +
+                   "Поле Environment сейчас содержит пустой технический якорь: перед сохранением префаба (шаг 3) " +
+                   "замени его на TrackInstance реального корня статической геометрии.");
       }
 
       public static TrackDefinition CollectFromRoot(TrackAuthoringRoot root)
@@ -118,6 +120,11 @@ namespace TwinWings.Editor
             Debug.LogError("[Track] У TrackAuthoringRoot не назначено Environment. " +
                            "Укажи корень отдельного префаба статического окружения — маркеры в него не входят.");
             return null;
+         }
+         if (root.Environment.transform.childCount == 0)
+         {
+            Debug.LogWarning("[Track] Environment сейчас пустой: он работает только как технический якорь для теста. " +
+                             "Перед сохранением префаба привяжи TrackInstance реального корня ParadisePolygon.");
          }
 
          TrackDefinition asset = root.Definition;
@@ -275,6 +282,13 @@ namespace TwinWings.Editor
          if (root.Environment == null)
          {
             Debug.LogWarning("[Track] Укажи у TrackAuthoringRoot отдельное Environment — статический мир без маркеров.");
+            return;
+         }
+         if (root.Environment.transform.childCount == 0)
+         {
+            Debug.LogError("[Track] Environment пустой — сохранять пустой префаб трассы запрещено. " +
+                           "Назначь в Environment компонент TrackInstance реального корня ParadisePolygon, " +
+                           "повтори шаг 2 и затем снова вызови шаг 3.");
             return;
          }
 

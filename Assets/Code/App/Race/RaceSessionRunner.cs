@@ -133,8 +133,14 @@ namespace TwinWings.App.Race
          if (Wallet == null)
             Wallet = new MetaProgressAggregate(new SilentMetaEvents(), null);
 
+         // На сцене-сборочном стенде трасса берётся из её разметки, а не из захардкоженного tutorial-ассета.
+         // В игровой сцене Definition должен быть задан явно у сессии или передан запускающим кодом.
          if (_definition == null)
-            _definition = Resources.Load<TrackDefinition>("TrackDefinitions/paradise-tutorial-01");
+         {
+            _definition = ResolveAuthoringDefinition();
+            if (_definition != null)
+               Debug.Log($"[RaceSession] TrackDefinition взят из TrackAuthoringRoot сцены: {_definition.trackId}.");
+         }
 
          // Тестовый полигон и настоящая гоночная сессия не должны работать одновременно на одной сцене.
          foreach (GhostFlowBench bench in FindObjectsByType<GhostFlowBench>(FindObjectsSortMode.None))
@@ -840,6 +846,24 @@ namespace TwinWings.App.Race
          if (_trackInstance != null)
             return _trackInstance.ToWorldRotation(rotation);
          return TrackCoordinateMath.ToWorldRotation(_definition, rotation, Quaternion.identity);
+      }
+
+      private TrackDefinition ResolveAuthoringDefinition()
+      {
+         TrackAuthoringRoot found = null;
+         foreach (TrackAuthoringRoot root in FindObjectsByType<TrackAuthoringRoot>(FindObjectsSortMode.None))
+         {
+            if (root == null || root.Definition == null)
+               continue;
+            if (found != null)
+            {
+               Debug.LogError("[RaceSession] На сцене несколько размеченных TrackAuthoringRoot. " +
+                              "Укажи нужный TrackDefinition у RaceSessionRunner явно.");
+               return null;
+            }
+            found = root;
+         }
+         return found != null ? found.Definition : null;
       }
 
       private bool EnsureTrackInstance()
