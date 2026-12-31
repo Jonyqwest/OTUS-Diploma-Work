@@ -20,12 +20,12 @@ namespace TwinWings.Race
          Gizmos.color = new Color(1f, 0.35f, 0.2f, 1f);
          Gizmos.DrawLine(new Vector3(-safeSize.x * 0.5f, 0f, 0f), new Vector3(safeSize.x * 0.5f, 0f, 0f));
 
-         // Игроки подбегают со стороны local -Z и пересекают линию по local +Z.
-         // Стрелка начинается перед линией (там, где трасса) и направлена внутрь финиша.
-         float arrowLength = Mathf.Max(16f, safeSize.x * 0.5f);
-         Vector3 from = new Vector3(0f, 0f, -arrowLength);
-         Vector3 to = new Vector3(0f, 0f, safeSize.z * 0.5f);
-         float headLength = Mathf.Clamp(arrowLength * 0.18f, 3f, 6f);
+         // Стрелка показывает подход к финишу, но останавливается перед передним торцом бокса.
+         float arrowLength = Mathf.Max(20f, safeSize.x * 0.65f);
+         float finishFront = -safeSize.z * 0.5f;
+         Vector3 to = new Vector3(0f, 0f, finishFront - 2f);
+         Vector3 from = to + new Vector3(0f, 0f, -arrowLength);
+         float headLength = Mathf.Clamp(arrowLength * 0.2f, 3.5f, 5.5f);
          float headWidth = headLength * 0.45f;
          Vector3 leftWing = to + new Vector3(-headWidth, 0f, -headLength);
          Vector3 rightWing = to + new Vector3(headWidth, 0f, -headLength);
@@ -33,7 +33,6 @@ namespace TwinWings.Race
          Gizmos.DrawLine(from, to);
          Gizmos.DrawLine(to, leftWing);
          Gizmos.DrawLine(to, rightWing);
-         Gizmos.DrawWireSphere(from, 1.2f);
          Gizmos.matrix = previousMatrix;
       }
    }
