@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using TwinWings.Contracts;
 using TwinWings.Data;
+using TwinWings.Race;
 using UnityEngine;
 using Zenject;
 
@@ -86,7 +87,14 @@ namespace TwinWings.Bridges
                Vector3 sum = Vector3.zero;
                int n = Mathf.Min(9, track.spawnSlots.Count);
                for (int i = 0; i < n; i++) sum += track.spawnSlots[i].position;
-               _demoAnchor.position = sum / n;
+               Vector3 localCenter = sum / n;
+               TrackInstance instance = TrackInstance.Find(track);
+               _demoAnchor.position = instance != null
+                  ? instance.ToWorld(localCenter)
+                  : TrackCoordinateMath.ToWorld(track, localCenter, Vector3.zero, Quaternion.identity);
+               _demoAnchor.rotation = instance != null
+                  ? instance.ToWorldRotation(track.spawnSlots[0].rotation)
+                  : track.spawnSlots[0].rotation;
             }
          }
          return _demoAnchor;

@@ -24,20 +24,15 @@ namespace TwinWings.Editor
          Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
          var authoringGo = new GameObject("TrackAuthoring (выключи/включи для редактирования точек)");
-         authoringGo.transform.position = new Vector3(0f, 300f, 0f);
+         authoringGo.transform.position = Vector3.zero;
          var root = authoringGo.AddComponent<TrackAuthoringRoot>();
          root.trackId = "paradise-tutorial-01";
          root.trackVersion = 1;
          root.landscapeVersion = 1;
          root.sceneName = "Race_ParadiseTutorial";
 
-         // Слот 0 — центральный (наш игрок), 1..5 — свободные слоты для призраков.
-         float[] xOffsets = { 0f, 9f, -9f, 18f, -18f, 27f };
-         for (int i = 0; i < xOffsets.Length; i++)
-         {
-            GameObject slot = NewChild(authoringGo.transform, $"SpawnSlot_{i}", new Vector3(xOffsets[i], 0f, 0f));
-            slot.AddComponent<TrackSpawnSlotMarker>().slotIndex = i;
-         }
+         // START — ноль локальной системы трассы. Решётка генерируется от него по общим правилам.
+         NewChild(authoringGo.transform, "START", Vector3.zero).AddComponent<TrackStartMarker>();
 
          Vector3[] cps =
          {
@@ -69,16 +64,15 @@ namespace TwinWings.Editor
             ring.AddComponent<TrackRingMarker>();
          }
 
-         // Сборка единых данных трассы в Resources.
-         TrackDefinition asset = TrackAuthoringTools.CollectFromRoot(root);
-         TrackCheckpoint last = asset.checkpoints[asset.checkpoints.Count - 1];
-         asset.finishPosition = last.position + new Vector3(0f, 0f, 48f);
-         asset.finishRadius = 16f;
-         asset.finishBoxSize = new Vector3(32f, 20f, 6f);
-         EditorUtility.SetDirty(asset);
+         GameObject finish = NewChild(authoringGo.transform, "FINISH", cps[cps.Length - 1] + Vector3.forward * 48f);
+         finish.AddComponent<TrackFinishMarker>().boxSize = new Vector3(32f, 20f, 6f);
 
-         // Маркеры — только стенд редактирования; в рантайме трасса строится из TrackDefinition.
-         authoringGo.SetActive(false);
+         var environmentGo = new GameObject("ParadiseEnvironment (только статический мир)");
+         environmentGo.transform.position = Vector3.zero;
+         root.SetEnvironment(environmentGo.AddComponent<TrackInstance>());
+
+         // Сборка единых данных трассы в Resources; все точки сохраняются относительно START.
+         TrackDefinition asset = TrackAuthoringTools.CollectFromRoot(root);
 
          var runtimeGo = new GameObject("RaceTrackRuntime (строится из TrackDefinition)");
          var view = runtimeGo.AddComponent<RaceTrackRuntimeView>();

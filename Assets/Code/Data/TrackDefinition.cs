@@ -40,8 +40,11 @@ namespace TwinWings.Data
       [Tooltip("Только для совместимости со старым сценарным запуском. Новый запуск использует trackPrefab без загрузки сцены.")]
       public string sceneName = "Race_ParadiseTutorial";
       public TrackCoordinateSpace coordinateSpace = TrackCoordinateSpace.World;
-      [Tooltip("Корень окружения и маркеров. На Main размещается один такой экземпляр; сцена трассы не загружается.")]
+      [Tooltip("Только статическая геометрия мира: меши, дороги, фонтаны и коллайдеры. Без START, колец и чекпоинтов.")]
       public GameObject trackPrefab;
+      [Header("Положение START относительно корня префаба окружения на сцене разметки")]
+      public Vector3 startPositionInEnvironment;
+      public Quaternion startRotationInEnvironment = Quaternion.identity;
 
       [Header("Стартовая решётка от центра")]
       public Vector3 startGridPosition;

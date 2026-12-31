@@ -5,6 +5,7 @@
     "TwinWings.Core",
     "TwinWings.Data",
     "TwinWings.Contracts",
+    "TwinWings.Race",
     "Character.Runtime",
     "Zenject",
     "UniTask"

@@ -17,9 +17,12 @@ namespace TwinWings.Race
       public Color routePreviewColor = new Color(0.75f, 0.95f, 1f, 0.45f);
 
       [SerializeField] private TrackDefinition _definition;
+      [SerializeField] private TrackInstance _environment;
       public TrackDefinition Definition => _definition;
+      public TrackInstance Environment => _environment;
 
       public void SetDefinition(TrackDefinition definition) => _definition = definition;
+      public void SetEnvironment(TrackInstance environment) => _environment = environment;
 
       private void OnDrawGizmos()
       {

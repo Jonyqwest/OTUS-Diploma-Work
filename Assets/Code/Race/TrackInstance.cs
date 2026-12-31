@@ -3,35 +3,28 @@ using UnityEngine;
 
 namespace TwinWings.Race
 {
-   // Экземпляр префаба трассы на сцене. Не меняет TrackDefinition:
-   // один и тот же ассет можно запускать из любого положения этого корня на Main.
+   // Экземпляр статического окружения на сцене. Внутри нет игровой разметки:
+   // START, кольца и чекпоинты остаются данными TrackDefinition и редакторскими маркерами сцены гонки.
    [DisallowMultipleComponent]
    public sealed class TrackInstance : MonoBehaviour
    {
       [SerializeField] private TrackDefinition _definition;
-      [SerializeField] private Transform _startAnchor;
 
       public TrackDefinition Definition => _definition;
+      public Quaternion EnvironmentWorldRotation => Quaternion.Euler(0f, transform.rotation.eulerAngles.y, 0f);
 
-      public Transform StartAnchor
-      {
-         get
-         {
-            if (_startAnchor != null)
-               return _startAnchor;
-            TrackStartMarker marker = GetComponentInChildren<TrackStartMarker>(true);
-            return marker != null ? marker.transform : transform;
-         }
-      }
+      // При сборке ассета запоминается, где относительно статического корня стоял START.
+      // На Main это позволяет двигать только префаб окружения, не перенося сами маркеры.
+      public Vector3 StartWorldPosition => _definition == null
+         ? transform.position
+         : TrackCoordinateMath.ToWorld(_definition, _definition.startPositionInEnvironment,
+            transform.position, EnvironmentWorldRotation);
 
-      public Vector3 StartWorldPosition => StartAnchor.position;
-      public Quaternion StartWorldRotation => Quaternion.Euler(0f, StartAnchor.rotation.eulerAngles.y, 0f);
+      public Quaternion StartWorldRotation => _definition == null
+         ? EnvironmentWorldRotation
+         : TrackCoordinateMath.ToWorldRotation(_definition, _definition.startRotationInEnvironment, EnvironmentWorldRotation);
 
-      public void Configure(TrackDefinition definition, Transform startAnchor = null)
-      {
-         _definition = definition;
-         _startAnchor = startAnchor;
-      }
+      public void Configure(TrackDefinition definition) => _definition = definition;
 
       public Vector3 ToWorld(Vector3 trackPosition) =>
          TrackCoordinateMath.ToWorld(_definition, trackPosition, StartWorldPosition, StartWorldRotation);
@@ -67,7 +60,7 @@ namespace TwinWings.Race
             if (result != null)
             {
                hasDuplicates = true;
-               Debug.LogError($"[TrackInstance] На сцене несколько экземпляров трассы '{definition.trackId}'. " +
+               Debug.LogError($"[TrackInstance] На сцене несколько экземпляров окружения '{definition.trackId}'. " +
                               "Оставь один, иначе старт и фантомы нельзя однозначно привязать к префабу.");
                return null;
             }
@@ -76,8 +69,8 @@ namespace TwinWings.Race
          return result;
       }
 
-      // Сначала использует уже расставленный на Main префаб. Только если его нет —
-      // создаёт экземпляр из ассета. Сцены и Addressables для этого не нужны.
+      // Сначала использует уже расставленное на Main окружение. Только если его нет —
+      // создаёт экземпляр статического префаба из ассета. Сцена гонки не загружается.
       public static TrackInstance ResolveOrCreate(TrackDefinition definition, out bool created)
       {
          created = false;
@@ -90,7 +83,7 @@ namespace TwinWings.Race
 
          if (definition.trackPrefab == null)
          {
-            Debug.LogError($"[TrackInstance] Для '{definition.trackId}' не найден экземпляр на сцене " +
+            Debug.LogError($"[TrackInstance] Для '{definition.trackId}' не найдено окружение на сцене " +
                            "и не назначен Track Prefab в TrackDefinition.");
             return null;
          }
@@ -100,9 +93,9 @@ namespace TwinWings.Race
          TrackInstance instance = go.GetComponent<TrackInstance>();
          if (instance == null)
             instance = go.AddComponent<TrackInstance>();
-         instance.Configure(definition, instance._startAnchor);
+         instance.Configure(definition);
          created = true;
-         Debug.Log($"[TrackInstance] Трасса '{definition.trackId}' создана из префаба без загрузки сцены: {go.name}.");
+         Debug.Log($"[TrackInstance] Окружение '{definition.trackId}' создано из префаба без загрузки сцены: {go.name}.");
          return instance;
       }
    }

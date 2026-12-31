@@ -12,6 +12,7 @@ namespace TwinWings.Editor
    public static class TrackAuthoringTools
    {
       private const string AssetFolder = "Assets/Game/Resources/TrackDefinitions";
+      private const string PrefabFolder = "Assets/Game/Resources/Prefabs/Track";
 
       [MenuItem("TwinWings/Track/Собрать TrackDefinition из маркеров")]
       public static void CollectFromMarkers()
@@ -66,6 +67,10 @@ namespace TwinWings.Editor
          var root = rootGo.AddComponent<TrackAuthoringRoot>();
          root.trackId = "paradise-custom-01";
          root.sceneName = rootGo.scene.name;
+         var environmentGo = new GameObject("ParadiseEnvironment_NewVariant");
+         environmentGo.transform.position = Vector3.zero;
+         root.SetEnvironment(Undo.AddComponent<TrackInstance>(environmentGo));
+         Undo.RegisterCreatedObjectUndo(environmentGo, "Create static track environment");
 
          CreateChildMarker(rootGo.transform, "START", Vector3.zero, Quaternion.identity).AddComponent<TrackStartMarker>();
 
@@ -106,11 +111,18 @@ namespace TwinWings.Editor
       {
          if (root == null)
             return null;
+         if (root.Environment == null)
+         {
+            Debug.LogError("[Track] У TrackAuthoringRoot не назначено Environment. " +
+                           "Укажи корень отдельного префаба статического окружения — маркеры в него не входят.");
+            return null;
+         }
 
          TrackDefinition asset = root.Definition;
          bool isNew = asset == null;
          if (isNew)
             asset = ScriptableObject.CreateInstance<TrackDefinition>();
+         TrackCoordinateSpace previousSpace = asset.coordinateSpace;
 
          List<string> notes = new List<string>();
          TrackStartMarker start = root.GetComponentInChildren<TrackStartMarker>(true);
@@ -130,7 +142,7 @@ namespace TwinWings.Editor
                startPosition = legacy.transform.position;
                startRotation = FlatYaw(legacy.transform.rotation);
             }
-            else if (asset.spawnSlots != null && asset.spawnSlots.Count > 0)
+            else if (previousSpace == TrackCoordinateSpace.World && asset.spawnSlots != null && asset.spawnSlots.Count > 0)
             {
                startPosition = asset.spawnSlots[0].position;
                startRotation = asset.spawnSlots[0].rotation;
@@ -152,24 +164,38 @@ namespace TwinWings.Editor
          asset.trackVersion = Mathf.Max(1, root.trackVersion);
          asset.landscapeVersion = Mathf.Max(1, root.landscapeVersion);
          asset.sceneName = string.IsNullOrEmpty(root.sceneName) ? root.gameObject.scene.name : root.sceneName;
+         asset.coordinateSpace = TrackCoordinateSpace.StartLocal;
+         Vector3 environmentPosition = root.Environment.transform.position;
+         Quaternion environmentRotation = FlatYaw(root.Environment.transform.rotation);
+         asset.startPositionInEnvironment = ToLocalPosition(startPosition, environmentPosition, environmentRotation);
+         asset.startRotationInEnvironment = ToLocalRotation(startRotation, environmentRotation);
 
-         asset.startGridPosition = startPosition;
-         asset.startGridRotation = startRotation;
-         StartGridRules.PopulateTrackSlots(asset, startPosition, startRotation);
+         // START всегда становится нулём трассы. Перенос корня префаба на Main эти данные не меняет.
+         asset.startGridPosition = Vector3.zero;
+         asset.startGridRotation = Quaternion.identity;
+         StartGridRules.PopulateTrackSlots(asset, Vector3.zero, Quaternion.identity);
 
          asset.checkpoints.Clear();
          foreach (TrackCheckpointMarker c in checkpoints)
-            asset.checkpoints.Add(new TrackCheckpoint { order = c.order, position = c.transform.position, rotation = c.transform.rotation, radius = c.radius });
+         {
+            asset.checkpoints.Add(new TrackCheckpoint
+            {
+               order = c.order,
+               position = ToLocalPosition(c.transform.position, startPosition, startRotation),
+               rotation = ToLocalRotation(c.transform.rotation, startRotation),
+               radius = c.radius,
+            });
+         }
 
          asset.ringPoints.Clear();
          foreach (TrackRingMarker r in rings)
-            asset.ringPoints.Add(r.transform.position);
+            asset.ringPoints.Add(ToLocalPosition(r.transform.position, startPosition, startRotation));
 
          TrackFinishMarker finish = root.GetComponentInChildren<TrackFinishMarker>(true);
          if (finish != null)
          {
-            asset.finishPosition = finish.transform.position;
-            asset.finishRotation = finish.transform.rotation;
+            asset.finishPosition = ToLocalPosition(finish.transform.position, startPosition, startRotation);
+            asset.finishRotation = ToLocalRotation(finish.transform.rotation, startRotation);
             asset.finishBoxSize = new Vector3(Mathf.Max(0.5f, finish.boxSize.x), Mathf.Max(0.5f, finish.boxSize.y), Mathf.Max(0.5f, finish.boxSize.z));
             asset.finishRadius = asset.finishBoxSize.x * 0.5f;
          }
@@ -180,12 +206,22 @@ namespace TwinWings.Editor
             asset.finishRotation = last.rotation;
             notes.Add("не найден явный FINISH — позиция вычислена от последнего чекпоинта");
          }
+         else if (!isNew && previousSpace == TrackCoordinateSpace.World)
+         {
+            asset.finishPosition = ToLocalPosition(asset.finishPosition, startPosition, startRotation);
+            asset.finishRotation = ToLocalRotation(asset.finishRotation, startRotation);
+            notes.Add("прежний мировой FINISH пересчитан относительно START");
+         }
          else
          {
-            notes.Add("не найден явный FINISH — сохранена прежняя позиция финиша");
+            notes.Add("не найден явный FINISH — сохранена прежняя локальная позиция финиша");
          }
 
          List<string> errors = TrackRules.Validate(asset);
+         if (Quaternion.Angle(root.Environment.transform.rotation, Quaternion.identity) > 0.1f)
+            errors.Add("корень префаба окружения нельзя вращать");
+         if ((root.Environment.transform.lossyScale - Vector3.one).sqrMagnitude > 0.0001f)
+            errors.Add("корень окружения и его родители должны иметь Scale (1,1,1)");
          if (HasDuplicateTrackId(asset))
             errors.Add($"trackId '{asset.trackId}' уже используется другим TrackDefinition — фантомы разных трасс смешаются");
 
@@ -202,6 +238,8 @@ namespace TwinWings.Editor
 
          root.SetDefinition(asset);
          root.trackVersion = asset.trackVersion;
+         root.Environment.Configure(asset);
+         EditorUtility.SetDirty(root.Environment);
          EditorUtility.SetDirty(root);
          EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
          AssetDatabase.SaveAssets();
@@ -218,12 +256,63 @@ namespace TwinWings.Editor
          return asset;
       }
 
+      [MenuItem("TwinWings/Track/Сохранить префаб трассы и связать ассет")]
+      public static void SaveTrackPrefab()
+      {
+         TrackAuthoringRoot root = FindRoot();
+         if (root == null)
+         {
+            Debug.LogWarning("[Track] Выдели корень TrackAuthoringRoot, который нужно сохранить как префаб.");
+            return;
+         }
+         if (root.Definition == null)
+         {
+            Debug.LogWarning("[Track] Сначала вызови «Собрать TrackDefinition из маркеров».");
+            return;
+         }
+         if (root.Environment == null)
+         {
+            Debug.LogWarning("[Track] Укажи у TrackAuthoringRoot отдельное Environment — статический мир без маркеров.");
+            return;
+         }
+
+         TrackInstance environment = root.Environment;
+         if (environment.transform.position.sqrMagnitude > 0.0001f ||
+             Quaternion.Angle(environment.transform.rotation, Quaternion.identity) > 0.1f ||
+             (environment.transform.lossyScale - Vector3.one).sqrMagnitude > 0.0001f)
+         {
+            Debug.LogError("[Track] Для сохранения исходного префаба корень в сцене Рая должен иметь " +
+                           "Position (0,0,0), Rotation (0,0,0), Scale (1,1,1). На Main уже размещённый экземпляр можно двигать.");
+            return;
+         }
+
+         EnsureFolder(PrefabFolder);
+         string path = $"{PrefabFolder}/{root.Definition.trackId}.prefab";
+         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(environment.gameObject, path, out bool success);
+         if (!success || prefab == null)
+         {
+            Debug.LogError("[Track] Не удалось сохранить префаб: " + path);
+            return;
+         }
+
+         root.Definition.trackPrefab = prefab;
+         root.Definition.coordinateSpace = TrackCoordinateSpace.StartLocal;
+         EditorUtility.SetDirty(root.Definition);
+         AssetDatabase.SaveAssets();
+         Debug.Log($"[Track] Статическое окружение без маркеров сохранено и связано с ассетом: {path}. " +
+                   "На Main перетащи ровно один его экземпляр и поставь в нужное место. " +
+                   "Все последующие изменения геометрии применяй через Apply to Prefab.");
+      }
+
       [MenuItem("TwinWings/Track/Создать демонстрационную разметку трассы (маркеры)")]
       public static void CreateDemoMarkers()
       {
          var rootGo = new GameObject("TrackAuthoring_ParadiseTutorial");
          var root = rootGo.AddComponent<TrackAuthoringRoot>();
-         rootGo.transform.position = new Vector3(0f, 300f, 0f);
+         rootGo.transform.position = Vector3.zero;
+         var environmentGo = new GameObject("ParadiseEnvironment_Demo");
+         environmentGo.transform.position = Vector3.zero;
+         root.SetEnvironment(environmentGo.AddComponent<TrackInstance>());
 
          CreateChildMarker(rootGo.transform, "START", Vector3.zero, Quaternion.identity).AddComponent<TrackStartMarker>();
 
@@ -285,6 +374,12 @@ namespace TwinWings.Editor
       }
 
       private static Quaternion FlatYaw(Quaternion rotation) => Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
+
+      private static Vector3 ToLocalPosition(Vector3 worldPosition, Vector3 startWorldPosition, Quaternion startWorldRotation) =>
+         Quaternion.Inverse(startWorldRotation) * (worldPosition - startWorldPosition);
+
+      private static Quaternion ToLocalRotation(Quaternion worldRotation, Quaternion startWorldRotation) =>
+         Quaternion.Inverse(startWorldRotation) * worldRotation;
 
       private static GameObject CreateChildMarker(Transform parent, string name, Vector3 localPosition, Quaternion localRotation)
       {
