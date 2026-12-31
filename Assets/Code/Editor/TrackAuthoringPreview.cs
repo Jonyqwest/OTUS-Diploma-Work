@@ -43,8 +43,24 @@ namespace TwinWings.Editor
 
       private static void OnPlayModeStateChanged(PlayModeStateChange state)
       {
+         if (state == PlayModeStateChange.ExitingEditMode)
+            UpdateDefinitionsFromMarkers();
+
          ClearAll();
          _nextRefreshTime = 0d;
+      }
+
+      private static void UpdateDefinitionsFromMarkers()
+      {
+         TrackAuthoringRoot[] roots = Object.FindObjectsByType<TrackAuthoringRoot>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+         foreach (TrackAuthoringRoot root in roots)
+         {
+            if (root == null || root.Definition == null || !root.gameObject.scene.IsValid() ||
+                PrefabUtility.IsPartOfPrefabAsset(root.gameObject))
+               continue;
+            TrackAuthoringTools.CollectFromRoot(root);
+         }
       }
 
       private static void SynchronizeAll()
