@@ -79,7 +79,8 @@ namespace TwinWings.Domains.Ghost
 
          var record = new GhostTrackRecord
          {
-            schemaVersion = 2,
+            schemaVersion = 3,
+            coordinateSpace = GhostCoordinateSpace.SpawnLocal,
             recordId = Guid.NewGuid().ToString("N"),
             trackId = track.trackId,
             trackVersion = track.trackVersion,
@@ -116,23 +117,26 @@ namespace TwinWings.Domains.Ghost
                distance = finishDistance + vPeak * (tau - 0.5f * tau * tau / PostFinishCoastSeconds);
             }
 
-            Vector3 pos = SamplePolyline(waypoints, lengths, Mathf.Clamp(distance, 0f, lengths[lengths.Length - 1]));
-            record.frames.Add(new TrackPoseKey { time = t, position = pos, rotation = slot.rotation });
+            Vector3 trackPosition = SamplePolyline(waypoints, lengths, Mathf.Clamp(distance, 0f, lengths[lengths.Length - 1]));
+            GhostTrackPoseMath.ToLocal(GhostCoordinateSpace.SpawnLocal,
+               trackPosition, slot.rotation, slot.position, slot.rotation,
+               out Vector3 localPosition, out Quaternion localRotation);
+            record.frames.Add(new TrackPoseKey { time = t, position = localPosition, rotation = localRotation });
          }
 
          for (int i = 0; i < frameCount; i++)
          {
             Vector3 dir;
             if (i == 0)
-               dir = slot.rotation * Vector3.forward;
+               dir = Vector3.forward;
             else if (i == frameCount - 1)
                dir = record.frames[i].position - record.frames[i - 1].position;
             else
                dir = record.frames[i + 1].position - record.frames[i - 1].position;
 
-            Quaternion fallback = i > 0 ? record.frames[i - 1].rotation : slot.rotation;
+            Quaternion fallback = i > 0 ? record.frames[i - 1].rotation : Quaternion.identity;
             Quaternion targetRot = dir.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(dir, Vector3.up) : fallback;
-            Quaternion rot = i == 0 ? slot.rotation : Quaternion.Slerp(record.frames[i - 1].rotation, targetRot, 0.35f);
+            Quaternion rot = i == 0 ? Quaternion.identity : Quaternion.Slerp(record.frames[i - 1].rotation, targetRot, 0.35f);
             TrackPoseKey key = record.frames[i];
             key.rotation = rot;
             record.frames[i] = key;

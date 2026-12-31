@@ -40,11 +40,20 @@ namespace TwinWings.Data
       public int actionId;
    }
 
+   public enum GhostCoordinateSpace
+   {
+      // Старые JSON: координаты уже мировые, преобразование не требуется.
+      World = 0,
+      // Новые JSON: начало записи (0,0,0), оси совпадают с осями стартового слота.
+      SpawnLocal = 1,
+   }
+
    // Неизменяемая запись завершённого забега. Траектория привязана к recordedSpawnSlotIndex и не переносится.
    [Serializable]
    public sealed class GhostTrackRecord
    {
       public int schemaVersion = 2;
+      public GhostCoordinateSpace coordinateSpace = GhostCoordinateSpace.World;
       public string recordId;
       public string trackId;
       public int trackVersion = 1;

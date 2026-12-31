@@ -27,14 +27,16 @@ namespace TwinWings.Domains.Ghost
          _sampleInterval = Mathf.Max(0.01f, sampleInterval);
       }
 
-      public void Begin(TrackDefinition track, int spawnSlotIndex, GhostRacerProfile profile)
+      public void Begin(TrackDefinition track, int spawnSlotIndex, GhostRacerProfile profile,
+         GhostCoordinateSpace coordinateSpace = GhostCoordinateSpace.World)
       {
          if (track == null)
             throw new ArgumentNullException(nameof(track));
 
          _record = new GhostTrackRecord
          {
-            schemaVersion = 2,
+            schemaVersion = 3,
+            coordinateSpace = coordinateSpace,
             recordId = Guid.NewGuid().ToString("N"),
             trackId = track.trackId,
             trackVersion = track.trackVersion,

@@ -17,6 +17,8 @@ namespace TwinWings.Race
       private AvatarAnimationBridge _animBridge;
       private BallCharacterController _slideSource;
       private bool _slideActive;
+      private Vector3 _recordingOriginPosition;
+      private Quaternion _recordingOriginRotation = Quaternion.identity;
 
       public bool IsRecording => _recorder != null && _recorder.IsRecording;
       public int FrameCount => _recorder != null ? _recorder.FrameCount : 0;
@@ -30,10 +32,12 @@ namespace TwinWings.Race
          _target = target;
          _slideSource = slideSource;
          _slideActive = false;
+         _recordingOriginPosition = target != null ? target.position : Vector3.zero;
+         _recordingOriginRotation = target != null ? FlatRotation(target.rotation) : Quaternion.identity;
          _store = store ?? new GhostTrackFileStore();
          LastCompletedRecord = null;
          _recorder = new GhostTrackRecorder();
-         _recorder.Begin(track, spawnSlotIndex, profile);
+         _recorder.Begin(track, spawnSlotIndex, profile, GhostCoordinateSpace.SpawnLocal);
          _raceTime = 0f;
          SubscribeBridge(target != null ? target.GetComponentInParent<AvatarAnimationBridge>() : null);
          CaptureNow();
@@ -62,7 +66,8 @@ namespace TwinWings.Race
          if (!IsRecording || _target == null)
             return;
 
-         _recorder.CaptureAnimationEvent(_raceTime, animId, _target.position, FlatRotation(_target.rotation), actionId);
+         ToRecordPose(out Vector3 position, out Quaternion rotation);
+         _recorder.CaptureAnimationEvent(_raceTime, animId, position, rotation, actionId);
       }
 
       public string CompleteAndSave()
@@ -78,7 +83,8 @@ namespace TwinWings.Race
             _slideActive = false;
          }
 
-         GhostTrackRecord record = _recorder.Complete(_raceTime, _target.position, FlatRotation(_target.rotation));
+         ToRecordPose(out Vector3 position, out Quaternion rotation);
+         GhostTrackRecord record = _recorder.Complete(_raceTime, position, rotation);
          if (record == null || record.frames.Count < 2 || record.duration <= 0.1f)
          {
             Debug.LogWarning("[LocalPlayerGhostRecorder] Слишком короткий забег не сохраняем как фантома.");
@@ -144,8 +150,19 @@ namespace TwinWings.Race
 
       private void CaptureNow()
       {
-         if (_target != null)
-            _recorder.Capture(_raceTime, _target.position, FlatRotation(_target.rotation));
+         if (_target == null)
+            return;
+
+         ToRecordPose(out Vector3 position, out Quaternion rotation);
+         _recorder.Capture(_raceTime, position, rotation);
+      }
+
+      private void ToRecordPose(out Vector3 position, out Quaternion rotation)
+      {
+         GhostTrackPoseMath.ToLocal(GhostCoordinateSpace.SpawnLocal,
+            _target.position, FlatRotation(_target.rotation),
+            _recordingOriginPosition, _recordingOriginRotation,
+            out position, out rotation);
       }
    }
 }

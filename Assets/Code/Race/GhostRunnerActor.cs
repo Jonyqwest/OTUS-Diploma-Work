@@ -26,6 +26,8 @@ namespace TwinWings.Race
       private float _attackSlideRemaining;
       private float _attackCooldownRemaining;
       private float _playerContactCooldownRemaining;
+      private Vector3 _playbackOriginPosition;
+      private Quaternion _playbackOriginRotation = Quaternion.identity;
 
       public bool HasCrossedFinishTrigger { get; private set; }
       public float FinishTriggerRaceTime { get; private set; }
@@ -81,6 +83,9 @@ namespace TwinWings.Race
          RacerId = racerId;
          Player = new TrackPlaybackPlayer(record);
          Spring = new RailSpringModel(k, c, maxOffset, maxPushVel);
+         _playbackOriginPosition = position;
+         _playbackOriginRotation = rotation;
+         _prevRailPos = position;
          transform.SetPositionAndRotation(position, rotation);
       }
 
@@ -129,8 +134,10 @@ namespace TwinWings.Race
             return;
          }
 
-         if (Player.SamplePose(out Vector3 railPos, out Quaternion _))
+         if (Player.SamplePose(out Vector3 recordedPosition, out Quaternion recordedRotation))
          {
+            GhostTrackPoseMath.ToWorld(Record.coordinateSpace, recordedPosition, recordedRotation,
+               _playbackOriginPosition, _playbackOriginRotation, out Vector3 railPos, out Quaternion _);
             Spring.Tick(dt);
             Vector3 pos = Spring.ComposePosition(railPos);
 

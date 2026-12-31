@@ -26,7 +26,8 @@ namespace TwinWings.Tests.EditMode
          recorder.Capture(0f, Vector3.zero, Quaternion.identity);
          GhostTrackRecord record = recorder.Complete(1f, Vector3.forward, Quaternion.identity);
 
-         Assert.That(record.schemaVersion, Is.EqualTo(2));
+         Assert.That(record.schemaVersion, Is.EqualTo(3));
+         Assert.That(record.coordinateSpace, Is.EqualTo(GhostCoordinateSpace.World));
          Assert.That(record.sampleInterval, Is.EqualTo(0.05f).Within(0.0001f));
          Assert.That(record.sampleRateHz, Is.EqualTo(20f).Within(0.001f));
          Assert.That(record.recordedSpawnSlotIndex, Is.EqualTo(4));
