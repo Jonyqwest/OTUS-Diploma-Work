@@ -9,12 +9,21 @@ namespace TwinWings.Race
    {
       public int order = 1;
       public float radius = 12f;
+      [Tooltip("Подъём префаба POINT над точкой основания. Pivot POINT — центр эффекта, а не земля.")]
+      public float baseHeightOffset = 4.5f;
 
       private const int CircleSegments = 32;
 
 #if UNITY_EDITOR
       private static GUIStyle _labelStyle;
 #endif
+
+      [ContextMenu("Приземлить основание к поверхности")]
+      private void ContextSnapToGround()
+      {
+         if (!TrackSurfacePlacement.SnapToSurface(transform))
+            Debug.LogWarning($"[Track] Для POINT {order} поверхность под маркером не найдена.");
+      }
 
       private void OnDrawGizmos()
       {

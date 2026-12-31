@@ -19,6 +19,8 @@ namespace TwinWings.Data
       public Vector3 position;
       public Quaternion rotation;
       public float radius;
+      // Высота центра префаба над опорой маркера: у POINT pivot находится в центре эффекта.
+      public float baseHeightOffset;
    }
 
    public enum TrackCoordinateSpace

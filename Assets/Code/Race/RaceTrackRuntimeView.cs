@@ -48,9 +48,10 @@ namespace TwinWings.Race
          GameObject checkpointPrefab = _checkpointPrefab != null ? _checkpointPrefab : Resources.Load<GameObject>("Prefabs/Track/POINT");
          foreach (TrackCheckpoint cp in _definition.checkpoints)
          {
+            Vector3 checkpointWorldPosition = ToWorld(cp.position) + Vector3.up * cp.baseHeightOffset;
             if (checkpointPrefab != null)
             {
-               GameObject go = Object.Instantiate(checkpointPrefab, ToWorld(cp.position), ToWorldRotation(cp.rotation), _generatedRoot.transform);
+               GameObject go = Object.Instantiate(checkpointPrefab, checkpointWorldPosition, ToWorldRotation(cp.rotation), _generatedRoot.transform);
                go.name = $"POINT_{cp.order}";
                var beacon = go.GetComponentInChildren<TrackBeaconView>();
                if (beacon != null)
@@ -62,7 +63,7 @@ namespace TwinWings.Race
             else
             {
                // Резервный вариант, если ассет POINT не загрузился.
-               GameObject go = CreateChild($"Checkpoint_{cp.order}", ToWorld(cp.position), ToWorldRotation(cp.rotation));
+               GameObject go = CreateChild($"Checkpoint_{cp.order}", checkpointWorldPosition, ToWorldRotation(cp.rotation));
                var collider = go.AddComponent<SphereCollider>();
                collider.isTrigger = true;
                collider.radius = cp.radius;

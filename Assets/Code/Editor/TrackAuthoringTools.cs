@@ -193,6 +193,7 @@ namespace TwinWings.Editor
                position = ToLocalPosition(c.transform.position, startPosition, startRotation),
                rotation = ToLocalRotation(c.transform.rotation, startRotation),
                radius = c.radius,
+               baseHeightOffset = c.baseHeightOffset,
             });
          }
 

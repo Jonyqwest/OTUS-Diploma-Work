@@ -79,7 +79,8 @@ namespace TwinWings.Editor
                continue;
 
             foreach (TrackCheckpointMarker marker in root.GetComponentsInChildren<TrackCheckpointMarker>(true))
-               SyncMarker(marker.gameObject, pointPrefab, false, "[Preview] POINT", activeMarkers);
+               SyncMarker(marker.gameObject, pointPrefab, false, "[Preview] POINT", activeMarkers,
+                  Vector3.up * marker.baseHeightOffset);
             foreach (TrackFinishMarker marker in root.GetComponentsInChildren<TrackFinishMarker>(true))
                SyncMarker(marker.gameObject, finishPrefab, false, "[Preview] FINISH", activeMarkers);
             foreach (TrackRingMarker marker in root.GetComponentsInChildren<TrackRingMarker>(true))
@@ -101,7 +102,7 @@ namespace TwinWings.Editor
       }
 
       private static void SyncMarker(GameObject marker, GameObject prefab, bool usePrefabRotation,
-         string previewName, HashSet<GameObject> activeMarkers)
+         string previewName, HashSet<GameObject> activeMarkers, Vector3 positionOffset = default)
       {
          if (marker == null || prefab == null)
             return;
@@ -127,7 +128,7 @@ namespace TwinWings.Editor
          go.name = previewName;
          go.transform.SetParent(marker.transform, true);
          Quaternion rotation = usePrefabRotation ? prefab.transform.rotation : marker.transform.rotation;
-         go.transform.SetPositionAndRotation(marker.transform.position, rotation);
+         go.transform.SetPositionAndRotation(marker.transform.position + positionOffset, rotation);
          go.transform.localScale = prefab.transform.localScale;
          if (go.activeSelf != marker.activeInHierarchy)
             go.SetActive(marker.activeInHierarchy);
@@ -150,6 +151,38 @@ namespace TwinWings.Editor
                break;
             }
          }
+      }
+
+      [MenuItem("TwinWings/Track/Инструменты расстановки/Приземлить выбранные маркеры %&g", false, 10)]
+      public static void GroundSelectedMarkers()
+      {
+         var targets = new List<Transform>();
+         var seen = new HashSet<Transform>();
+         foreach (GameObject selected in Selection.gameObjects)
+         {
+            if (selected == null)
+               continue;
+            bool isMarker = selected.GetComponent<TrackCheckpointMarker>() != null ||
+                            selected.GetComponent<TrackRingMarker>() != null ||
+                            selected.GetComponent<TrackFinishMarker>() != null;
+            if (isMarker && seen.Add(selected.transform))
+               targets.Add(selected.transform);
+         }
+
+         if (targets.Count == 0)
+         {
+            Debug.LogWarning("[Track] Выдели один или несколько маркеров чекпоинта, кольца или финиша для приземления.");
+            return;
+         }
+
+         int grounded = 0;
+         foreach (Transform target in targets)
+         {
+            if (TrackSurfacePlacement.SnapToSurface(target))
+               grounded++;
+         }
+         Debug.Log($"[Track] Приземление выполнено: {grounded} из {targets.Count}. " +
+                   "Это разовое действие — постоянного следования за рельефом нет. Отмена: Ctrl/Cmd+Z.");
       }
 
       private static void ClearAll()
