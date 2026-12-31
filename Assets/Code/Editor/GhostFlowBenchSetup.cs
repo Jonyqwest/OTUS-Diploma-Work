@@ -7,7 +7,7 @@ namespace TwinWings.Editor
 {
    public static class GhostFlowBenchSetup
    {
-      [MenuItem("TwinWings/Track/Добавить тестовых призраков в открытую сцену")]
+      [MenuItem("TwinWings/Track/Debug/Добавить тестовых призраков в открытую сцену", false, 100)]
       public static void AddBenchToOpenScene()
       {
          RaceTrackRuntimeView view = Object.FindAnyObjectByType<RaceTrackRuntimeView>();

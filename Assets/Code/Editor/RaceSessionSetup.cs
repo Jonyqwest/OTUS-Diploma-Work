@@ -9,7 +9,7 @@ namespace TwinWings.Editor
 {
    public static class RaceSessionSetup
    {
-      [MenuItem("TwinWings/Track/Подготовить сцену для петли гонки (отключить полигон, 15 участников)")]
+      [MenuItem("TwinWings/Track/Debug/Подготовить сцену для петли гонки (отключить полигон, 15 участников)", false, 100)]
       public static void PrepareFullRaceDemo()
       {
          foreach (GhostFlowBench bench in Object.FindObjectsByType<GhostFlowBench>(FindObjectsSortMode.None))
@@ -50,7 +50,7 @@ namespace TwinWings.Editor
                    "Просто нажми Play и смотри в окно Game.");
       }
 
-      [MenuItem("TwinWings/Track/Добавить петлю гонки (сессия) в открытую сцену")]
+      [MenuItem("TwinWings/Track/Debug/Добавить петлю гонки (сессия) в открытую сцену", false, 100)]
       public static void AddSessionToOpenScene()
       {
          EnsureSessionObject();

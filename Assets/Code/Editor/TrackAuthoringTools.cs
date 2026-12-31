@@ -14,7 +14,7 @@ namespace TwinWings.Editor
       private const string AssetFolder = "Assets/Game/Resources/TrackDefinitions";
       private const string PrefabFolder = "Assets/Game/Resources/Prefabs/Track";
 
-      [MenuItem("TwinWings/Track/Собрать TrackDefinition из маркеров")]
+      [MenuItem("TwinWings/Track/2. Собрать TrackDefinition", false, 1)]
       public static void CollectFromMarkers()
       {
          TrackAuthoringRoot root = FindRoot();
@@ -27,7 +27,7 @@ namespace TwinWings.Editor
          CollectFromRoot(root);
       }
 
-      [MenuItem("TwinWings/Track/Поднять версию трассы (TrackVersion +1)")]
+      [MenuItem("TwinWings/Track/4. Поднять версию трассы", false, 3)]
       public static void BumpTrackVersion()
       {
          TrackAuthoringRoot root = FindRoot();
@@ -58,7 +58,7 @@ namespace TwinWings.Editor
       }
 
       // Создаёт только редактируемый каркас в сцене. Ассет появится после проверки trackId и нажатия «Собрать».
-      [MenuItem("TwinWings/Track/Создать новый вариант разметки трассы")]
+      [MenuItem("TwinWings/Track/1. Создать разметку трассы", false, 0)]
       public static void CreateEmptyVariant()
       {
          Vector3 position = Selection.activeTransform != null ? Selection.activeTransform.position : Vector3.zero;
@@ -73,6 +73,8 @@ namespace TwinWings.Editor
          Undo.RegisterCreatedObjectUndo(environmentGo, "Create static track environment");
 
          CreateChildMarker(rootGo.transform, "START", Vector3.zero, Quaternion.identity).AddComponent<TrackStartMarker>();
+         Transform checkpointsGroup = CreateGroup(rootGo.transform, "Checkpoints");
+         Transform ringsGroup = CreateGroup(rootGo.transform, "Rings");
 
          Vector3[] localPoints =
          {
@@ -82,7 +84,7 @@ namespace TwinWings.Editor
          };
          for (int i = 0; i < localPoints.Length; i++)
          {
-            GameObject cp = CreateChildMarker(rootGo.transform, $"Checkpoint_{i + 1}", localPoints[i], Quaternion.identity);
+            GameObject cp = CreateChildMarker(checkpointsGroup, $"Checkpoint_{i + 1}", localPoints[i], Quaternion.identity);
             TrackCheckpointMarker marker = cp.AddComponent<TrackCheckpointMarker>();
             marker.order = i + 1;
             marker.radius = 12f;
@@ -93,7 +95,7 @@ namespace TwinWings.Editor
             float t = (i + 1f) / 9f;
             Vector3 p = Vector3.Lerp(new Vector3(0f, 0f, 12f), localPoints[localPoints.Length - 1], t);
             p.x += Mathf.Sin(t * Mathf.PI * 2f) * 5f;
-            CreateChildMarker(rootGo.transform, $"Ring_{i + 1}", p, Quaternion.identity).AddComponent<TrackRingMarker>();
+            CreateChildMarker(ringsGroup, $"Ring_{i + 1}", p, Quaternion.identity).AddComponent<TrackRingMarker>();
          }
 
          GameObject finishGo = CreateChildMarker(rootGo.transform, "FINISH", new Vector3(0f, 0f, 175f), Quaternion.identity);
@@ -104,7 +106,7 @@ namespace TwinWings.Editor
          Undo.RegisterCreatedObjectUndo(rootGo, "Create track authoring variant");
          EditorSceneManager.MarkSceneDirty(rootGo.scene);
          Debug.Log($"[Track] Создан новый каркас разметки в позиции {position}. Первым делом задай уникальный Track Id " +
-                   "(сейчас paradise-custom-01), расставь START/FINISH/чекпоинты, затем вызови «Собрать TrackDefinition из маркеров».");
+                   "(сейчас paradise-custom-01), расставь START/FINISH/чекпоинты, затем вызови «2. Собрать TrackDefinition».");
       }
 
       public static TrackDefinition CollectFromRoot(TrackAuthoringRoot root)
@@ -256,7 +258,7 @@ namespace TwinWings.Editor
          return asset;
       }
 
-      [MenuItem("TwinWings/Track/Сохранить префаб трассы и связать ассет")]
+      [MenuItem("TwinWings/Track/3. Сохранить префаб окружения и связать ассет", false, 2)]
       public static void SaveTrackPrefab()
       {
          TrackAuthoringRoot root = FindRoot();
@@ -267,7 +269,7 @@ namespace TwinWings.Editor
          }
          if (root.Definition == null)
          {
-            Debug.LogWarning("[Track] Сначала вызови «Собрать TrackDefinition из маркеров».");
+            Debug.LogWarning("[Track] Сначала вызови «2. Собрать TrackDefinition».");
             return;
          }
          if (root.Environment == null)
@@ -304,7 +306,7 @@ namespace TwinWings.Editor
                    "Все последующие изменения геометрии применяй через Apply to Prefab.");
       }
 
-      [MenuItem("TwinWings/Track/Создать демонстрационную разметку трассы (маркеры)")]
+      [MenuItem("TwinWings/Track/Debug/Создать демонстрационную разметку трассы (маркеры)", false, 100)]
       public static void CreateDemoMarkers()
       {
          var rootGo = new GameObject("TrackAuthoring_ParadiseTutorial");
@@ -315,6 +317,8 @@ namespace TwinWings.Editor
          root.SetEnvironment(environmentGo.AddComponent<TrackInstance>());
 
          CreateChildMarker(rootGo.transform, "START", Vector3.zero, Quaternion.identity).AddComponent<TrackStartMarker>();
+         Transform checkpointsGroup = CreateGroup(rootGo.transform, "Checkpoints");
+         Transform ringsGroup = CreateGroup(rootGo.transform, "Rings");
 
          Vector3[] points =
          {
@@ -325,7 +329,7 @@ namespace TwinWings.Editor
          };
          for (int i = 0; i < points.Length; i++)
          {
-            GameObject cp = CreateChildMarker(rootGo.transform, $"Checkpoint_{i + 1}", points[i], Quaternion.identity);
+            GameObject cp = CreateChildMarker(checkpointsGroup, $"Checkpoint_{i + 1}", points[i], Quaternion.identity);
             TrackCheckpointMarker marker = cp.AddComponent<TrackCheckpointMarker>();
             marker.order = i + 1;
             marker.radius = 12f;
@@ -336,7 +340,7 @@ namespace TwinWings.Editor
             float t = i / 11f;
             Vector3 pos = Vector3.Lerp(points[0], points[points.Length - 1], t);
             pos.y += Mathf.Sin(t * Mathf.PI * 2f) * 3f;
-            CreateChildMarker(rootGo.transform, $"Ring_{i + 1}", pos, Quaternion.identity).AddComponent<TrackRingMarker>();
+            CreateChildMarker(ringsGroup, $"Ring_{i + 1}", pos, Quaternion.identity).AddComponent<TrackRingMarker>();
          }
 
          GameObject finish = CreateChildMarker(rootGo.transform, "FINISH", points[points.Length - 1] + Vector3.forward * 48f, Quaternion.identity);
@@ -344,7 +348,7 @@ namespace TwinWings.Editor
 
          Selection.activeGameObject = rootGo;
          Undo.RegisterCreatedObjectUndo(rootGo, "Create track authoring markers");
-         Debug.Log("[Track] Демонстрационные маркеры созданы. Подвигай их и вызови «Собрать TrackDefinition из маркеров».");
+         Debug.Log("[Track] Демонстрационные маркеры созданы. Подвигай их и вызови «2. Собрать TrackDefinition».");
       }
 
       private static TrackSpawnSlotMarker FindFirstLegacySpawn(TrackAuthoringRoot root)
@@ -380,6 +384,15 @@ namespace TwinWings.Editor
 
       private static Quaternion ToLocalRotation(Quaternion worldRotation, Quaternion startWorldRotation) =>
          Quaternion.Inverse(startWorldRotation) * worldRotation;
+
+      private static Transform CreateGroup(Transform parent, string name)
+      {
+         var group = new GameObject(name);
+         group.transform.SetParent(parent, false);
+         group.transform.localPosition = Vector3.zero;
+         group.transform.localRotation = Quaternion.identity;
+         return group.transform;
+      }
 
       private static GameObject CreateChildMarker(Transform parent, string name, Vector3 localPosition, Quaternion localRotation)
       {

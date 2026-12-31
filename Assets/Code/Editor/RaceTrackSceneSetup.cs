@@ -12,7 +12,7 @@ namespace TwinWings.Editor
    {
       public const string RaceScenePath = "Assets/Game/!Scenes/Race_ParadiseTutorial.unity";
 
-      [MenuItem("TwinWings/Track/Создать сцену обучающей гонки (Race_ParadiseTutorial)")]
+      [MenuItem("TwinWings/Track/Debug/Создать сцену обучающей гонки (Race_ParadiseTutorial)", false, 100)]
       public static void CreateRaceScene()
       {
          if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -33,6 +33,8 @@ namespace TwinWings.Editor
 
          // START — ноль локальной системы трассы. Решётка генерируется от него по общим правилам.
          NewChild(authoringGo.transform, "START", Vector3.zero).AddComponent<TrackStartMarker>();
+         Transform checkpointsGroup = CreateGroup(authoringGo.transform, "Checkpoints");
+         Transform ringsGroup = CreateGroup(authoringGo.transform, "Rings");
 
          Vector3[] cps =
          {
@@ -44,7 +46,7 @@ namespace TwinWings.Editor
          };
          for (int i = 0; i < cps.Length; i++)
          {
-            GameObject cp = NewChild(authoringGo.transform, $"Checkpoint_{i + 1}", cps[i]);
+            GameObject cp = NewChild(checkpointsGroup, $"Checkpoint_{i + 1}", cps[i]);
             var marker = cp.AddComponent<TrackCheckpointMarker>();
             marker.order = i + 1;
             marker.radius = 14f;
@@ -60,7 +62,7 @@ namespace TwinWings.Editor
          {
             float t = (i + 1f) / 21f;
             Vector3 p = SampleRoute(route, t * cps.Length);
-            GameObject ring = NewChild(authoringGo.transform, $"Ring_{i + 1}", p);
+            GameObject ring = NewChild(ringsGroup, $"Ring_{i + 1}", p);
             ring.AddComponent<TrackRingMarker>();
          }
 
@@ -112,6 +114,15 @@ namespace TwinWings.Editor
          float f = clamped - i;
          // Простая кривая Чебышёва/плавной дуги через sin-смещение высоты между точками.
          return Vector3.Lerp(points[i], points[i + 1], f) + Vector3.up * (Mathf.Sin(f * Mathf.PI) * 2.5f);
+      }
+
+      private static Transform CreateGroup(Transform parent, string name)
+      {
+         var group = new GameObject(name);
+         group.transform.SetParent(parent, false);
+         group.transform.localPosition = Vector3.zero;
+         group.transform.localRotation = Quaternion.identity;
+         return group.transform;
       }
 
       private static GameObject NewChild(Transform parent, string name, Vector3 localPos)
