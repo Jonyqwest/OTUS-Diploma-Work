@@ -22,10 +22,10 @@ namespace TwinWings.Editor
             "Удаляются все сохранённые версии этой трассы (любой trackVersion) только по этому Track Id. " +
             "Записи других трасс не затрагиваются.", MessageType.None);
 
-         bool enabled = !string.IsNullOrWhiteSpace(root.trackId);
+         bool enabled = !string.IsNullOrWhiteSpace(root.trackId) && filesCount > 0;
          using (new EditorGUI.DisabledScope(!enabled))
          {
-            if (GUILayout.Button($"Удалить записанных фантомов этой трассы ({filesCount})", GUILayout.Height(30f)))
+            if (GUILayout.Button("Удалить фантомов на этой трассе", GUILayout.Height(30f)))
             {
                int deleted = store.DeleteAllForTrack(root.trackId);
                Debug.Log($"[Track] Для трассы '{root.trackId}' удалено записей фантомов: {deleted}. " +
