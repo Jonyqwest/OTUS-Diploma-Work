@@ -170,6 +170,7 @@ namespace TwinWings.Editor
          TrackRingMarker[] rings = root.GetComponentsInChildren<TrackRingMarker>(true);
 
          asset.trackId = root.trackId;
+         asset.raceType = root.raceType;
          asset.trackVersion = Mathf.Max(1, root.trackVersion);
          asset.landscapeVersion = Mathf.Max(1, root.landscapeVersion);
          asset.sceneName = string.IsNullOrEmpty(root.sceneName) ? root.gameObject.scene.name : root.sceneName;

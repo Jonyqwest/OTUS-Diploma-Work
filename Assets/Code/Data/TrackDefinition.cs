@@ -31,6 +31,14 @@ namespace TwinWings.Data
       StartLocal = 1,
    }
 
+   public enum TrackRaceType
+   {
+      // Классика: открыт только следующий по order чекпоинт, пройденный исчезает.
+      OrderedCheckpoints = 0,
+      // Все чекпоинты открыты сразу, порядок произвольный, собранный исчезает.
+      FreeOrderCheckpoints = 1,
+   }
+
    // Единственный источник правды о трассе. Геометрия живёт в trackPrefab,
    // а разметка и фантомы используют переносимые координаты относительно START.
    [CreateAssetMenu(fileName = "TrackDefinition", menuName = "TwinWings/Track Definition")]
@@ -42,6 +50,10 @@ namespace TwinWings.Data
       [Tooltip("Только для совместимости со старым сценарным запуском. Новый запуск использует trackPrefab без загрузки сцены.")]
       public string sceneName = "Race_ParadiseTutorial";
       public TrackCoordinateSpace coordinateSpace = TrackCoordinateSpace.World;
+      [Header("Тип гонки и условия открытия финиша")]
+      [Tooltip("OrderedCheckpoints — строго по порядку. FreeOrderCheckpoints — все открыты, последовательность не важна. Финиш всегда после полного набора.")]
+      public TrackRaceType raceType = TrackRaceType.OrderedCheckpoints;
+
       [Tooltip("Только статическая геометрия мира: меши, дороги, фонтаны и коллайдеры. Без START, колец и чекпоинтов.")]
       public GameObject trackPrefab;
       [Header("Положение START относительно корня префаба окружения на сцене разметки")]

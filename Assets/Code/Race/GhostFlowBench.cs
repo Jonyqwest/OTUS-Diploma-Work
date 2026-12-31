@@ -315,6 +315,7 @@ namespace TwinWings.Race
          {
             _trackView.TrackInstance = _trackInstance;
             _trackView.Build(_trackInput, playerRigidbody);
+            _trackView.ApplyCheckpointProgress(_trackRun);
          }
 
          // Синтетические эталонные записи, каждая изначально построена под СВОЙ слот (для тестового полигона).
@@ -560,7 +561,10 @@ namespace TwinWings.Race
          }
 
          while (_trackInput.TryConsumeCheckpoint(out int order))
-            _trackRun.PassCheckpoint(order);
+         {
+            if (_trackRun.PassCheckpoint(order))
+               _trackView?.ApplyCheckpointProgress(_trackRun);
+         }
       }
 
       private bool IsCompatibleLocalRecord(GhostTrackRecord record)

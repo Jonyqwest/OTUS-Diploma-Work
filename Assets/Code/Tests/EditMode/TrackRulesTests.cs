@@ -38,8 +38,12 @@ namespace TwinWings.Tests
          var run = new TrackRunAggregate();
          run.ResetForTrack(track);
 
+         Assert.That(run.IsCheckpointOpen(1), Is.True);
+         Assert.That(run.IsCheckpointOpen(2), Is.False);
          Assert.That(run.PassCheckpoint(2), Is.False, "Чекпоинт 2 нельзя пройти раньше чекпоинта 1");
          Assert.That(run.PassCheckpoint(1), Is.True);
+         Assert.That(run.IsCheckpointOpen(1), Is.False);
+         Assert.That(run.IsCheckpointOpen(2), Is.True);
          Assert.That(run.PassCheckpoint(2), Is.True);
          Assert.That(run.AllCheckpointsPassed, Is.True);
 
@@ -47,6 +51,38 @@ namespace TwinWings.Tests
          Assert.That(run.CollectRing(1), Is.False, "Повторный сбор того же кольца не засчитывается");
          Assert.That(run.CollectedRings, Is.EqualTo(1));
          Object.DestroyImmediate(track);
+      }
+
+      [Test]
+      public void FreeOrderModeAcceptsAnyOrderAndCompletesOnlyAfterFullSet()
+      {
+         TrackDefinition track = CreateValid();
+         track.raceType = TrackRaceType.FreeOrderCheckpoints;
+         track.checkpoints.Add(new TrackCheckpoint { order = 3, radius = 10f });
+         var run = new TrackRunAggregate();
+         run.ResetForTrack(track);
+
+         try
+         {
+            Assert.That(run.IsCheckpointOpen(1), Is.True);
+            Assert.That(run.IsCheckpointOpen(2), Is.True);
+            Assert.That(run.IsCheckpointOpen(3), Is.True);
+            Assert.That(run.AllCheckpointsPassed, Is.False);
+
+            Assert.That(run.PassCheckpoint(3), Is.True);
+            Assert.That(run.PassCheckpoint(3), Is.False, "Пройденный чекпоинт нельзя собрать повторно");
+            Assert.That(run.IsCheckpointOpen(3), Is.False);
+            Assert.That(run.AllCheckpointsPassed, Is.False);
+
+            Assert.That(run.PassCheckpoint(1), Is.True);
+            Assert.That(run.AllCheckpointsPassed, Is.False);
+            Assert.That(run.PassCheckpoint(2), Is.True);
+            Assert.That(run.AllCheckpointsPassed, Is.True);
+         }
+         finally
+         {
+            Object.DestroyImmediate(track);
+         }
       }
    }
 }

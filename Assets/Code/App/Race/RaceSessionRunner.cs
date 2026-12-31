@@ -225,6 +225,7 @@ namespace TwinWings.App.Race
             _trackView.Definition = _definition;
             _trackView.TrackInstance = _trackInstance;
             _trackView.Build(_input, _playerRigidbody);
+            _trackView.ApplyCheckpointProgress(_trackRun);
          }
 
          SpawnGhosts();
@@ -347,12 +348,20 @@ namespace TwinWings.App.Race
          }
 
          while (_input.TryConsumeCheckpoint(out int order))
-            _trackRun.PassCheckpoint(order);
+         {
+            if (_trackRun.PassCheckpoint(order))
+            {
+               _trackView?.ApplyCheckpointProgress(_trackRun);
+               Debug.Log($"[RaceSession] Чекпоинт {order} засчитан ({_trackRun.PassedCount}/{_trackRun.TotalCount}). " +
+                         (_trackRun.AllCheckpointsPassed ? "Все чекпоинты собраны — ФИНИШ ОТКРЫТ." : "Открыт следующий чекпоинт."));
+            }
+         }
 
          ProcessGhostFinishCrossings();
 
-         // Игрок получает финиш ТОЛЬКО после честного пересечения финишной плоскости.
-         if (_input.TryConsumeFinish() && Scenario.Phase == RacePhase.Running)
+         // Сигналы финиша читаем всегда (чтобы ранние не копились), но зачитываем только после всех чекпоинтов.
+         bool finishSignal = _input.TryConsumeFinish();
+         if (finishSignal && Scenario.Phase == RacePhase.Running && _trackRun.AllCheckpointsPassed)
          {
             int place = 1;
             float playerCrossingTime = _playerFinishCrossingTime > 0f ? _playerFinishCrossingTime : Time.time;
@@ -522,7 +531,8 @@ namespace TwinWings.App.Race
             return;
          }
 
-         if (!_playerCrossedFinishLine && FinishLineCrossingMath.TryGetCrossing(_previousPlayerPosition, playerNow,
+         if (!_playerCrossedFinishLine && _trackRun.AllCheckpointsPassed &&
+             FinishLineCrossingMath.TryGetCrossing(_previousPlayerPosition, playerNow,
                 finishPosition, finishRotation, _definition.finishBoxSize, out Vector3 _, out float playerFraction))
          {
             _crossingsThisStep.Add(new FinishCrossingCandidate { IsPlayer = true, Fraction = playerFraction });
@@ -1023,7 +1033,7 @@ namespace TwinWings.App.Race
          }
          else if (Scenario.Phase == RacePhase.Running)
          {
-            Rect panel = new Rect(x, 14f, w, 138f);
+            Rect panel = new Rect(x, 14f, w, 170f);
             GUI.Box(panel, GUIContent.none);
             float p = EvaluateWorldProgress(_playerAvatar != null ? _playerAvatar.transform.position : Vector3.zero);
             var opp = new List<float>();
@@ -1039,7 +1049,16 @@ namespace TwinWings.App.Race
             GUI.Label(new Rect(panel.x + 20f, panel.y + 10f, w - 40f, 44f), $"ГОНКА  {Scenario.RaceTime:F1} с   —   Место {place} из {_ghosts.Count + 1}", _headerStyle);
             string slideTag = _playerBall != null && _playerBall.IsSliding ? "   [ПОДКАТ АКТИВЕН]" : "";
             GUI.Label(new Rect(panel.x + 20f, panel.y + 62f, w - 40f, 34f), $"Колечки: {_trackRun.CollectedRings}    Чекпоинты: {_trackRun.PassedCount}/{_trackRun.TotalCount}    Баланс: {Wallet.Balance}{slideTag}", _bodyStyle);
-            GUI.Label(new Rect(panel.x + 20f, panel.y + 98f, w - 40f, 30f), $"{restartKey} — заново     {exitKey} — выход в обзор", _bodyStyle);
+            string nextCheckpoint = _definition.checkpoints.Count > 0
+               ? _definition.checkpoints[Mathf.Clamp(_trackRun.PassedCount, 0, _definition.checkpoints.Count - 1)].order.ToString()
+               : "-";
+            string objective = _trackRun.AllCheckpointsPassed
+               ? "ФИНИШ ОТКРЫТ — пересеките финишную линию!"
+               : (_definition.raceType == TrackRaceType.OrderedCheckpoints
+                  ? $"Строго по порядку: открыт POINT {nextCheckpoint} ({_trackRun.PassedCount}/{_trackRun.TotalCount})"
+                  : $"Все чекпоинты открыты — соберите в любом порядке ({_trackRun.PassedCount}/{_trackRun.TotalCount})");
+            GUI.Label(new Rect(panel.x + 20f, panel.y + 98f, w - 40f, 30f), objective, _bodyStyle);
+            GUI.Label(new Rect(panel.x + 20f, panel.y + 130f, w - 40f, 30f), $"{restartKey} — заново     {exitKey} — выход в обзор", _bodyStyle);
          }
          else if (Scenario.Phase == RacePhase.Finished && Scenario.LastResult != null)
          {

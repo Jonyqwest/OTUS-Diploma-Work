@@ -75,6 +75,7 @@ namespace TwinWings.Domains.Track
    {
       private TrackDefinition _track;
       private readonly HashSet<int> _collectedRingIds = new();
+      private readonly HashSet<int> _passedCheckpointOrders = new HashSet<int>();
 
       public int PassedCount { get; private set; }
       public int TotalCount { get; private set; }
@@ -92,15 +93,29 @@ namespace TwinWings.Domains.Track
          CollectedRings = 0;
          ElapsedTime = 0f;
          _collectedRingIds.Clear();
+         _passedCheckpointOrders.Clear();
+      }
+
+      public bool IsCheckpointPassed(int order) => _passedCheckpointOrders.Contains(order);
+
+      public bool IsCheckpointOpen(int order)
+      {
+         if (_track == null || _track.checkpoints == null || IsCheckpointPassed(order) || AllCheckpointsPassed)
+            return false;
+         if (_track.raceType == TrackRaceType.OrderedCheckpoints)
+            return _track.checkpoints[PassedCount].order == order;
+
+         for (int i = 0; i < _track.checkpoints.Count; i++)
+         {
+            if (_track.checkpoints[i].order == order)
+               return true;
+         }
+         return false;
       }
 
       public bool PassCheckpoint(int order)
       {
-         if (_track == null || AllCheckpointsPassed)
-            return false;
-
-         int expectedOrder = _track.checkpoints[PassedCount].order;
-         if (order != expectedOrder)
+         if (!IsCheckpointOpen(order) || !_passedCheckpointOrders.Add(order))
             return false;
 
          PassedCount++;

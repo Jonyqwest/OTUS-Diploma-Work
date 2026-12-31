@@ -8,6 +8,9 @@ namespace TwinWings.Race
    public sealed class TrackAuthoringRoot : MonoBehaviour
    {
       public string trackId = "paradise-tutorial-01";
+      [Header("Тип гонки")]
+      [Tooltip("Копируется в TrackDefinition при сборке. Ordered — строго по порядку; FreeOrder — все открыты.")]
+      public TrackRaceType raceType = TrackRaceType.OrderedCheckpoints;
       public int trackVersion = 1;
       public int landscapeVersion = 1;
       public string sceneName = "Race_ParadiseTutorial";

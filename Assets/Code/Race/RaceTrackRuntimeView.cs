@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TwinWings.Data;
+using TwinWings.Domains.Track;
 using UnityEngine;
 
 namespace TwinWings.Race
@@ -21,6 +22,7 @@ namespace TwinWings.Race
       private readonly List<TrackRingTrigger> _rings = new();
       private readonly List<RingCollectibleView> _ringViews = new();
       private readonly List<TrackBeaconView> _beacons = new();
+      private readonly Dictionary<int, GameObject> _checkpointVisualObjects = new Dictionary<int, GameObject>();
 
       public TrackDefinition Definition
       {
@@ -49,11 +51,13 @@ namespace TwinWings.Race
          foreach (TrackCheckpoint cp in _definition.checkpoints)
          {
             Vector3 checkpointWorldPosition = ToWorld(cp.position) + Vector3.up * cp.baseHeightOffset;
+            GameObject visualObject;
             if (checkpointPrefab != null)
             {
                GameObject go = Object.Instantiate(checkpointPrefab, checkpointWorldPosition, ToWorldRotation(cp.rotation), _generatedRoot.transform);
                go.name = $"POINT_{cp.order}";
                var beacon = go.GetComponentInChildren<TrackBeaconView>();
+               visualObject = beacon != null ? beacon.gameObject : go;
                if (beacon != null)
                {
                   beacon.Configure(cp.order, cp.radius, false, input, trackedBody);
@@ -64,6 +68,7 @@ namespace TwinWings.Race
             {
                // Резервный вариант, если ассет POINT не загрузился.
                GameObject go = CreateChild($"Checkpoint_{cp.order}", checkpointWorldPosition, ToWorldRotation(cp.rotation));
+               visualObject = go;
                var collider = go.AddComponent<SphereCollider>();
                collider.isTrigger = true;
                collider.radius = cp.radius;
@@ -71,6 +76,7 @@ namespace TwinWings.Race
                var trigger = go.AddComponent<TrackCheckpointTrigger>();
                trigger.Configure(cp.order, input, trackedBody);
             }
+            _checkpointVisualObjects[cp.order] = visualObject;
          }
 
          GameObject finishPrefab = _finishPrefab != null ? _finishPrefab : Resources.Load<GameObject>("Prefabs/Track/FINISH");
@@ -116,6 +122,21 @@ namespace TwinWings.Race
          }
       }
 
+      public void ApplyCheckpointProgress(TrackRunAggregate trackRun)
+      {
+         if (trackRun == null || _definition == null)
+            return;
+
+         foreach (TrackCheckpoint cp in _definition.checkpoints)
+         {
+            if (!_checkpointVisualObjects.TryGetValue(cp.order, out GameObject visualObject) || visualObject == null)
+               continue;
+            bool shouldBeActive = trackRun.IsCheckpointOpen(cp.order);
+            if (visualObject.activeSelf != shouldBeActive)
+               visualObject.SetActive(shouldBeActive);
+         }
+      }
+
       public void ResetRunObjects()
       {
          foreach (TrackRingTrigger ring in _rings)
@@ -142,6 +163,7 @@ namespace TwinWings.Race
          _rings.Clear();
          _ringViews.Clear();
          _beacons.Clear();
+         _checkpointVisualObjects.Clear();
          if (_generatedRoot != null)
          {
             Destroy(_generatedRoot);
