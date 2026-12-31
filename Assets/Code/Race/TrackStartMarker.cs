@@ -9,7 +9,7 @@ namespace TwinWings.Race
    // остальные строятся от его forward/right по правилам StartGridRules.
    public sealed class TrackStartMarker : MonoBehaviour
    {
-      private const float CapsuleHeight = 4f;
+      private const float CapsuleHeight = 2f;
       private const float CapsuleRadius = 0.65f;
       private const int CircleSegments = 16;
 
@@ -46,7 +46,14 @@ namespace TwinWings.Race
       private static void DrawWireCapsule(Vector3 basePosition, Quaternion rotation)
       {
          Matrix4x4 previousMatrix = Gizmos.matrix;
-         Gizmos.matrix = Matrix4x4.TRS(basePosition, rotation, Vector3.one);
+         // basePosition — опора и ступни персонажа. Центр капсулы находится на половине её высоты выше.
+         Vector3 capsuleCenter = basePosition + rotation * Vector3.up * (CapsuleHeight * 0.5f);
+         Gizmos.matrix = Matrix4x4.TRS(capsuleCenter, rotation, Vector3.one);
+
+         float bottomY = -CapsuleHeight * 0.5f;
+         float bottomCrossY = bottomY + 0.03f;
+         Gizmos.DrawLine(new Vector3(-0.85f, bottomCrossY, 0f), new Vector3(0.85f, bottomCrossY, 0f));
+         Gizmos.DrawLine(new Vector3(0f, bottomCrossY, -0.85f), new Vector3(0f, bottomCrossY, 0.85f));
 
          float halfCylinder = CapsuleHeight * 0.5f - CapsuleRadius;
          DrawCircle(new Vector3(0f, halfCylinder, 0f));
