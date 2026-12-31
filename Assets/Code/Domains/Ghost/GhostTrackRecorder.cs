@@ -28,7 +28,7 @@ namespace TwinWings.Domains.Ghost
       }
 
       public void Begin(TrackDefinition track, int spawnSlotIndex, GhostRacerProfile profile,
-         GhostCoordinateSpace coordinateSpace = GhostCoordinateSpace.World)
+         GhostCoordinateSpace coordinateSpace = GhostCoordinateSpace.World, bool positionRelativeToSlot = false)
       {
          if (track == null)
             throw new ArgumentNullException(nameof(track));
@@ -37,6 +37,7 @@ namespace TwinWings.Domains.Ghost
          {
             schemaVersion = 3,
             coordinateSpace = coordinateSpace,
+            positionRelativeToSlot = positionRelativeToSlot,
             recordId = Guid.NewGuid().ToString("N"),
             trackId = track.trackId,
             trackVersion = track.trackVersion,

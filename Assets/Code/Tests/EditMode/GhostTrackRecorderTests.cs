@@ -37,6 +37,17 @@ namespace TwinWings.Tests.EditMode
       }
 
       [Test]
+      public void ExplicitSlotReferenceFlagIsStoredInSpawnLocalRecord()
+      {
+         var recorder = new GhostTrackRecorder();
+         recorder.Begin(_track, 2, new GhostRacerProfile(), GhostCoordinateSpace.SpawnLocal, positionRelativeToSlot: true);
+         GhostTrackRecord record = recorder.Complete(0.2f, new Vector3(0f, 1.1f, 0f), Quaternion.identity);
+
+         Assert.That(record.coordinateSpace, Is.EqualTo(GhostCoordinateSpace.SpawnLocal));
+         Assert.That(record.positionRelativeToSlot, Is.True);
+      }
+
+      [Test]
       public void FixedSampleGridIsIndependentOfRenderedFrameRate()
       {
          GhostTrackRecord highFps = RecordOneSecond(1f / 120f);

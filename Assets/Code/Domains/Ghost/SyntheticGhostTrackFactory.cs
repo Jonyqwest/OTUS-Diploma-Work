@@ -81,6 +81,7 @@ namespace TwinWings.Domains.Ghost
          {
             schemaVersion = 3,
             coordinateSpace = GhostCoordinateSpace.SpawnLocal,
+            positionRelativeToSlot = true,
             recordId = Guid.NewGuid().ToString("N"),
             trackId = track.trackId,
             trackVersion = track.trackVersion,

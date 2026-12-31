@@ -28,6 +28,8 @@ namespace TwinWings.Race
       private float _playerContactCooldownRemaining;
       private Vector3 _playbackOriginPosition;
       private Quaternion _playbackOriginRotation = Quaternion.identity;
+      private bool _needsLegacySlotOriginCompensation;
+      private float _legacyOriginVerticalOffset;
 
       public bool HasCrossedFinishTrigger { get; private set; }
       public float FinishTriggerRaceTime { get; private set; }
@@ -85,6 +87,10 @@ namespace TwinWings.Race
          Spring = new RailSpringModel(k, c, maxOffset, maxPushVel);
          _playbackOriginPosition = position;
          _playbackOriginRotation = rotation;
+         _needsLegacySlotOriginCompensation = Record != null &&
+            Record.coordinateSpace == GhostCoordinateSpace.SpawnLocal &&
+            !Record.positionRelativeToSlot &&
+            Record.profile != null && Record.profile.racerKey == "local-player";
          _prevRailPos = position;
          transform.SetPositionAndRotation(position, rotation);
       }
@@ -138,6 +144,8 @@ namespace TwinWings.Race
          {
             GhostTrackPoseMath.ToWorld(Record.coordinateSpace, recordedPosition, recordedRotation,
                _playbackOriginPosition, _playbackOriginRotation, out Vector3 railPos, out Quaternion _);
+            if (_needsLegacySlotOriginCompensation)
+               railPos += _playbackOriginRotation * (Vector3.up * _legacyOriginVerticalOffset);
             Spring.Tick(dt);
             Vector3 pos = Spring.ComposePosition(railPos);
 
@@ -357,6 +365,15 @@ namespace TwinWings.Race
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;
             model.transform.localScale = Vector3.one;
+
+            if (_needsLegacySlotOriginCompensation)
+            {
+               Transform innerAvatar = model.transform.Find("AnghellHara");
+               float innerOffsetY = innerAvatar != null ? innerAvatar.localPosition.y : -1.1f;
+               _legacyOriginVerticalOffset = Mathf.Max(0f, -innerOffsetY);
+               // Для кадров до первого Tick тоже сразу показываем правильную высоту.
+               transform.position += _playbackOriginRotation * (Vector3.up * _legacyOriginVerticalOffset);
+            }
 
             foreach (AvatarAnimationBridge nestedBridge in model.GetComponentsInChildren<AvatarAnimationBridge>(true))
                nestedBridge.enabled = false;

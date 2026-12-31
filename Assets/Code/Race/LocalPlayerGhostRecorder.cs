@@ -27,17 +27,20 @@ namespace TwinWings.Race
       public bool HasMarkedFinish => _recorder != null && _recorder.HasFinishCrossing;
 
       public void Begin(TrackDefinition track, int spawnSlotIndex, GhostRacerProfile profile, Transform target,
-         GhostTrackFileStore store = null, BallCharacterController slideSource = null)
+         GhostTrackFileStore store = null, BallCharacterController slideSource = null,
+         Vector3? spawnOriginPosition = null, Quaternion? spawnOriginRotation = null)
       {
          _target = target;
          _slideSource = slideSource;
          _slideActive = false;
-         _recordingOriginPosition = target != null ? target.position : Vector3.zero;
-         _recordingOriginRotation = target != null ? FlatRotation(target.rotation) : Quaternion.identity;
+         _recordingOriginPosition = spawnOriginPosition ?? (target != null ? target.position : Vector3.zero);
+         _recordingOriginRotation = spawnOriginRotation.HasValue
+            ? FlatRotation(spawnOriginRotation.Value)
+            : (target != null ? FlatRotation(target.rotation) : Quaternion.identity);
          _store = store ?? new GhostTrackFileStore();
          LastCompletedRecord = null;
          _recorder = new GhostTrackRecorder();
-         _recorder.Begin(track, spawnSlotIndex, profile, GhostCoordinateSpace.SpawnLocal);
+         _recorder.Begin(track, spawnSlotIndex, profile, GhostCoordinateSpace.SpawnLocal, positionRelativeToSlot: true);
          _raceTime = 0f;
          SubscribeBridge(target != null ? target.GetComponentInParent<AvatarAnimationBridge>() : null);
          CaptureNow();

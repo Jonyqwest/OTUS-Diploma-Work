@@ -289,12 +289,23 @@ namespace TwinWings.Race
 
          if (recordLocalPlayer && playerRigidbody != null)
          {
+            Vector3 spawnOriginPosition = playerAvatar.transform.position;
+            Quaternion spawnOriginRotation = playerAvatar.transform.rotation;
+            foreach (TrackSpawnSlot slot in _definition.spawnSlots)
+            {
+               if (slot.slotIndex != playerSlotIndex)
+                  continue;
+               spawnOriginPosition = TrackPointToWorld(slot.position);
+               spawnOriginRotation = TrackRotationToWorld(slot.rotation);
+               break;
+            }
+
             var recorderGo = new GameObject("LocalPlayerGhostRecorder");
             recorderGo.transform.SetParent(transform, false);
             _playerRecorder = recorderGo.AddComponent<LocalPlayerGhostRecorder>();
             _playerRecorder.Begin(_definition, playerSlotIndex,
                new GhostRacerProfile { racerKey = "local-player", displayName = "Hara", avatarModelId = "hara" },
-               playerAvatar.transform);
+               playerAvatar.transform, null, null, spawnOriginPosition, spawnOriginRotation);
             Debug.Log("[GhostFlowBench] Запись трека Хары начата: 20 Гц + ключи событий. F9 — завершить и сохранить JSON.");
          }
 

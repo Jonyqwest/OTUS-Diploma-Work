@@ -44,7 +44,7 @@ namespace TwinWings.Data
    {
       // Старые JSON: координаты уже мировые, преобразование не требуется.
       World = 0,
-      // Новые JSON: начало записи (0,0,0), оси совпадают с осями стартового слота.
+      // Новые JSON: точка отсчёта — позиция стартового слота, оси совпадают с осями слота.
       SpawnLocal = 1,
    }
 
@@ -54,6 +54,8 @@ namespace TwinWings.Data
    {
       public int schemaVersion = 2;
       public GhostCoordinateSpace coordinateSpace = GhostCoordinateSpace.World;
+      // true: позиции записаны относительно мирового якоря слота (а не текущего центра аватара).
+      public bool positionRelativeToSlot;
       public string recordId;
       public string trackId;
       public int trackVersion = 1;

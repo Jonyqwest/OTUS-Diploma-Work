@@ -615,7 +615,7 @@ namespace TwinWings.App.Race
             _recorder = go.AddComponent<LocalPlayerGhostRecorder>();
             _recorder.Begin(_definition, PlayerSlotIndex,
                new GhostRacerProfile { racerKey = "local-player", displayName = "Hara", avatarModelId = "hara" },
-               _playerAvatar.transform, _fileStore, _playerBall);
+               _playerAvatar.transform, _fileStore, _playerBall, _slotPosition, _slotRotation);
          }
          Debug.Log("[RaceSession] СТАРТ! Запись трека игрока запущена с нуля.");
       }
