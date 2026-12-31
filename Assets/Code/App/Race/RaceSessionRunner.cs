@@ -11,7 +11,6 @@ using TwinWings.Modes.Game.Race;
 using TwinWings.Race;
 using TwinWings.Systems;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace TwinWings.App.Race
 {
@@ -22,6 +21,7 @@ namespace TwinWings.App.Race
    {
       [SerializeField] private TrackDefinition _definition;
       [SerializeField] private RaceTrackRuntimeView _trackView;
+      [SerializeField] private TrackInstance _trackInstance;
 
       [Header("Слоты и призраки")]
       public PlayerStartSlotMode playerSlotMode = PlayerStartSlotMode.RoundRobin;
@@ -114,6 +114,7 @@ namespace TwinWings.App.Race
       private bool _finishTrackingInitialized;
       private bool _playerCrossedFinishLine;
       private float _playerFinishCrossingTime;
+      private bool _ownsTrackInstance;
 
       private struct FinishCrossingCandidate
       {
@@ -171,6 +172,11 @@ namespace TwinWings.App.Race
       {
          if (_definition == null || Scenario == null || _exiting)
             return;
+         if (!EnsureTrackInstance())
+         {
+            _running = false;
+            return;
+         }
 
          FlushFinishedRecording();
          CleanupRunObjects();
@@ -206,12 +212,12 @@ namespace TwinWings.App.Race
          if (_trackView != null)
          {
             _trackView.Definition = _definition;
+            _trackView.TrackInstance = _trackInstance;
             _trackView.Build(_input, _playerRigidbody);
          }
 
          SpawnGhosts();
-         GameObject finishObj = GameObject.Find("FINISH");
-         _finishAssistTarget = finishObj != null ? finishObj.transform.position : _definition.finishPosition;
+         _finishAssistTarget = TrackPointToWorld(_definition.finishPosition);
          ResetFinishLineTracking();
          _running = true;
 
@@ -489,6 +495,8 @@ namespace TwinWings.App.Race
             return;
 
          Vector3 playerNow = _playerRigidbody.position;
+         Vector3 finishPosition = TrackPointToWorld(_definition.finishPosition);
+         Quaternion finishRotation = TrackRotationToWorld(_definition.finishRotation);
          _crossingsThisStep.Clear();
 
          if (!_finishTrackingInitialized)
@@ -504,7 +512,7 @@ namespace TwinWings.App.Race
          }
 
          if (!_playerCrossedFinishLine && FinishLineCrossingMath.TryGetCrossing(_previousPlayerPosition, playerNow,
-                _definition.finishPosition, _definition.finishRotation, _definition.finishBoxSize, out Vector3 _, out float playerFraction))
+                finishPosition, finishRotation, _definition.finishBoxSize, out Vector3 _, out float playerFraction))
          {
             _crossingsThisStep.Add(new FinishCrossingCandidate { IsPlayer = true, Fraction = playerFraction });
          }
@@ -516,7 +524,7 @@ namespace TwinWings.App.Race
             Vector3 ghostNow = ghost.transform.position;
             Vector3 ghostPrevious = _previousGhostPositions.TryGetValue(ghost.RacerId, out Vector3 saved) ? saved : ghostNow;
             if (!ghost.HasCrossedFinishTrigger && FinishLineCrossingMath.TryGetCrossing(ghostPrevious, ghostNow,
-                   _definition.finishPosition, _definition.finishRotation, _definition.finishBoxSize, out Vector3 _, out float ghostFraction))
+                   finishPosition, finishRotation, _definition.finishBoxSize, out Vector3 _, out float ghostFraction))
             {
                _crossingsThisStep.Add(new FinishCrossingCandidate { Ghost = ghost, Fraction = ghostFraction });
             }
@@ -631,19 +639,15 @@ namespace TwinWings.App.Race
          if (_controllerFacade != null)
             _controllerFacade.ReturnToObserver(true);
 
-         Scene current = gameObject.scene;
-         bool isAdditiveOverHub = SceneManager.sceneCount > 1 && current.name != "Main" && current.name != "Initialize";
-         if (isAdditiveOverHub)
+         _running = false;
+         Scenario?.ResetToIdle();
+         if (_ownsTrackInstance && _trackInstance != null)
          {
-            SceneManager.UnloadSceneAsync(current);
-            _running = false;
+            Destroy(_trackInstance.gameObject);
+            _trackInstance = null;
+            _ownsTrackInstance = false;
          }
-         else
-         {
-            _running = false;
-            Scenario?.ResetToIdle();
-            Debug.Log("[RaceSession] Возврат к камере обзора выполнен (отдельная сцена остаётся открытой).");
-         }
+         Debug.Log("[RaceSession] Возврат к камере обзора выполнен. Сцены не выгружались — гонка работает на префабе.");
       }
 
       private async UniTaskVoid EstablishingShotAsync()
@@ -654,10 +658,10 @@ namespace TwinWings.App.Race
          Vector3 center = Vector3.zero;
          int front = Mathf.Min(_definition.slotsPerRow > 0 ? _definition.slotsPerRow : 9, _definition.spawnSlots.Count);
          for (int i = 0; i < front; i++)
-            center += _definition.spawnSlots[i].position;
+            center += ResolveSlot(_definition.spawnSlots[i].slotIndex).position;
          center /= front;
 
-         Quaternion rot = _definition.spawnSlots[0].rotation;
+         Quaternion rot = ResolveSlot(_definition.spawnSlots[0].slotIndex).rotation;
          Vector3 targetPos = center + rot * new Vector3(0f, 24f, -48f);
          Vector3 lookPoint = center + rot * new Vector3(0f, 3f, 2f);
          Vector3 dir = lookPoint - targetPos;
@@ -812,9 +816,55 @@ namespace TwinWings.App.Race
          foreach (TrackSpawnSlot slot in _definition.spawnSlots)
          {
             if (slot.slotIndex == slotIndex)
-               return slot;
+               return SlotToWorld(slot);
          }
-         return _definition.spawnSlots.Count > 0 ? _definition.spawnSlots[0] : default;
+         return _definition.spawnSlots.Count > 0 ? SlotToWorld(_definition.spawnSlots[0]) : default;
+      }
+
+      private TrackSpawnSlot SlotToWorld(TrackSpawnSlot slot)
+      {
+         slot.position = TrackPointToWorld(slot.position);
+         slot.rotation = TrackRotationToWorld(slot.rotation);
+         return slot;
+      }
+
+      private Vector3 TrackPointToWorld(Vector3 position)
+      {
+         if (_trackInstance != null)
+            return _trackInstance.ToWorld(position);
+         return TrackCoordinateMath.ToWorld(_definition, position, Vector3.zero, Quaternion.identity);
+      }
+
+      private Quaternion TrackRotationToWorld(Quaternion rotation)
+      {
+         if (_trackInstance != null)
+            return _trackInstance.ToWorldRotation(rotation);
+         return TrackCoordinateMath.ToWorldRotation(_definition, rotation, Quaternion.identity);
+      }
+
+      private bool EnsureTrackInstance()
+      {
+         if (_definition.coordinateSpace == TrackCoordinateSpace.World)
+         {
+            _trackInstance = null;
+            return true;
+         }
+
+         if (_trackInstance != null && _trackInstance.Definition != null &&
+             _trackInstance.Definition.trackId == _definition.trackId)
+            return true;
+
+         _trackInstance = TrackInstance.ResolveOrCreate(_definition, out bool created);
+         _ownsTrackInstance |= created;
+         return _trackInstance != null;
+      }
+
+      private float EvaluateWorldProgress(Vector3 worldPosition)
+      {
+         if (_trackInstance != null)
+            return TrackRouteProgress.EvaluateWorld(_definition, worldPosition,
+               _trackInstance.StartWorldPosition, _trackInstance.StartWorldRotation);
+         return TrackRouteProgress.Evaluate(_definition, worldPosition);
       }
 
       private static Rigidbody ResolveRigidbody(AvatarFacade avatar)
@@ -878,13 +928,13 @@ namespace TwinWings.App.Race
          {
             Rect panel = new Rect(x, 14f, w, 138f);
             GUI.Box(panel, GUIContent.none);
-            float p = TrackRouteProgress.Evaluate(_definition, _playerAvatar != null ? _playerAvatar.transform.position : Vector3.zero);
+            float p = EvaluateWorldProgress(_playerAvatar != null ? _playerAvatar.transform.position : Vector3.zero);
             var opp = new List<float>();
             foreach (GhostRunnerActor g in _ghosts)
             {
                if (g == null) continue;
                // Кто уже прошёл реальный триггер — считается впереди независимо от текущего сдвига позиции.
-               float gp = g.HasCrossedFinishTrigger ? 2f : TrackRouteProgress.Evaluate(_definition, g.transform.position);
+               float gp = g.HasCrossedFinishTrigger ? 2f : EvaluateWorldProgress(g.transform.position);
                opp.Add(gp);
             }
             int place = RaceRules.ComputePlace(p, opp);

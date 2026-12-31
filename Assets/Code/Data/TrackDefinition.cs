@@ -21,15 +21,27 @@ namespace TwinWings.Data
       public float radius;
    }
 
-   // Единственный источник правды о трассе. Сцена-маркерка собирается в этот ассет в редакторе,
-   // а в рантайме визуал, чекпоинты и призраки строятся из этих данных.
+   public enum TrackCoordinateSpace
+   {
+      // Совместимость с уже собранными ассетами.
+      World = 0,
+      // Все точки ниже заданы относительно позиции и yaw маркера START внутри префаба.
+      StartLocal = 1,
+   }
+
+   // Единственный источник правды о трассе. Геометрия живёт в trackPrefab,
+   // а разметка и фантомы используют переносимые координаты относительно START.
    [CreateAssetMenu(fileName = "TrackDefinition", menuName = "TwinWings/Track Definition")]
    public sealed class TrackDefinition : ScriptableObject
    {
       public string trackId = "paradise-tutorial-01";
       public int trackVersion = 1;
       public int landscapeVersion = 1;
+      [Tooltip("Только для совместимости со старым сценарным запуском. Новый запуск использует trackPrefab без загрузки сцены.")]
       public string sceneName = "Race_ParadiseTutorial";
+      public TrackCoordinateSpace coordinateSpace = TrackCoordinateSpace.World;
+      [Tooltip("Корень окружения и маркеров. На Main размещается один такой экземпляр; сцена трассы не загружается.")]
+      public GameObject trackPrefab;
 
       [Header("Стартовая решётка от центра")]
       public Vector3 startGridPosition;

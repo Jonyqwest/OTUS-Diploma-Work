@@ -28,6 +28,8 @@ namespace TwinWings.Race
          set => _definition = value;
       }
 
+      public TrackInstance TrackInstance { get; set; }
+
       public void Build(IRaceTrackInput input, Rigidbody trackedBody)
       {
          ClearGenerated();
@@ -48,7 +50,7 @@ namespace TwinWings.Race
          {
             if (checkpointPrefab != null)
             {
-               GameObject go = Object.Instantiate(checkpointPrefab, cp.position, cp.rotation, _generatedRoot.transform);
+               GameObject go = Object.Instantiate(checkpointPrefab, ToWorld(cp.position), ToWorldRotation(cp.rotation), _generatedRoot.transform);
                go.name = $"POINT_{cp.order}";
                var beacon = go.GetComponentInChildren<TrackBeaconView>();
                if (beacon != null)
@@ -60,7 +62,7 @@ namespace TwinWings.Race
             else
             {
                // Резервный вариант, если ассет POINT не загрузился.
-               GameObject go = CreateChild($"Checkpoint_{cp.order}", cp.position, cp.rotation);
+               GameObject go = CreateChild($"Checkpoint_{cp.order}", ToWorld(cp.position), ToWorldRotation(cp.rotation));
                var collider = go.AddComponent<SphereCollider>();
                collider.isTrigger = true;
                collider.radius = cp.radius;
@@ -74,7 +76,7 @@ namespace TwinWings.Race
          bool hasFinish = finishPrefab != null && (_definition.finishPosition.sqrMagnitude > 0.01f);
          if (hasFinish)
          {
-            GameObject go = Object.Instantiate(finishPrefab, _definition.finishPosition, _definition.finishRotation, _generatedRoot.transform);
+            GameObject go = Object.Instantiate(finishPrefab, ToWorld(_definition.finishPosition), ToWorldRotation(_definition.finishRotation), _generatedRoot.transform);
             go.name = "FINISH";
             var finishBeacon = go.GetComponentInChildren<TrackBeaconView>();
             if (finishBeacon != null)
@@ -87,7 +89,7 @@ namespace TwinWings.Race
          GameObject ringPrefab = _ringPrefab != null ? _ringPrefab : Resources.Load<GameObject>("Prefabs/Rings/Ring");
          for (int i = 0; i < _definition.ringPoints.Count; i++)
          {
-            Vector3 pos = _definition.ringPoints[i];
+            Vector3 pos = ToWorld(_definition.ringPoints[i]);
             if (ringPrefab != null)
             {
                GameObject go = Object.Instantiate(ringPrefab, pos, ringPrefab.transform.rotation, _generatedRoot.transform);
@@ -144,6 +146,20 @@ namespace TwinWings.Race
             Destroy(_generatedRoot);
             _generatedRoot = null;
          }
+      }
+
+      private Vector3 ToWorld(Vector3 position)
+      {
+         if (TrackInstance != null)
+            return TrackInstance.ToWorld(position);
+         return TrackCoordinateMath.ToWorld(_definition, position, Vector3.zero, Quaternion.identity);
+      }
+
+      private Quaternion ToWorldRotation(Quaternion rotation)
+      {
+         if (TrackInstance != null)
+            return TrackInstance.ToWorldRotation(rotation);
+         return TrackCoordinateMath.ToWorldRotation(_definition, rotation, Quaternion.identity);
       }
 
       private GameObject CreateChild(string name, Vector3 pos, Quaternion rot)

@@ -34,6 +34,13 @@ namespace TwinWings.Modes.Game.Race
    // Проекция позиции гонщика на ломаную маршрута: средний старт → чекпоинты → финиш, доля 0..1.
    public static class TrackRouteProgress
    {
+      public static float EvaluateWorld(TrackDefinition track, Vector3 worldPosition,
+         Vector3 startWorldPosition, Quaternion startWorldRotation)
+      {
+         Vector3 trackPosition = TrackCoordinateMath.ToLocal(track, worldPosition, startWorldPosition, startWorldRotation);
+         return Evaluate(track, trackPosition);
+      }
+
       public static float Evaluate(TrackDefinition track, Vector3 position)
       {
          if (track == null || track.checkpoints == null || track.checkpoints.Count == 0)

@@ -76,6 +76,7 @@ namespace TwinWings.Race
       private int _startCounter;
       private Rigidbody _playerRigidbody;
       private Transform _fallbackPlayerTarget;
+      private TrackInstance _trackInstance;
 
       private void Start()
       {
@@ -93,9 +94,14 @@ namespace TwinWings.Race
          if (existing != null)
             return;
 
-         Vector3 startPos = _definition != null && _definition.spawnSlots.Count > 0
-            ? _definition.spawnSlots[0].position
-            : Vector3.zero;
+         Vector3 startPos = Vector3.zero;
+         if (_definition != null && _definition.spawnSlots.Count > 0)
+         {
+            TrackInstance instance = TrackInstance.Find(_definition);
+            startPos = instance != null
+               ? instance.ToWorld(_definition.spawnSlots[0].position)
+               : TrackCoordinateMath.ToWorld(_definition, _definition.spawnSlots[0].position, Vector3.zero, Quaternion.identity);
+         }
 
          var camGo = new GameObject("DebugFlowCamera (тестовая камера полигона)");
          camGo.tag = "MainCamera";
@@ -184,6 +190,10 @@ namespace TwinWings.Race
          if (_trackView != null)
             _definition = _trackView.Definition != null ? _trackView.Definition : _definition;
 
+         _trackInstance = TrackInstance.ResolveOrCreate(_definition, out bool _);
+         if (_definition.coordinateSpace == TrackCoordinateSpace.StartLocal && _trackInstance == null)
+            return;
+
          _trackInput = new RaceTrackInput();
          _trackRun = new TrackRunAggregate();
          _trackRun.ResetForTrack(_definition);
@@ -212,8 +222,8 @@ namespace TwinWings.Race
                {
                   if (slot.slotIndex == playerSlotIndex)
                   {
-                     spawnPos = slot.position;
-                     spawnRot = slot.rotation;
+                     spawnPos = TrackPointToWorld(slot.position);
+                     spawnRot = TrackRotationToWorld(slot.rotation);
                      break;
                   }
                }
@@ -258,9 +268,11 @@ namespace TwinWings.Race
             {
                if (slot.slotIndex != playerSlotIndex)
                   continue;
-               playerAvatar.transform.SetPositionAndRotation(slot.position, slot.rotation);
-               playerRigidbody.position = slot.position;
-               playerRigidbody.rotation = slot.rotation;
+               Vector3 worldPosition = TrackPointToWorld(slot.position);
+               Quaternion worldRotation = TrackRotationToWorld(slot.rotation);
+               playerAvatar.transform.SetPositionAndRotation(worldPosition, worldRotation);
+               playerRigidbody.position = worldPosition;
+               playerRigidbody.rotation = worldRotation;
                playerRigidbody.linearVelocity = Vector3.zero;
                playerRigidbody.angularVelocity = Vector3.zero;
                break;
@@ -289,7 +301,10 @@ namespace TwinWings.Race
          _playerRigidbody = playerRigidbody;
 
          if (_trackView != null)
+         {
+            _trackView.TrackInstance = _trackInstance;
             _trackView.Build(_trackInput, playerRigidbody);
+         }
 
          // Синтетические эталонные записи, каждая изначально построена под СВОЙ слот (для тестового полигона).
          var availableRecords = new List<GhostTrackRecord>();
@@ -347,8 +362,8 @@ namespace TwinWings.Race
             {
                if (s.slotIndex == slot)
                {
-                  pos = s.position;
-                  rot = s.rotation;
+                  pos = TrackPointToWorld(s.position);
+                  rot = TrackRotationToWorld(s.rotation);
                   break;
                }
             }
@@ -568,6 +583,20 @@ namespace TwinWings.Race
       {
          Component driver = avatar.Driver != null ? avatar.Driver as Component : null;
          return driver != null ? driver.GetComponentInChildren<Rigidbody>() : avatar.GetComponentInChildren<Rigidbody>();
+      }
+
+      private Vector3 TrackPointToWorld(Vector3 position)
+      {
+         if (_trackInstance != null)
+            return _trackInstance.ToWorld(position);
+         return TrackCoordinateMath.ToWorld(_definition, position, Vector3.zero, Quaternion.identity);
+      }
+
+      private Quaternion TrackRotationToWorld(Quaternion rotation)
+      {
+         if (_trackInstance != null)
+            return _trackInstance.ToWorldRotation(rotation);
+         return TrackCoordinateMath.ToWorldRotation(_definition, rotation, Quaternion.identity);
       }
 
       private static float EstimateBaseDuration(TrackDefinition track)

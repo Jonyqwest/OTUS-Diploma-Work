@@ -26,6 +26,7 @@ namespace TwinWings.Race
 
       private Coroutine _routine;
       private TrackDefinition _activeDefinition;
+      private TrackInstance _trackInstance;
       private Action _onFinished;
 
       public bool IsMoving { get; private set; }
@@ -50,6 +51,10 @@ namespace TwinWings.Race
             Debug.LogWarning("[GlobalCameraPrestartPlacer] TrackDefinition не найден — установочный кадр пропущен.");
             return;
          }
+
+         _trackInstance = TrackInstance.ResolveOrCreate(_activeDefinition, out bool _);
+         if (_activeDefinition.coordinateSpace == TrackCoordinateSpace.StartLocal && _trackInstance == null)
+            return;
 
          _routine = StartCoroutine(MoveRoutine());
       }
@@ -86,10 +91,16 @@ namespace TwinWings.Race
             ? GlobalCameraService.Instance
             : FindAnyObjectByType<GlobalCameraService>();
 
-         Vector3 center = ComputeGridCenter(_activeDefinition);
-         Quaternion gridRot = _activeDefinition.spawnSlots.Count > 0
+         Vector3 localCenter = ComputeGridCenter(_activeDefinition);
+         Quaternion localGridRotation = _activeDefinition.spawnSlots.Count > 0
             ? _activeDefinition.spawnSlots[0].rotation
             : Quaternion.identity;
+         Vector3 center = _trackInstance != null
+            ? _trackInstance.ToWorld(localCenter)
+            : localCenter;
+         Quaternion gridRot = _trackInstance != null
+            ? _trackInstance.ToWorldRotation(localGridRotation)
+            : localGridRotation;
 
          Vector3 targetPos = center + gridRot * cameraOffsetInTrackSpace;
          Vector3 lookAtPoint = center + gridRot * lookAtOffsetInTrackSpace;
