@@ -54,6 +54,12 @@ namespace TwinWings.App.Race
       public float playerPushRadius = 2.8f;
       [Tooltip("Сила бокового отталкивания фантомов от Хары (импульс в секунду контакта).")]
       public float playerPushStrengthPerSecond = 45f;
+      [Tooltip("Сила мягкого ответного давления фантомов на Хару в мягком режиме (дельта скорости за секунду контакта). 0 — фантомы не давят, 5–8 — ощутимое взаимодействие.")]
+      public float ghostPushOnPlayerPerSecond = 6f;
+      [Tooltip("Предел СУММАРНОГО давления толпы на Хару (дельта скорости в секунду). Защищает от сноса десятью соперниками сразу.")]
+      public float maxCrowdPushOnPlayerPerSecond = 6f;
+      [Tooltip("Дистанция контакта, с которой фантомы оказывают мягкое давление на Хару.")]
+      public float ghostContactRadius = 2.1f;
       [Tooltip("Жёсткость пружины возврата фантома к своей траектории. Больше — сильнее тянется обратно на рельс.")]
       public float ghostSpringStiffness = 10f;
       [Tooltip("Демпфирование пружины. Больше — меньше раскачивания и перелёта мимо цели.")]
@@ -336,7 +342,10 @@ namespace TwinWings.App.Race
       private void FixedUpdate()
       {
          if (_running && Scenario != null && Scenario.Phase == RacePhase.Running)
+         {
             CheckFinishLineCrossings();
+            ApplyGhostPressureOnPlayer(Time.fixedDeltaTime);
+         }
 
          if (_postFinishCoast != null && _postFinishCoast.IsCoasting && Scenario != null && Scenario.Phase == RacePhase.Finished)
             _postFinishCoast.TickFixed(Time.fixedDeltaTime, postFinishCoastDrag);
@@ -820,6 +829,42 @@ namespace TwinWings.App.Race
                }
             }
          }
+      }
+
+      private void ApplyGhostPressureOnPlayer(float dt)
+      {
+         // В жёстком режиме (ghostBodiesIgnorePlayerPhysics=false) давление уже передаёт PhysX — дважды не добавляем.
+         if (!ghostBodiesIgnorePlayerPhysics || _playerRigidbody == null || dt <= 0f || ghostPushOnPlayerPerSecond <= 0f)
+            return;
+
+         Vector3 playerCenter = _playerRigidbody.position;
+         float radius = Mathf.Max(0.5f, ghostContactRadius);
+         Vector3 accumulatedPush = Vector3.zero;
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost == null || ghost.Player == null || ghost.Player.IsPaused || ghost.HasCrossedFinishTrigger)
+               continue;
+
+            Vector3 direction = playerCenter - ghost.transform.position;
+            direction.y = 0f;
+            float distance = direction.magnitude;
+            if (distance >= radius)
+               continue;
+
+            if (distance < 0.05f)
+               direction = (ghost.RacerId % 2 == 0 ? Vector3.right : Vector3.left);
+            direction.Normalize();
+            float overlap = 1f - Mathf.Clamp01(distance / radius);
+            accumulatedPush += direction * (overlap * ghostPushOnPlayerPerSecond * dt);
+         }
+
+         float maxDelta = Mathf.Max(0f, maxCrowdPushOnPlayerPerSecond) * dt;
+         if (maxDelta > 0f && accumulatedPush.sqrMagnitude > maxDelta * maxDelta)
+            accumulatedPush = accumulatedPush.normalized * maxDelta;
+
+         Vector3 velocity = _playerRigidbody.linearVelocity;
+         _playerRigidbody.linearVelocity = new Vector3(
+            velocity.x + accumulatedPush.x, velocity.y, velocity.z + accumulatedPush.z);
       }
 
       private void ApplyPlayerProximityPush(float dt)
