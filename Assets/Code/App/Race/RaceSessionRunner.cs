@@ -108,6 +108,19 @@ namespace TwinWings.App.Race
       private bool _lastRunTrackSaved;
       private float _raceClock;
       private Vector3 _finishAssistTarget;
+      private readonly Dictionary<int, Vector3> _previousGhostPositions = new Dictionary<int, Vector3>();
+      private readonly List<FinishCrossingCandidate> _crossingsThisStep = new List<FinishCrossingCandidate>();
+      private Vector3 _previousPlayerPosition;
+      private bool _finishTrackingInitialized;
+      private bool _playerCrossedFinishLine;
+      private float _playerFinishCrossingTime;
+
+      private struct FinishCrossingCandidate
+      {
+         public GhostRunnerActor Ghost;
+         public bool IsPlayer;
+         public float Fraction;
+      }
       private GUIStyle _bodyStyle;
       private GUIStyle _headerStyle;
       private GUIStyle _buttonStyle;
@@ -199,6 +212,7 @@ namespace TwinWings.App.Race
          SpawnGhosts();
          GameObject finishObj = GameObject.Find("FINISH");
          _finishAssistTarget = finishObj != null ? finishObj.transform.position : _definition.finishPosition;
+         ResetFinishLineTracking();
          _running = true;
 
          if (playSpawnSequence)
@@ -287,6 +301,9 @@ namespace TwinWings.App.Race
 
       private void FixedUpdate()
       {
+         if (_running && Scenario != null && Scenario.Phase == RacePhase.Running)
+            CheckFinishLineCrossings();
+
          if (_postFinishCoast != null && _postFinishCoast.IsCoasting && Scenario != null && Scenario.Phase == RacePhase.Finished)
             _postFinishCoast.TickFixed(Time.fixedDeltaTime, postFinishCoastDrag);
       }
@@ -317,14 +334,15 @@ namespace TwinWings.App.Race
 
          ProcessGhostFinishCrossings();
 
-         // Игрок получает финиш ТОЛЬКО от реального триггера арки FINISH.
+         // Игрок получает финиш ТОЛЬКО после честного пересечения финишной плоскости.
          if (_input.TryConsumeFinish() && Scenario.Phase == RacePhase.Running)
          {
             int place = 1;
+            float playerCrossingTime = _playerFinishCrossingTime > 0f ? _playerFinishCrossingTime : Time.time;
             foreach (GhostRunnerActor ghost in _ghosts)
             {
-               // Только фантомы, РЕАЛЬНО вошедшие в триггер до нас. Стоящие перед аркой — позади, по-честному.
-               if (ghost != null && ghost.HasCrossedFinishTrigger && ghost.FinishTriggerRaceTime <= _raceClock + 0.0005f)
+               // Сравниваем моменты фактического пересечения, а не очерёдность обработки сигналов в Update.
+               if (ghost != null && ghost.HasCrossedFinishTrigger && ghost.FinishTriggerRaceTime <= playerCrossingTime + 0.0005f)
                   place++;
             }
 
@@ -341,7 +359,7 @@ namespace TwinWings.App.Race
                   _postFinishCoast = new PlayerPostFinishCoast(_playerRigidbody);
                _postFinishCoast.BeginCoast();
 
-               Debug.Log($"[RaceSession] Финиш по триггеру на {place} месте! Управление снято — тело выбегает по инерции до остановки, запись продолжается.");
+               Debug.Log($"[RaceSession] Финиш по пересечению линии на {place} месте! Управление снято — тело выбегает по инерции до остановки, запись продолжается.");
             }
          }
       }
@@ -453,6 +471,79 @@ namespace TwinWings.App.Race
          return d.x * d.x + d.z * d.z <= r * r && Mathf.Abs(d.y) <= 2.6f;
       }
 
+      private void ResetFinishLineTracking()
+      {
+         _previousGhostPositions.Clear();
+         _crossingsThisStep.Clear();
+         _previousPlayerPosition = Vector3.zero;
+         _finishTrackingInitialized = false;
+         _playerCrossedFinishLine = false;
+         _playerFinishCrossingTime = 0f;
+      }
+
+      // Непрерывная проверка по физическому шагу: отрезок движения пересекает плоскость в конкретной точке.
+      // Поэтому скорость не может «протоннелировать» участника сквозь бокс между двумя физическими кадрами.
+      private void CheckFinishLineCrossings()
+      {
+         if (_definition == null || _playerRigidbody == null)
+            return;
+
+         Vector3 playerNow = _playerRigidbody.position;
+         _crossingsThisStep.Clear();
+
+         if (!_finishTrackingInitialized)
+         {
+            _previousPlayerPosition = playerNow;
+            foreach (GhostRunnerActor ghost in _ghosts)
+            {
+               if (ghost != null)
+                  _previousGhostPositions[ghost.RacerId] = ghost.transform.position;
+            }
+            _finishTrackingInitialized = true;
+            return;
+         }
+
+         if (!_playerCrossedFinishLine && FinishLineCrossingMath.TryGetCrossing(_previousPlayerPosition, playerNow,
+                _definition.finishPosition, _definition.finishRotation, _definition.finishBoxSize, out Vector3 _, out float playerFraction))
+         {
+            _crossingsThisStep.Add(new FinishCrossingCandidate { IsPlayer = true, Fraction = playerFraction });
+         }
+
+         foreach (GhostRunnerActor ghost in _ghosts)
+         {
+            if (ghost == null)
+               continue;
+            Vector3 ghostNow = ghost.transform.position;
+            Vector3 ghostPrevious = _previousGhostPositions.TryGetValue(ghost.RacerId, out Vector3 saved) ? saved : ghostNow;
+            if (!ghost.HasCrossedFinishTrigger && FinishLineCrossingMath.TryGetCrossing(ghostPrevious, ghostNow,
+                   _definition.finishPosition, _definition.finishRotation, _definition.finishBoxSize, out Vector3 _, out float ghostFraction))
+            {
+               _crossingsThisStep.Add(new FinishCrossingCandidate { Ghost = ghost, Fraction = ghostFraction });
+            }
+            _previousGhostPositions[ghost.RacerId] = ghostNow;
+         }
+         _previousPlayerPosition = playerNow;
+
+         // Кто пересёк линию раньше внутри одного физического шага — тот и обрабатывается раньше.
+         _crossingsThisStep.Sort((a, b) => a.Fraction.CompareTo(b.Fraction));
+         foreach (FinishCrossingCandidate candidate in _crossingsThisStep)
+         {
+            float crossingTime = Time.time - Time.fixedDeltaTime + candidate.Fraction * Time.fixedDeltaTime;
+            if (candidate.IsPlayer)
+            {
+               if (_playerCrossedFinishLine)
+                  continue;
+               _playerCrossedFinishLine = true;
+               _playerFinishCrossingTime = crossingTime;
+               _input.PushFinish();
+            }
+            else if (candidate.Ghost != null)
+            {
+               candidate.Ghost.NotifyFinishTriggerCrossed(crossingTime);
+            }
+         }
+      }
+
       private void ProcessGhostFinishCrossings()
       {
          while (_input.TryConsumeFinishCrossing(out int racerId))
@@ -461,7 +552,7 @@ namespace TwinWings.App.Race
             {
                if (ghost != null && ghost.RacerId == racerId)
                {
-                  ghost.NotifyFinishTriggerCrossed(_raceClock);
+                  ghost.NotifyFinishTriggerCrossed(Time.time);
                   break;
                }
             }

@@ -17,6 +17,7 @@ namespace TwinWings.Race
       private Rigidbody _fallbackPlayerBody;
       private AudioSource _audio;
       private Collider _triggerCollider;
+      private bool _enableColliderCallbacks = true;
 
       private void Awake()
       {
@@ -34,31 +35,55 @@ namespace TwinWings.Race
 
       public void Configure(int order, float worldRadius, bool isFinish, IRaceTrackInput input, Rigidbody trackedBody)
       {
+         ConfigureInternal(order, worldRadius, Vector3.zero, false, isFinish, input, trackedBody, true);
+      }
+
+      // У финишного бокса зачёт делает FinishLineCrossingMath, а коллайдер остаётся только визуальным габаритом.
+      public void ConfigureFinishBox(Vector3 boxSize, IRaceTrackInput input, Rigidbody trackedBody)
+      {
+         ConfigureInternal(0, 1f, boxSize, true, true, input, trackedBody, false);
+      }
+
+      private void ConfigureInternal(int order, float worldRadius, Vector3 requestedBoxSize, bool hasBox,
+         bool isFinish, IRaceTrackInput input, Rigidbody trackedBody, bool enableColliderCallbacks)
+      {
          _order = order;
          _isFinish = isFinish;
          _input = input;
          _fallbackPlayerBody = trackedBody;
+         _enableColliderCallbacks = enableColliderCallbacks;
          isChecked = false;
 
          if (_triggerCollider == null)
             _triggerCollider = GetComponent<Collider>();
+         if (hasBox && _triggerCollider != null && !(_triggerCollider is BoxCollider))
+         {
+            Destroy(_triggerCollider);
+            _triggerCollider = null;
+         }
+         if (hasBox && _triggerCollider == null)
+            _triggerCollider = gameObject.AddComponent<BoxCollider>();
          if (_triggerCollider == null)
             return;
 
          _triggerCollider.isTrigger = true;
          Vector3 scale = transform.lossyScale;
-         if (_triggerCollider is SphereCollider sphere)
+         Vector3 safeScale = new Vector3(Mathf.Max(0.01f, Mathf.Abs(scale.x)),
+            Mathf.Max(0.01f, Mathf.Abs(scale.y)), Mathf.Max(0.01f, Mathf.Abs(scale.z)));
+         if (hasBox && _triggerCollider is BoxCollider sizedBox)
          {
-            float sx = Mathf.Max(0.01f, Mathf.Abs(scale.x));
-            sphere.radius = worldRadius / sx;
+            sizedBox.center = Vector3.zero;
+            sizedBox.size = new Vector3(requestedBoxSize.x / safeScale.x, requestedBoxSize.y / safeScale.y, requestedBoxSize.z / safeScale.z);
+         }
+         else if (_triggerCollider is SphereCollider sphere)
+         {
+            sphere.radius = worldRadius / safeScale.x;
          }
          else if (_triggerCollider is BoxCollider box)
          {
-            Vector3 s = new Vector3(Mathf.Max(0.01f, Mathf.Abs(scale.x)), Mathf.Max(0.01f, Mathf.Abs(scale.y)), Mathf.Max(0.01f, Mathf.Abs(scale.z)));
             float width = Mathf.Max(4f, worldRadius * 2f);
             float height = Mathf.Max(4f, worldRadius * 1.2f);
-            // Глубокий триггер по Z, чтобы на скорости полёта не проскочить ворота между физическими тиками.
-            box.size = new Vector3(width / s.x, height / s.y, Mathf.Max(10f, worldRadius) / s.z);
+            box.size = new Vector3(width / safeScale.x, height / safeScale.y, Mathf.Max(10f, worldRadius) / safeScale.z);
          }
       }
 
@@ -69,7 +94,7 @@ namespace TwinWings.Race
 
       private void OnTriggerEnter(Collider other)
       {
-         if (_input == null)
+         if (!_enableColliderCallbacks || _input == null)
             return;
 
          Rigidbody body = other.attachedRigidbody;

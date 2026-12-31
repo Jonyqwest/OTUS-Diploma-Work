@@ -195,7 +195,7 @@ namespace TwinWings.Race
          FinishTriggerRaceTime = raceTime;
          if (_assistToFinish)
             _assistCoastSpeed = Mathf.Max(8f, _assistCoastSpeed);
-         Debug.Log($"[Ghost] {DisplayName}: реальный триггер FINISH пересечён на {raceTime:F2} с.");
+         Debug.Log($"[Ghost] {DisplayName}: финишная линия пересечена (метка времени {raceTime:F2}).");
       }
 
       private void TickFinishAssist(float dt)

@@ -93,7 +93,7 @@ namespace TwinWings.Editor
 
          GameObject finishGo = CreateChildMarker(rootGo.transform, "FINISH", new Vector3(0f, 0f, 175f), Quaternion.identity);
          TrackFinishMarker finish = finishGo.AddComponent<TrackFinishMarker>();
-         finish.radius = 14f;
+         finish.boxSize = new Vector3(28f, 20f, 6f);
 
          Selection.activeGameObject = rootGo;
          Undo.RegisterCreatedObjectUndo(rootGo, "Create track authoring variant");
@@ -170,7 +170,8 @@ namespace TwinWings.Editor
          {
             asset.finishPosition = finish.transform.position;
             asset.finishRotation = finish.transform.rotation;
-            asset.finishRadius = Mathf.Max(0.5f, finish.radius);
+            asset.finishBoxSize = new Vector3(Mathf.Max(0.5f, finish.boxSize.x), Mathf.Max(0.5f, finish.boxSize.y), Mathf.Max(0.5f, finish.boxSize.z));
+            asset.finishRadius = asset.finishBoxSize.x * 0.5f;
          }
          else if (asset.finishPosition.sqrMagnitude <= 0.01f && asset.checkpoints.Count > 0)
          {
@@ -250,7 +251,7 @@ namespace TwinWings.Editor
          }
 
          GameObject finish = CreateChildMarker(rootGo.transform, "FINISH", points[points.Length - 1] + Vector3.forward * 48f, Quaternion.identity);
-         finish.AddComponent<TrackFinishMarker>().radius = 14f;
+         finish.AddComponent<TrackFinishMarker>().boxSize = new Vector3(28f, 20f, 6f);
 
          Selection.activeGameObject = rootGo;
          Undo.RegisterCreatedObjectUndo(rootGo, "Create track authoring markers");

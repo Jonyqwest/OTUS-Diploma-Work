@@ -74,6 +74,7 @@ namespace TwinWings.Editor
          TrackCheckpoint last = asset.checkpoints[asset.checkpoints.Count - 1];
          asset.finishPosition = last.position + new Vector3(0f, 0f, 48f);
          asset.finishRadius = 16f;
+         asset.finishBoxSize = new Vector3(32f, 20f, 6f);
          EditorUtility.SetDirty(asset);
 
          // Маркеры — только стенд редактирования; в рантайме трасса строится из TrackDefinition.

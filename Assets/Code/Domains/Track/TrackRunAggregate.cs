@@ -46,6 +46,8 @@ namespace TwinWings.Domains.Track
 
          if (track.finishRadius <= 0f)
             errors.Add("Finish radius must be > 0");
+         if (track.finishBoxSize.x <= 0f || track.finishBoxSize.y <= 0f || track.finishBoxSize.z <= 0f)
+            errors.Add("Finish box size components must be > 0");
 
          return errors;
       }

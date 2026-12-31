@@ -79,7 +79,7 @@ namespace TwinWings.Race
             var finishBeacon = go.GetComponentInChildren<TrackBeaconView>();
             if (finishBeacon != null)
             {
-               finishBeacon.Configure(0, _definition.finishRadius, true, input, trackedBody);
+               finishBeacon.ConfigureFinishBox(_definition.finishBoxSize, input, trackedBody);
                _beacons.Add(finishBeacon);
             }
          }

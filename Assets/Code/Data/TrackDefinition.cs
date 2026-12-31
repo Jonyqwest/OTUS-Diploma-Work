@@ -44,6 +44,8 @@ namespace TwinWings.Data
       public List<Vector3> ringPoints = new();
       public Vector3 finishPosition;
       public Quaternion finishRotation = Quaternion.identity;
+      [Tooltip("Полный размер финишного бокса: X — ширина линии, Y — высота, Z — глубина коридора. Зачёт идёт по плоскости Z=0.")]
+      public Vector3 finishBoxSize = new Vector3(24f, 20f, 6f);
       public float finishRadius = 10f;
       public int targetTimeEasySeconds = 90;
       public int targetTimeNormalSeconds = 60;
