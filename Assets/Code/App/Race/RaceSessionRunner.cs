@@ -97,6 +97,9 @@ namespace TwinWings.App.Race
       private Rigidbody _playerRigidbody;
       private PlayerPostFinishCoast _postFinishCoast;
       private global::Core.Character.Controllers.BallCharacterController _playerBall;
+      private InputRouter _playerInputRouter;
+      private RigidbodyConstraints _playerOriginalConstraints;
+      private Rigidbody _constraintsOwner;
       private ControllerFacade _controllerFacade;
       private Vector3 _slotPosition;
       private Quaternion _slotRotation;
@@ -210,10 +213,12 @@ namespace TwinWings.App.Race
          _slotPosition = slot.position;
          _slotRotation = slot.rotation;
 
+         ReleasePlayerPreStartLock(restoreDrive: true);
          EnsurePlayerAvatar();
          _postFinishCoast?.RestoreDrive();
          if (_playerAvatar != null)
             PlacePlayerAtStart();
+         PausePlayerPreStartDrive();
 
          if (_trackView != null)
          {
@@ -258,7 +263,7 @@ namespace TwinWings.App.Race
 
          if (Scenario.Phase == RacePhase.Countdown)
          {
-            PlacePlayerAtStart();
+            // Тело уже заморожено на стабилизированной физической позиции. Каждый кадр его не телепортируем.
             return;
          }
 
@@ -608,6 +613,7 @@ namespace TwinWings.App.Race
 
       private void OnRaceStarted()
       {
+         ReleasePlayerPreStartLock(restoreDrive: true);
          if (_playerAvatar != null)
          {
             var go = new GameObject("RacePlayerTrackRecorder");
@@ -636,6 +642,7 @@ namespace TwinWings.App.Race
             return;
 
          _exiting = true;
+         ReleasePlayerPreStartLock(restoreDrive: false);
          FlushFinishedRecording();
          CleanupRunObjects();
          if (_trackView != null)
@@ -687,6 +694,7 @@ namespace TwinWings.App.Race
          if (_exiting || Scenario == null || Scenario.Phase != RacePhase.Idle)
             return;
 
+         FreezePlayerForCountdown();
          Scenario.BeginCountdown();
          Debug.Log($"[RaceSession] Камера долетела и встроена в Хару. Начинается отсчёт. Соперников {_ghosts.Count}, слот {PlayerSlotIndex}.");
       }
@@ -786,7 +794,24 @@ namespace TwinWings.App.Race
          if (_playerBall == null && _playerAvatar != null)
             _playerBall = _playerAvatar.GetComponentInChildren<global::Core.Character.Controllers.BallCharacterController>();
          if (_playerRigidbody != null)
+         {
             RingCollectorBody.Setup(_playerRigidbody.gameObject, 0, true);
+            _playerInputRouter = _playerRigidbody.GetComponent<InputRouter>();
+            if (_playerInputRouter == null)
+               _playerInputRouter = _playerRigidbody.GetComponentInParent<InputRouter>();
+            if (_constraintsOwner != _playerRigidbody)
+            {
+               _constraintsOwner = _playerRigidbody;
+               _playerOriginalConstraints = _playerRigidbody.constraints;
+            }
+         }
+
+         if (_playerAvatar != null)
+         {
+            // Перелёт камеры не должен заканчиваться проваливанием в FirstPerson со скрытым телом.
+            _playerAvatar.CurrentViewMode = global::Core.Camera.CameraViewMode.ThirdPerson;
+            _playerAvatar.SetThirdPersonView();
+         }
 
          if (_controllerFacade == null)
             _controllerFacade = FindAnyObjectByType<ControllerFacade>();
@@ -798,6 +823,44 @@ namespace TwinWings.App.Race
          else
          {
             Debug.LogWarning("[RaceSession] ControllerFacade на сцене не найден — Хара создана, но ввод не привязан.");
+         }
+      }
+
+      private void PausePlayerPreStartDrive()
+      {
+         if (_playerInputRouter != null)
+            _playerInputRouter.enabled = false;
+         if (_playerBall != null)
+            _playerBall.enabled = false;
+      }
+
+      private void FreezePlayerForCountdown()
+      {
+         PausePlayerPreStartDrive();
+         if (_playerRigidbody == null)
+            return;
+         _playerRigidbody.linearVelocity = Vector3.zero;
+         _playerRigidbody.angularVelocity = Vector3.zero;
+         // Удерживаем именно текущую позицию физического тела, а не визуальный корень в слоте.
+         _playerRigidbody.constraints = RigidbodyConstraints.FreezeAll;
+      }
+
+      private void ReleasePlayerPreStartLock(bool restoreDrive)
+      {
+         if (_playerRigidbody != null)
+         {
+            if (_constraintsOwner == _playerRigidbody)
+               _playerRigidbody.constraints = _playerOriginalConstraints;
+            _playerRigidbody.linearVelocity = Vector3.zero;
+            _playerRigidbody.angularVelocity = Vector3.zero;
+         }
+
+         if (restoreDrive)
+         {
+            if (_playerInputRouter != null)
+               _playerInputRouter.enabled = true;
+            if (_playerBall != null)
+               _playerBall.enabled = true;
          }
       }
 
@@ -1020,6 +1083,7 @@ namespace TwinWings.App.Race
 
       private void OnDestroy()
       {
+         ReleasePlayerPreStartLock(restoreDrive: false);
          if (Scenario != null)
          {
             Scenario.RaceStarted -= OnRaceStarted;

@@ -13,6 +13,8 @@ namespace TwinWings.Race
       private sealed class Entry
       {
          public Transform Root;
+         public Rigidbody Body;
+         public Vector3 BodyOffsetFromRoot;
          public Vector3 SlotPosition;
          public Quaternion SlotRotation;
          public Renderer[] VisibleRenderers;
@@ -81,6 +83,7 @@ namespace TwinWings.Race
          {
             (Transform root, Vector3 pos, Quaternion rot) t = targets[order[rank]];
             var renderers = new List<Renderer>();
+            Rigidbody body = t.root != null ? t.root.GetComponentInChildren<Rigidbody>() : null;
             if (t.root != null)
             {
                foreach (Renderer r in t.root.GetComponentsInChildren<Renderer>(true))
@@ -93,6 +96,8 @@ namespace TwinWings.Race
             _entries.Add(new Entry
             {
                Root = t.root,
+               Body = body,
+               BodyOffsetFromRoot = body != null && t.root != null ? body.position - t.root.position : Vector3.zero,
                SlotPosition = t.pos,
                SlotRotation = t.rot,
                VisibleRenderers = renderers.ToArray(),
@@ -126,7 +131,15 @@ namespace TwinWings.Race
          {
             Entry e = _entries[i];
             if (e.Root != null)
+            {
                e.Root.SetPositionAndRotation(e.SlotPosition, e.SlotRotation);
+               if (e.Body != null)
+               {
+                  e.Body.position = e.SlotPosition + e.BodyOffsetFromRoot;
+                  e.Body.rotation = e.SlotRotation;
+                  e.Body.linearVelocity = Vector3.zero;
+               }
+            }
             ApplyVisibility(e, true);
          }
 
@@ -185,7 +198,10 @@ namespace TwinWings.Race
                {
                   float p = Mathf.Clamp01((t - e.DropTime) / _dropDuration);
                   float heightOffset = _dropHeight * (1f - p) * (1f - p);
-                  e.Root.position = e.SlotPosition + Vector3.up * heightOffset;
+                  Vector3 rootPosition = e.SlotPosition + Vector3.up * heightOffset;
+                  e.Root.position = rootPosition;
+                  if (e.Body != null)
+                     e.Body.position = rootPosition + e.BodyOffsetFromRoot;
                }
             }
 
@@ -301,7 +317,15 @@ namespace TwinWings.Race
          {
             Entry e = _entries[i];
             if (e.Root != null)
+            {
                e.Root.SetPositionAndRotation(e.SlotPosition, e.SlotRotation);
+               if (e.Body != null)
+               {
+                  e.Body.position = e.SlotPosition + e.BodyOffsetFromRoot;
+                  e.Body.rotation = e.SlotRotation;
+                  e.Body.linearVelocity = Vector3.zero;
+               }
+            }
             ApplyVisibility(e, true);
          }
 
