@@ -25,7 +25,10 @@ namespace TwinWings.Editor
          bool enabled = !string.IsNullOrWhiteSpace(root.trackId) && filesCount > 0;
          using (new EditorGUI.DisabledScope(!enabled))
          {
-            if (GUILayout.Button("Удалить фантомов на этой трассе", GUILayout.Height(30f)))
+            string buttonText = filesCount > 0
+               ? $"Удалить фантомов на этой трассе ({filesCount})"
+               : "Удалить фантомов на этой трассе";
+            if (GUILayout.Button(buttonText, GUILayout.Height(30f)))
             {
                int deleted = store.DeleteAllForTrack(root.trackId);
                Debug.Log($"[Track] Для трассы '{root.trackId}' удалено записей фантомов: {deleted}. " +
