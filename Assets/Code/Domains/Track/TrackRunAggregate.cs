@@ -39,8 +39,8 @@ namespace TwinWings.Domains.Track
             {
                if (track.checkpoints[i].radius <= 0f)
                   errors.Add($"Checkpoint {track.checkpoints[i].order} radius must be > 0");
-               if (i > 0 && track.checkpoints[i].order <= track.checkpoints[i - 1].order)
-                  errors.Add($"Checkpoints order must strictly increase ({track.checkpoints[i - 1].order} -> {track.checkpoints[i].order})");
+               if (i > 0 && track.checkpoints[i].order < track.checkpoints[i - 1].order)
+                  errors.Add($"Checkpoints order must not decrease ({track.checkpoints[i - 1].order} -> {track.checkpoints[i].order})");
             }
          }
 
@@ -88,7 +88,13 @@ namespace TwinWings.Domains.Track
       public void ResetForTrack(TrackDefinition track)
       {
          _track = track;
-         TotalCount = track != null && track.checkpoints != null ? track.checkpoints.Count : 0;
+         var uniqueOrders = new HashSet<int>();
+         if (track != null && track.checkpoints != null)
+         {
+            foreach (TrackCheckpoint cp in track.checkpoints)
+               uniqueOrders.Add(cp.order);
+         }
+         TotalCount = uniqueOrders.Count;
          PassedCount = 0;
          CollectedRings = 0;
          ElapsedTime = 0f;
@@ -103,13 +109,38 @@ namespace TwinWings.Domains.Track
          if (_track == null || _track.checkpoints == null || IsCheckpointPassed(order) || AllCheckpointsPassed)
             return false;
          if (_track.raceType == TrackRaceType.OrderedCheckpoints)
-            return _track.checkpoints[PassedCount].order == order;
+         {
+            foreach (TrackCheckpoint cp in _track.checkpoints)
+            {
+               if (!IsCheckpointPassed(cp.order))
+                  return cp.order == order;
+            }
+            return false;
+         }
 
          for (int i = 0; i < _track.checkpoints.Count; i++)
          {
             if (_track.checkpoints[i].order == order)
                return true;
          }
+         return false;
+      }
+
+      public bool TryGetNextCheckpointOrder(out int order)
+      {
+         if (_track != null && _track.checkpoints != null)
+         {
+            foreach (TrackCheckpoint cp in _track.checkpoints)
+            {
+               if (!IsCheckpointPassed(cp.order))
+               {
+                  order = cp.order;
+                  return true;
+               }
+            }
+         }
+
+         order = 0;
          return false;
       }
 

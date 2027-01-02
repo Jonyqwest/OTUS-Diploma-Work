@@ -1148,7 +1148,9 @@ namespace TwinWings.App.Race
          }
          else if (Scenario.Phase == RacePhase.Running)
          {
-            Rect panel = new Rect(x, 14f, w, 170f);
+            // Верх по центру занят компасом: игровую таблицу выносим вправо и ниже ленты.
+            float rightX = Mathf.Max(16f, Screen.width - w - 24f);
+            Rect panel = new Rect(rightX, 96f, w, 170f);
             GUI.Box(panel, GUIContent.none);
             float p = EvaluateWorldProgress(_playerAvatar != null ? _playerAvatar.transform.position : Vector3.zero);
             var opp = new List<float>();
@@ -1164,8 +1166,8 @@ namespace TwinWings.App.Race
             GUI.Label(new Rect(panel.x + 20f, panel.y + 10f, w - 40f, 44f), $"ГОНКА  {Scenario.RaceTime:F1} с   —   Место {place} из {_ghosts.Count + 1}", _headerStyle);
             string slideTag = _playerBall != null && _playerBall.IsSliding ? "   [ПОДКАТ АКТИВЕН]" : "";
             GUI.Label(new Rect(panel.x + 20f, panel.y + 62f, w - 40f, 34f), $"Колечки: {_trackRun.CollectedRings}    Чекпоинты: {_trackRun.PassedCount}/{_trackRun.TotalCount}    Баланс: {Wallet.Balance}{slideTag}", _bodyStyle);
-            string nextCheckpoint = _definition.checkpoints.Count > 0
-               ? _definition.checkpoints[Mathf.Clamp(_trackRun.PassedCount, 0, _definition.checkpoints.Count - 1)].order.ToString()
+            string nextCheckpoint = _trackRun.TryGetNextCheckpointOrder(out int nextOrder)
+               ? nextOrder.ToString()
                : "-";
             string objective = _trackRun.AllCheckpointsPassed
                ? "ФИНИШ ОТКРЫТ — пересеките финишную линию!"

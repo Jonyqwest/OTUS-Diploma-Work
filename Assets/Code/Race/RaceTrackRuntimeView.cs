@@ -22,7 +22,10 @@ namespace TwinWings.Race
       private readonly List<TrackRingTrigger> _rings = new();
       private readonly List<RingCollectibleView> _ringViews = new();
       private readonly List<TrackBeaconView> _beacons = new();
-      private readonly Dictionary<int, GameObject> _checkpointVisualObjects = new Dictionary<int, GameObject>();
+      private readonly Dictionary<int, List<GameObject>> _checkpointVisualObjects = new Dictionary<int, List<GameObject>>();
+      private readonly List<Vector3> _compassTargetPositions = new List<Vector3>();
+      private NextCheckpointCompass _compass;
+      private Rigidbody _trackedBody;
 
       public TrackDefinition Definition
       {
@@ -40,6 +43,9 @@ namespace TwinWings.Race
             Debug.LogError("[RaceTrackRuntimeView] Не назначен TrackDefinition или канал ввода.");
             return;
          }
+
+         _trackedBody = trackedBody;
+         EnsureCompass();
 
          _generatedRoot = new GameObject("[TrackGenerated]");
          _generatedRoot.transform.SetParent(transform, false);
@@ -76,7 +82,12 @@ namespace TwinWings.Race
                var trigger = go.AddComponent<TrackCheckpointTrigger>();
                trigger.Configure(cp.order, input, trackedBody);
             }
-            _checkpointVisualObjects[cp.order] = visualObject;
+            if (!_checkpointVisualObjects.TryGetValue(cp.order, out List<GameObject> alternatives))
+            {
+               alternatives = new List<GameObject>();
+               _checkpointVisualObjects.Add(cp.order, alternatives);
+            }
+            alternatives.Add(visualObject);
          }
 
          GameObject finishPrefab = _finishPrefab != null ? _finishPrefab : Resources.Load<GameObject>("Prefabs/Track/FINISH");
@@ -127,14 +138,19 @@ namespace TwinWings.Race
          if (trackRun == null || _definition == null)
             return;
 
-         foreach (TrackCheckpoint cp in _definition.checkpoints)
+         foreach (KeyValuePair<int, List<GameObject>> pair in _checkpointVisualObjects)
          {
-            if (!_checkpointVisualObjects.TryGetValue(cp.order, out GameObject visualObject) || visualObject == null)
-               continue;
-            bool shouldBeActive = trackRun.IsCheckpointOpen(cp.order);
-            if (visualObject.activeSelf != shouldBeActive)
-               visualObject.SetActive(shouldBeActive);
+            bool shouldBeActive = trackRun.IsCheckpointOpen(pair.Key);
+            List<GameObject> alternatives = pair.Value;
+            for (int i = 0; i < alternatives.Count; i++)
+            {
+               GameObject visualObject = alternatives[i];
+               if (visualObject != null && visualObject.activeSelf != shouldBeActive)
+                  visualObject.SetActive(shouldBeActive);
+            }
          }
+
+         UpdateCompassTarget(trackRun);
       }
 
       public void ResetRunObjects()
@@ -160,6 +176,13 @@ namespace TwinWings.Race
 
       public void ClearGenerated()
       {
+         if (_compass != null)
+         {
+            _compass.ClearTarget();
+            Destroy(_compass.gameObject);
+            _compass = null;
+         }
+         _trackedBody = null;
          _rings.Clear();
          _ringViews.Clear();
          _beacons.Clear();
@@ -169,6 +192,69 @@ namespace TwinWings.Race
             Destroy(_generatedRoot);
             _generatedRoot = null;
          }
+      }
+
+      private void EnsureCompass()
+      {
+         if (_compass != null)
+            return;
+
+         var compassObject = new GameObject("Checkpoint Compass");
+         compassObject.transform.SetParent(transform, false);
+         _compass = compassObject.AddComponent<NextCheckpointCompass>();
+         _compass.Build();
+      }
+
+      private void UpdateCompassTarget(TrackRunAggregate trackRun)
+      {
+         if (_compass == null)
+            return;
+
+         _compassTargetPositions.Clear();
+         int nextOrder = 0;
+         bool hasNext = trackRun.TryGetNextCheckpointOrder(out nextOrder);
+
+         if (hasNext && _definition.raceType == TrackRaceType.FreeOrderCheckpoints)
+         {
+            Vector3 origin = _trackedBody != null ? _trackedBody.position : transform.position;
+            float bestDistance = float.PositiveInfinity;
+            foreach (TrackCheckpoint cp in _definition.checkpoints)
+            {
+               if (!trackRun.IsCheckpointOpen(cp.order))
+                  continue;
+               float distance = (ToWorld(cp.position) - origin).sqrMagnitude;
+               if (distance < bestDistance)
+               {
+                  bestDistance = distance;
+                  nextOrder = cp.order;
+               }
+            }
+         }
+
+         if (hasNext)
+         {
+            foreach (TrackCheckpoint cp in _definition.checkpoints)
+            {
+               if (cp.order == nextOrder)
+                  _compassTargetPositions.Add(ToWorld(cp.position) + Vector3.up * cp.baseHeightOffset);
+            }
+
+            _compass.SetTargets(_compassTargetPositions, nextOrder.ToString());
+            return;
+         }
+
+         if (trackRun.AllCheckpointsPassed && _definition.finishPosition.sqrMagnitude > 0.01f)
+         {
+            _compass.SetTarget(ToWorld(_definition.finishPosition), "F");
+            return;
+         }
+
+         _compass.ClearTarget();
+      }
+
+      private void OnDestroy()
+      {
+         ClearGenerated();
       }
 
       private Vector3 ToWorld(Vector3 position)

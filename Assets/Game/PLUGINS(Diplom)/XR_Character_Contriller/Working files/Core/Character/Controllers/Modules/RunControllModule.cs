@@ -9,6 +9,10 @@ public class RunControllModule :IControllModule
 
     public BallCharacterController Controller { get; }
     private float _walkSpeed => Controller.Runtime.characterConfig.maxWalkSpeed;
+    private float _surfaceSpeed => Controller.IsBoosting ? 1f : Controller.SurfaceModule.EffectiveSpeedMultiplier;
+    private float _surfaceAcceleration => Controller.IsBoosting ? 1f : Controller.SurfaceModule.EffectiveAccelerationMultiplier;
+    private float _surfaceBraking => Controller.SurfaceModule.EffectiveBrakingMultiplier;
+    private float _surfaceSteering => Controller.SurfaceModule.EffectiveSteeringMultiplier;
     private CharacterContext _context => Controller.Context;
     private SpeedStruct _speed => Controller.SpeedDriver;
     
@@ -43,7 +47,7 @@ public class RunControllModule :IControllModule
 
         // Ограничиваем только горизонталь. Множитель плавно спадает после Shift,
             // поэтому набранная скорость не обрезается в один кадр.
-            float maxSpeed = Controller.Runtime.characterConfig.maxRunSpeed * Controller.Boost.SpeedMultiplier;
+            float maxSpeed = Controller.Runtime.characterConfig.maxRunSpeed * Controller.Boost.SpeedMultiplier * _surfaceSpeed;
             if (_speed.SpeedHorMagnitude > maxSpeed)
             {
                 Vector3 clampedHor = _speed.speedHorVector.normalized * maxSpeed;
@@ -136,7 +140,7 @@ public class RunControllModule :IControllModule
                             forceMultiplier = Controller.Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
                         }
 
-                        Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * inputMagnitude * forceMultiplier * Controller.Boost.AccelerationMultiplier);
+                        Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * inputMagnitude * forceMultiplier * Controller.Boost.AccelerationMultiplier * _surfaceAcceleration);
                         _rb.AddForce(force, ForceMode.Acceleration);
                     }
 
@@ -155,7 +159,7 @@ public class RunControllModule :IControllModule
                             float newBackwardSpeed = Mathf.MoveTowards(
                                 backwardSpeed,
                                 _walkSpeed,
-                                Controller.Runtime.characterConfig.reverseBrakeDecel * dt);
+                                Controller.Runtime.characterConfig.reverseBrakeDecel * _surfaceBraking * dt);
                             horizontalVelocity += backwardDirection * (newBackwardSpeed - backwardSpeed);
                             _rb.linearVelocity = new Vector3(
                                 horizontalVelocity.x,
@@ -185,7 +189,7 @@ public class RunControllModule :IControllModule
                     {
                         Vector3 brakeDirection = horizontalVelocity.normalized;
                         _rb.AddForce(
-                            -brakeDirection * (Controller.Runtime.characterConfig.reverseBrakeDecel * _rb.mass),
+                            -brakeDirection * (Controller.Runtime.characterConfig.reverseBrakeDecel * _surfaceBraking * _rb.mass),
                             ForceMode.Force
                         );
                     }
@@ -238,7 +242,7 @@ public class RunControllModule :IControllModule
                     forceMultiplier = Controller.Runtime.forceProfile.StartCurve.Evaluate(normalizedProjectedSpeed);
                 }
 
-                Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * forceThrottle * forceMultiplier * Controller.Boost.AccelerationMultiplier);
+                Vector3 force = forceDirection * (Controller.Runtime.characterConfig.acceleration * forceThrottle * forceMultiplier * Controller.Boost.AccelerationMultiplier * _surfaceAcceleration);
                 _rb.AddForce(force, ForceMode.Acceleration);
             }
             else if (!intent.walkMode && _groundMod.IsGrounded &&
@@ -262,7 +266,7 @@ public class RunControllModule :IControllModule
                             Controller.Runtime.characterConfig.steeringCoastLateralAcceleration * Mathf.Abs(sideInput),
                             availableLateralSpeed / dt
                         );
-                        _rb.AddForce(desiredSide.normalized * lateralAcceleration, ForceMode.Acceleration);
+                        _rb.AddForce(desiredSide.normalized * (lateralAcceleration * _surfaceSteering), ForceMode.Acceleration);
                     }
                 }
             }

@@ -26,9 +26,36 @@ namespace TwinWings.Tests
          TrackDefinition track = CreateValid();
          Assert.That(TrackRules.Validate(track), Is.Empty);
 
-         track.checkpoints.Add(new TrackCheckpoint { order = 2, radius = 10f });
+         track.checkpoints.Add(new TrackCheckpoint { order = 1, radius = 10f });
          Assert.That(TrackRules.Validate(track).Count, Is.GreaterThan(0));
          Object.DestroyImmediate(track);
+      }
+
+      [Test]
+      public void AlternativeCheckpointsShareOrderAndCompleteOnlyOnce()
+      {
+         TrackDefinition track = CreateValid();
+         track.checkpoints.Insert(1, new TrackCheckpoint { order = 1, radius = 10f });
+         var run = new TrackRunAggregate();
+
+         try
+         {
+            Assert.That(TrackRules.Validate(track), Is.Empty);
+            run.ResetForTrack(track);
+            Assert.That(run.TotalCount, Is.EqualTo(2));
+            Assert.That(run.PassCheckpoint(1), Is.True);
+            Assert.That(run.PassedCount, Is.EqualTo(1));
+            Assert.That(run.PassCheckpoint(1), Is.False, "Вторая альтернатива того же этапа не даёт повторный зачёт");
+            Assert.That(run.IsCheckpointOpen(1), Is.False);
+            Assert.That(run.IsCheckpointOpen(2), Is.True);
+            Assert.That(run.AllCheckpointsPassed, Is.False);
+            Assert.That(run.PassCheckpoint(2), Is.True);
+            Assert.That(run.AllCheckpointsPassed, Is.True);
+         }
+         finally
+         {
+            Object.DestroyImmediate(track);
+         }
       }
 
       [Test]

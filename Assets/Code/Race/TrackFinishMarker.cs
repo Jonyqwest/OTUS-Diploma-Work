@@ -10,6 +10,13 @@ namespace TwinWings.Race
 
       [HideInInspector] public float radius = 10f;
 
+      [ContextMenu("Приземлить к поверхности")]
+      private void ContextSnapToGround()
+      {
+         if (!TrackSurfacePlacement.SnapToSurface(transform))
+            Debug.LogWarning("[Track] Для финишного маркера поверхность под ним не найдена.");
+      }
+
       private void OnDrawGizmos()
       {
          Vector3 safeSize = new Vector3(Mathf.Max(0.1f, boxSize.x), Mathf.Max(0.1f, boxSize.y), Mathf.Max(0.1f, boxSize.z));

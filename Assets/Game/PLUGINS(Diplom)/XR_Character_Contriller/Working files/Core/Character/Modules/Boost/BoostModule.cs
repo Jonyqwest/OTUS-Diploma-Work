@@ -26,7 +26,9 @@ namespace Core.Character.Boost
       public BoostModule(BallCharacterConfig config)
       {
          _config = config;
-         _energy = MaxEnergy;
+         // На старте (в том числе на стартовой решётке) энергии нет:
+         // ускорение доступно только после накопления.
+         _energy = 0f;
       }
 
       public void SetConfig(BallCharacterConfig config)
@@ -90,6 +92,7 @@ namespace Core.Character.Boost
          IsExhausted = false;
          _regenDelayRemaining = 0f;
          _blend = 0f;
+         _energy = 0f;
       }
    }
 }

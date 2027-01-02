@@ -1,9 +1,11 @@
 using System;
 using Core.Character.Animation;
 using Core.Character.Boost;
+using Core.Character.Combat;
 using Core.Character.Events;
 using Core.Character.Spectator;
 using Core.Character.States;
+using Core.Character.Surface;
 using Core.Input.Interfaces;
 using UnityEngine;
 
@@ -32,6 +34,7 @@ namespace Core.Character.Controllers
         public event Action WingFlapStarted;
         public event Action SlipStarted;
         public event Action SlipRecoveryStarted;
+        public event Action SwimRequested;
 
         internal void NotifyJumpStarted() => JumpStarted?.Invoke();
         internal void NotifyJumpOverStarted() => JumpOverStarted?.Invoke();
@@ -59,6 +62,13 @@ namespace Core.Character.Controllers
                 _boostFeedback = feedbackObject.AddComponent<BoostFeedback>();
                 _boostFeedback.Init(this);
             }
+            if (_shooter == null)
+            {
+                GameObject shooterObject = new GameObject("Player Shooter");
+                shooterObject.transform.SetParent(transform, false);
+                _shooter = shooterObject.AddComponent<PlayerShooter>();
+                _shooter.Init(this);
+            }
         }
 
         public void OnUnpossessed()
@@ -69,6 +79,11 @@ namespace Core.Character.Controllers
             {
                 Destroy(_boostFeedback.gameObject);
                 _boostFeedback = null;
+            }
+            if (_shooter != null)
+            {
+                Destroy(_shooter.gameObject);
+                _shooter = null;
             }
             _ledgeGrab?.Reset();
             if (_rb)
@@ -236,6 +251,7 @@ namespace Core.Character.Controllers
         private LedgeGrabModule _ledgeGrab;
         private BoostModule _boostModule;
         private BoostFeedback _boostFeedback;
+        private PlayerShooter _shooter;
         private bool _isFlyState;
 
         public BoostModule Boost => _boostModule;
@@ -244,6 +260,13 @@ namespace Core.Character.Controllers
         [Header("Ledge Grab — захват края (E)")]
         [SerializeField] private LedgeGrabSettings _ledgeGrabSettings;
         public LedgeGrabSettings LedgeSettings => _ledgeGrabSettings;
+
+        [Header("Surface")]
+        [SerializeField] private SurfaceMovementProfile _surfaceMovementProfile;
+        private SurfaceMovementModule _surfaceModule;
+        internal SurfaceMovementModule SurfaceModule => _surfaceModule;
+        internal SurfaceMovementProfile SurfaceProfile => _surfaceMovementProfile;
+        public SurfaceSample CurrentSurfaceSample => _surfaceModule != null ? _surfaceModule.Current : SurfaceSample.Default;
 
         private Vector3 _lockedMoveDirection = Vector3.forward;  
         private bool _isDirectionLocked = false;
@@ -290,6 +313,10 @@ namespace Core.Character.Controllers
             _flyControll.Initialize();
             _dartModule  = new DartModule(this);
             _ledgeGrab = new LedgeGrabModule(this);
+            var surfaceContacts = _rb.gameObject.GetComponent<SurfaceContactTracker>();
+            if (surfaceContacts == null)
+                surfaceContacts = _rb.gameObject.AddComponent<SurfaceContactTracker>();
+            _surfaceModule = new SurfaceMovementModule(this, surfaceContacts);
 
             var groundSensor = GetComponent<BallGroundSensor>();
             if (groundSensor != null) groundSensor.Bind(_groundMod);
@@ -326,6 +353,7 @@ namespace Core.Character.Controllers
         //// 🔑 Разруливает каждый кадр 
         public void ApplyMovement(ref MovementIntent intent, float dt)
         {
+            _surfaceModule?.Tick(dt);
             UpdateSlopeSliding();
 
             Vector3 boostControl = intent.moveRun.sqrMagnitude > 0.0001f
@@ -385,7 +413,8 @@ namespace Core.Character.Controllers
 
             // Отпуск кнопки назад — мгновенная безынерционная остановка.
             bool reverseInput = !IsFirstPerson && movementControl.z < -0.01f;
-            if (_wasReversing && !reverseInput)
+            if (_wasReversing && !reverseInput &&
+                (_surfaceModule == null || _surfaceModule.EffectiveBrakingMultiplier >= 0.99f))
             {
                 _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
             }
@@ -513,13 +542,16 @@ namespace Core.Character.Controllers
             // Отпустили S — мгновенная остановка без инерции: реверс не должен
             // «докатываться», как обычное торможение с отпущенным газом.
             bool hasReverseNow = intent.moveRun.z < -0.01f || intent.moveWalk.z < -0.01f;
-            if (_wasReverseInput && !hasReverseNow)
+            float brakingMultiplier = _surfaceModule != null
+                ? _surfaceModule.EffectiveBrakingMultiplier
+                : 1f;
+            if (_wasReverseInput && !hasReverseNow && brakingMultiplier >= 0.99f)
             {
                 _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
             }
             _wasReverseInput = hasReverseNow;
 
-            MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt, IsFirstPerson || intent.walkMode); 
+            MovementUtil.StopMovement(ref _rb,_speed, Runtime, intent, dt, IsFirstPerson || intent.walkMode, brakingMultiplier);
         }
 
 
@@ -527,6 +559,33 @@ namespace Core.Character.Controllers
         {
             _runControll.Run(intent,dt);
         }
+
+        internal bool TryEnterSurfaceFlight()
+        {
+            if (_flyControll == null || Runtime?.characterConfig == null ||
+                Runtime.characterConfig.maxFlySpeed <= 0.01f ||
+                IsFlying || !IsGrounded || IsSliding || IsSlopeSliding ||
+                IsSlipping || IsLedgeActive || IsCrouching || JumpPhase != JumpPhase.Grounded)
+            {
+                return false;
+            }
+
+            Vector3 direction = new Vector3(Orientation.x, 0f, Orientation.z).normalized;
+            if (direction.sqrMagnitude < 0.0001f)
+                direction = Vector3.forward;
+
+            _jumpControll.Reset();
+            _flyControll.Enter(direction);
+            return true;
+        }
+
+        internal void ExitSurfaceFlight()
+        {
+            if (IsFlying)
+                _flyControll?.Exit();
+        }
+
+        internal void NotifySwimRequested() => SwimRequested?.Invoke();
 
         private void CalculateSpeed()
         {
@@ -662,7 +721,7 @@ namespace Core.Character.Controllers
             );
 
             Quaternion velocityRotation = Quaternion.AngleAxis(
-                steeringYaw * velocitySteerBlend,
+                steeringYaw * velocitySteerBlend * (_surfaceModule != null ? _surfaceModule.EffectiveSteeringMultiplier : 1f),
                 Vector3.up
             );
             Vector3 horizontalVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
@@ -728,7 +787,7 @@ namespace Core.Character.Controllers
                     Runtime.characterConfig.steeringSpeed,
                     Runtime.characterConfig.steeringSpeedAtMaxRun,
                     runSpeedRatio
-                );
+                ) * (_surfaceModule != null ? _surfaceModule.EffectiveSteeringMultiplier : 1f);
                 float throttle = Mathf.Clamp01(control.z);
                 float steeringBoost = Mathf.Lerp(
                     1f,

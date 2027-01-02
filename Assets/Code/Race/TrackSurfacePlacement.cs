@@ -36,7 +36,14 @@ namespace TwinWings.Race
 #if UNITY_EDITOR
             Undo.RecordObject(target, "Приземлить маркер трассы");
 #endif
-            target.position = new Vector3(position.x, hit.point.y, position.z);
+            float groundY = hit.point.y;
+            target.position = new Vector3(position.x, groundY, position.z);
+
+            // У префаба FINISH pivot не совпадает с нижним краем декоративной платформы:
+            // поднимаем маркер так, чтобы нижний край видимого превью лёг на поверхность.
+            if (target.GetComponent<TrackFinishMarker>() != null)
+               target.position = AlignFinishVisualBottom(target, groundY);
+
 #if UNITY_EDITOR
             if (target.gameObject.scene.IsValid())
                EditorSceneManager.MarkSceneDirty(target.gameObject.scene);
@@ -44,6 +51,22 @@ namespace TwinWings.Race
             return true;
          }
          return false;
+      }
+
+      private static Vector3 AlignFinishVisualBottom(Transform target, float groundY)
+      {
+         Renderer[] renderers = target.GetComponentsInChildren<Renderer>(true);
+         float lowestVisualY = float.MaxValue;
+         foreach (Renderer renderer in renderers)
+         {
+            if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+               continue;
+            lowestVisualY = Mathf.Min(lowestVisualY, renderer.bounds.min.y);
+         }
+
+         if (lowestVisualY >= float.MaxValue)
+            return target.position;
+         return target.position + Vector3.up * (groundY - lowestVisualY);
       }
    }
 }

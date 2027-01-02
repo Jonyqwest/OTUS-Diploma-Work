@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 4038304828626663233}
   - component: {fileID: 7952102404827974022}
   m_Layer: 0
-  m_Name: Unit1
+  m_Name: Unit_Hara
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

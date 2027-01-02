@@ -13,6 +13,13 @@ namespace TwinWings.Race
       private const float CapsuleRadius = 0.65f;
       private const int CircleSegments = 16;
 
+      [ContextMenu("Приземлить к поверхности")]
+      private void ContextSnapToGround()
+      {
+         if (!TrackSurfacePlacement.SnapToSurface(transform))
+            Debug.LogWarning("[Track] Для стартового маркера поверхность под ним не найдена.");
+      }
+
       private void OnDrawGizmos()
       {
          TrackAuthoringRoot authoringRoot = GetComponentInParent<TrackAuthoringRoot>();

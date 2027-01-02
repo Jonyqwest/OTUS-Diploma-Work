@@ -37,4 +37,16 @@ namespace TwinWings.Editor
    public sealed class TrackRingMarkerInspector : TrackSurfaceMarkerInspector
    {
    }
+
+   [CustomEditor(typeof(TrackStartMarker))]
+   [CanEditMultipleObjects]
+   public sealed class TrackStartMarkerInspector : TrackSurfaceMarkerInspector
+   {
+   }
+
+   [CustomEditor(typeof(TrackFinishMarker))]
+   [CanEditMultipleObjects]
+   public sealed class TrackFinishMarkerInspector : TrackSurfaceMarkerInspector
+   {
+   }
 }

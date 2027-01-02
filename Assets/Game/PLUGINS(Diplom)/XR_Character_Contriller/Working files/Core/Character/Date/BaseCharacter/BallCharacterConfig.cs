@@ -167,7 +167,7 @@ public class BallCharacterConfig : ScriptableObject
     public float boostEnergyPerSecond = 25f;
     [Tooltip("Автоматическое восстановление энергии в секунду.")]
     [Min(0f)]
-    public float boostEnergyRegenPerSecond = 18f;
+    public float boostEnergyRegenPerSecond = 4.5f;
     [Tooltip("Пауза перед восстановлением после ускорения, секунды.")]
     [Min(0f)]
     public float boostRegenDelay = 0.65f;

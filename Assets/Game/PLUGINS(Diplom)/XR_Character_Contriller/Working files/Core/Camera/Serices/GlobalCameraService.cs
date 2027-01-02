@@ -36,6 +36,9 @@ namespace Services.CameraService
 
         private void Awake()
         {
+            if (_cameraMono)
+                _cameraMono.gameObject.SetActive(false);
+            
             if (Instance == null)
             {
                 Instance = this;
@@ -47,6 +50,7 @@ namespace Services.CameraService
             {
                 Destroy(gameObject);
             }
+           
         }
 
         private void ResolveReferences()

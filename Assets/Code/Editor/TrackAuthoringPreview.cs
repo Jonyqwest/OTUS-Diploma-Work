@@ -162,7 +162,8 @@ namespace TwinWings.Editor
          {
             if (selected == null)
                continue;
-            bool isMarker = selected.GetComponent<TrackCheckpointMarker>() != null ||
+            bool isMarker = selected.GetComponent<TrackStartMarker>() != null ||
+                            selected.GetComponent<TrackCheckpointMarker>() != null ||
                             selected.GetComponent<TrackRingMarker>() != null ||
                             selected.GetComponent<TrackFinishMarker>() != null;
             if (isMarker && seen.Add(selected.transform))
@@ -171,7 +172,7 @@ namespace TwinWings.Editor
 
          if (targets.Count == 0)
          {
-            Debug.LogWarning("[Track] Выдели один или несколько маркеров чекпоинта, кольца или финиша для приземления.");
+            Debug.LogWarning("[Track] Выдели один или несколько маркеров старта, чекпоинта, кольца или финиша для приземления.");
             return;
          }
 

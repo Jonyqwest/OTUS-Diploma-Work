@@ -11,7 +11,7 @@ public static class MovementUtil{
     public static float lowSpeedDecel = 3f;
             
     
-    public static void StopMovement(ref Rigidbody rb, SpeedStruct _speed, RunTimeConfigurator runtime, MovementIntent intent, float dt, bool strafeMode = false)
+    public static void StopMovement(ref Rigidbody rb, SpeedStruct _speed, RunTimeConfigurator runtime, MovementIntent intent, float dt, bool strafeMode = false, float brakingMultiplier = 1f)
     {
         var _walkSpeed = runtime.characterConfig.maxWalkSpeed;
         // В FPS-режиме боковые оси — это стрейфы (тоже газ), в рулевой модели — только поворот.
@@ -45,7 +45,7 @@ public static class MovementUtil{
             ? coastDecel * runtime.characterConfig.steeringCoastDecelMultiplier
             : coastDecel;
 
-        float decel = isWalkRange ? lowSpeedDecel : coast;
+        float decel = (isWalkRange ? lowSpeedDecel : coast) * Mathf.Max(0f, brakingMultiplier);
 
         // Не даём торможению развернуть объект за один кадр
         decel = Mathf.Min(decel, speed / dt);

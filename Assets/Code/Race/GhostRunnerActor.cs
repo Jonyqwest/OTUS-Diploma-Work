@@ -8,7 +8,7 @@ using UnityEngine;
 namespace TwinWings.Race
 {
    // Живой агент фантома на сцене: плеер записи + пружина толкания + сбор колец + визуал с нимбом.
-   public sealed class GhostRunnerActor : MonoBehaviour, ISlideKnockdownTarget
+   public sealed class GhostRunnerActor : MonoBehaviour, ISlideKnockdownTarget, IStunnable
    {
       private static readonly int SlideStartHash = Animator.StringToHash(GhostAnimIds.SlideStart);
       private static readonly int SlideEndHash = Animator.StringToHash(GhostAnimIds.SlideEnd);
@@ -326,6 +326,14 @@ namespace TwinWings.Race
       {
          _attackSlideRemaining = 0f;
          Player?.AddPauseEffect("stun_" + RacerId, seconds);
+      }
+
+      // Оглушение снарядом: не подкат, поэтому правила сравнения скоростей не применяются.
+      public void ApplyStun(Vector3 sourcePosition, float durationSeconds)
+      {
+         if (Player == null || Player.IsPaused || HasCrossedFinishTrigger)
+            return;
+         Stun(durationSeconds);
       }
 
       public void ClearStun() => Player?.RemoveEffect("stun_" + RacerId);

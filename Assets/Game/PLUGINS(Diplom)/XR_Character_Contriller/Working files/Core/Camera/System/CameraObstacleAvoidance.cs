@@ -1,4 +1,6 @@
+using Core.Character.Capsule;
 using Core.Character.Controllers;
+using Core.Character.Events;
 using UnityEngine;
 
 /// <summary>
@@ -293,6 +295,22 @@ public sealed class CameraObstacleAvoidance
             return false;
 
         Transform transform = other.transform;
+
+        // Игроки, NPC и боты гонки — не препятствия для камеры. Их коллайдеры
+        // часто кинематические или вовсе без Rigidbody, поэтому проверки одной
+        // только физики мало: при подходе вплотную камера должна смотреть сквозь
+        // соперника, а не приближаться к нему и не обходить его сбоку.
+        if (other is CharacterController ||
+            other.GetComponentInParent<IControllable>() != null ||
+            other.GetComponentInChildren<IControllable>() != null ||
+            other.GetComponentInParent<BallCharacterController>() != null ||
+            other.GetComponentInParent<ISlideKnockdownTarget>() != null ||
+            other.GetComponentInParent<RigBall>() != null ||
+            other.GetComponentInParent<CharacterController>() != null)
+        {
+            return false;
+        }
+
         return !(_body != null && transform.IsChildOf(_body)) &&
                !(_owner != null && transform.IsChildOf(_owner)) &&
                !transform.IsChildOf(_arm.root);

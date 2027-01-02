@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 7219265047633546387}
   - component: {fileID: 9186621514322985206}
   m_Layer: 0
-  m_Name: Unit Angel
+  m_Name: Unit_Angel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
