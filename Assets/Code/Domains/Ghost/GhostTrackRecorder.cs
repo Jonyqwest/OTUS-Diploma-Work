@@ -35,13 +35,14 @@ namespace TwinWings.Domains.Ghost
 
          _record = new GhostTrackRecord
          {
-            schemaVersion = 3,
+            schemaVersion = 4,
             coordinateSpace = coordinateSpace,
             positionRelativeToSlot = positionRelativeToSlot,
             recordId = Guid.NewGuid().ToString("N"),
             trackId = track.trackId,
             trackVersion = track.trackVersion,
             landscapeVersion = track.landscapeVersion,
+            raceType = track.raceType,
             recordedSpawnSlotIndex = spawnSlotIndex,
             sampleInterval = _sampleInterval,
             sampleRateHz = 1f / _sampleInterval,

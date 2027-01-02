@@ -573,6 +573,7 @@ namespace TwinWings.Race
             && record.trackId == _definition.trackId
             && record.trackVersion == _definition.trackVersion
             && record.landscapeVersion == _definition.landscapeVersion
+            && record.raceType == _definition.raceType
             && record.duration > 0.1f
             && record.frames != null
             && record.frames.Count >= 2;

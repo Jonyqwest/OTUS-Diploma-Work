@@ -100,6 +100,55 @@ namespace Core.Character.Controllers
             IsSlopeSliding = false;
         }
 
+        /// <summary>
+        /// Полный сброс состояния движения при постановке на старт (без отключения компонента
+        /// и без удаления служебных объектов, как в OnUnpossessed).
+        /// </summary>
+        public void ResetMotionForStart(Vector3 startForward)
+        {
+            startForward.y = 0f;
+            if (startForward.sqrMagnitude < 0.0001f)
+                startForward = Vector3.ProjectOnPlane(Orientation, Vector3.up);
+            startForward = startForward.sqrMagnitude > 0.0001f
+                ? startForward.normalized
+                : Vector3.forward;
+
+            if (_boostModule != null)
+                _boostModule.ResetTransient();
+            _ledgeGrab?.Reset();
+            if (CurrentState == CharacterState.Flight)
+                _flyControll?.Exit();
+            _flyControll?.ResetTransient();
+            _jumpControll?.Reset();
+            _dartModule?.Reset();
+            _slipControll?.Reset();
+
+            _isFlyState = false;
+            IsSlopeSliding = false;
+            WalkModeActive = false;
+            IsReversingActive = false;
+            _reverseLookTimer = 0f;
+            _pendingSteeringLookYaw = 0f;
+
+            Orientation = startForward;
+            _lockedOrientation = startForward;
+            _lockedMoveDirection = startForward;
+            _isDirectionLocked = false;
+            _controlDirection = Vector3.zero;
+            _locomotionWorldDirection = Vector3.zero;
+            _speed.speedVector = Vector3.zero;
+            _speed.speedHorVector = Vector3.zero;
+            CurrentState = CharacterState.Grounded;
+
+            if (_rb != null)
+            {
+                _rb.useGravity = true;
+                _rb.linearVelocity = Vector3.zero;
+                _rb.angularVelocity = Vector3.zero;
+            }
+            _runControll?.SyncPositionReference();
+        }
+
         public enum CharacterState
         {
             Grounded,

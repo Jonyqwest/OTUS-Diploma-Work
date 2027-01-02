@@ -9,7 +9,8 @@
     "TwinWings.Domains",
     "Zenject",
     "UniTask",
-    "Character.Runtime"
+    "Character.Runtime",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

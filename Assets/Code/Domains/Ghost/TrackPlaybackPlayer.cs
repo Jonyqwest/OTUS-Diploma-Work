@@ -155,14 +155,16 @@ namespace TwinWings.Domains.Ghost
 
          // Официальный финиш фиксируется ровно на пересечении finishTime, но плеер продолжает
          // играть хвост записи до duration — фантом выбегает за финиш и тормозит естественно.
-         if (!_crossedFinish && finishTarget > 0f && nextCursor >= finishTarget)
+         // Epsilon защищает точное пересечение от накопления погрешности float за сотни малых шагов.
+         const float timeEpsilon = 0.0001f;
+         if (!_crossedFinish && finishTarget > 0f && nextCursor >= finishTarget - timeEpsilon)
          {
             float crossFraction = deltaCursor > 0.000001f ? Mathf.Clamp01((finishTarget - prevCursor) / deltaCursor) : 1f;
             _crossedFinish = true;
             _finishedRaceTime = prevElapsed + pausedPart + unpausedDt * crossFraction;
          }
 
-         if (targetDuration > 0f && nextCursor >= targetDuration)
+         if (targetDuration > 0f && nextCursor >= targetDuration - timeEpsilon)
          {
             float fraction = deltaCursor > 0.000001f ? Mathf.Clamp01((targetDuration - prevCursor) / deltaCursor) : 1f;
             _cursor = targetDuration;

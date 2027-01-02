@@ -79,13 +79,14 @@ namespace TwinWings.Domains.Ghost
 
          var record = new GhostTrackRecord
          {
-            schemaVersion = 3,
+            schemaVersion = 4,
             coordinateSpace = GhostCoordinateSpace.SpawnLocal,
             positionRelativeToSlot = true,
             recordId = Guid.NewGuid().ToString("N"),
             trackId = track.trackId,
             trackVersion = track.trackVersion,
             landscapeVersion = track.landscapeVersion,
+            raceType = track.raceType,
             recordedSpawnSlotIndex = slotIndex,
             duration = totalDuration,
             finishTime = finishTime,

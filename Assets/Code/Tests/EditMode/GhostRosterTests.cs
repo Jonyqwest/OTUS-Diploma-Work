@@ -25,6 +25,7 @@ namespace TwinWings.Tests
          Assert.That(rec.recordedSpawnSlotIndex, Is.EqualTo(2));
          Assert.That(rec.trackVersion, Is.EqualTo(2));
          Assert.That(rec.landscapeVersion, Is.EqualTo(3));
+         Assert.That(rec.raceType, Is.EqualTo(track.raceType));
          Assert.That(rec.coordinateSpace, Is.EqualTo(GhostCoordinateSpace.SpawnLocal));
          Assert.That(Vector3.Distance(rec.frames[0].position, Vector3.zero), Is.LessThan(0.001f));
          Assert.That(rec.finishTime, Is.EqualTo(20f).Within(0.001f));
@@ -75,6 +76,57 @@ namespace TwinWings.Tests
          Assert.That(roster2[0].Record.recordedSpawnSlotIndex, Is.EqualTo(0));
 
          Object.DestroyImmediate(track);
+      }
+
+      [Test]
+      public void BothRostersRejectRecordsFromAnotherRaceMode()
+      {
+         var track = ScriptableObject.CreateInstance<TrackDefinition>();
+         track.trackId = "mode-test";
+         track.trackVersion = 1;
+         track.landscapeVersion = 1;
+         track.raceType = TrackRaceType.FreeOrderCheckpoints;
+         track.slotsPerRow = 3;
+         track.maxGridSlots = 6;
+         track.spawnSlots.Add(new TrackSpawnSlot { slotIndex = 0 });
+         track.spawnSlots.Add(new TrackSpawnSlot { slotIndex = 1, position = Vector3.right * 2f });
+         track.checkpoints.Add(new TrackCheckpoint { order = 1, position = Vector3.forward * 50f, radius = 5f });
+         track.finishPosition = Vector3.forward * 100f;
+
+         try
+         {
+            GhostTrackRecord wrongMode = SyntheticGhostTrackFactory.Create(track, 1, 20f, "Ordered", 1000);
+            wrongMode.raceType = TrackRaceType.OrderedCheckpoints;
+            GhostTrackRecord matchingMode = SyntheticGhostTrackFactory.Create(track, 1, 21f, "Free", 1000);
+            var records = new List<GhostTrackRecord> { wrongMode, matchingMode };
+
+            List<GhostSlotAssignment> roster = GhostRosterBuilder.Build(
+               track, records, playerSlotIndex: 0, desiredGhostCount: 5, targetDurationSeconds: 20f, randomSeed: 1);
+            List<GhostSlotAssignment> crowd = CrowdRosterBuilder.Build(
+               track, records, playerSlotIndex: 0, slotsPerRow: 3, desiredBackRowBots: 0,
+               targetDurationSeconds: 20f, randomSeed: 1);
+
+            Assert.That(roster.Count, Is.EqualTo(1));
+            Assert.That(roster[0].Record, Is.EqualTo(matchingMode));
+            Assert.That(crowd.Count, Is.EqualTo(1));
+            Assert.That(crowd[0].Record, Is.EqualTo(matchingMode));
+
+            track.raceType = TrackRaceType.OrderedCheckpoints;
+            roster = GhostRosterBuilder.Build(
+               track, records, playerSlotIndex: 0, desiredGhostCount: 5, targetDurationSeconds: 20f, randomSeed: 1);
+            crowd = CrowdRosterBuilder.Build(
+               track, records, playerSlotIndex: 0, slotsPerRow: 3, desiredBackRowBots: 0,
+               targetDurationSeconds: 20f, randomSeed: 1);
+
+            Assert.That(roster.Count, Is.EqualTo(1));
+            Assert.That(roster[0].Record, Is.EqualTo(wrongMode));
+            Assert.That(crowd.Count, Is.EqualTo(1));
+            Assert.That(crowd[0].Record, Is.EqualTo(wrongMode));
+         }
+         finally
+         {
+            Object.DestroyImmediate(track);
+         }
       }
    }
 }

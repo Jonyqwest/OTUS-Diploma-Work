@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Core.Character.Controllers;
 using Cysharp.Threading.Tasks;
+using Zenject;
 using TwinWings.Data;
 using TwinWings.Domains.Ghost;
 using TwinWings.Domains.Meta;
@@ -101,13 +102,15 @@ namespace TwinWings.App.Race
 
       public bool frameObserverCameraForShow = true;
 
-      public IMetaProgress Wallet { get; set; }
+      [Inject(Optional = true)] public IMetaProgress Wallet { get; set; }
+      [Inject(Optional = true)] public ISaveLoadService SaveLoad { get; set; }
       public RaceScenario Scenario { get; private set; }
       public IRaceTrackInput TrackInput => _input;
       public TrackRunAggregate TrackRun => _trackRun;
       public int PlayerSlotIndex { get; private set; }
 
       private readonly List<GhostRunnerActor> _ghosts = new();
+      private readonly GhostInteractionSystem _ghostInteractions = new();
       private readonly RaceTrackInput _input = new();
       private RingCompetition _ringCompetition;
       private TrackRunAggregate _trackRun;
@@ -298,11 +301,8 @@ namespace TwinWings.App.Race
                   ghost.TickActor(dt);
             }
             CheckGhostFinishAssist();
-            CheckGhostAttackStarts(dt);
-            CheckPlayerSlideAgainstGhosts();
-            ApplyPlayerProximityPush(dt);
-            CheckGhostSlidePairs();
-            CheckGhostSlidesAgainstPlayer();
+            _ghostInteractions.TickRunning(dt, BuildGhostInteractionSettings(),
+               _ghosts, _playerRigidbody, _playerBall);
             _recorder?.Tick(dt);
             DrainTrackSignals();
             return;
@@ -344,7 +344,8 @@ namespace TwinWings.App.Race
          if (_running && Scenario != null && Scenario.Phase == RacePhase.Running)
          {
             CheckFinishLineCrossings();
-            ApplyGhostPressureOnPlayer(Time.fixedDeltaTime);
+            _ghostInteractions.ApplyPressureOnPlayer(Time.fixedDeltaTime, BuildGhostInteractionSettings(),
+               _ghosts, _playerRigidbody);
          }
 
          if (_postFinishCoast != null && _postFinishCoast.IsCoasting && Scenario != null && Scenario.Phase == RacePhase.Finished)
@@ -413,113 +414,6 @@ namespace TwinWings.App.Race
                Debug.Log($"[RaceSession] Финиш по пересечению линии на {place} месте! Управление снято — тело выбегает по инерции до остановки, запись продолжается.");
             }
          }
-      }
-
-      // Прямая проверка подката Хары по фантомам в гонке: не зависит от буфера OverlapSphere на 16 слотов,
-      // от плотности толпы и от разницы высот коллайдеров. Сработало — вызывается ISlideKnockdownTarget призрака.
-      private void CheckPlayerSlideAgainstGhosts()
-      {
-         if (_playerBall == null || !_playerBall.IsSliding)
-            return;
-
-         Vector3 playerCenter = _playerRigidbody != null ? _playerRigidbody.position : _playerBall.transform.position;
-         float radiusSqr = Mathf.Max(0.5f, playerSlideHitRadius);
-         radiusSqr *= radiusSqr;
-
-         foreach (GhostRunnerActor ghost in _ghosts)
-         {
-            if (ghost == null || ghost.Player == null || ghost.Player.IsPaused)
-               continue;
-
-            Vector3 d = ghost.transform.position - playerCenter;
-            float horizontalSqr = d.x * d.x + d.z * d.z;
-            if (horizontalSqr <= radiusSqr && Mathf.Abs(d.y) <= 2.6f)
-               ghost.TryTriggerSlideKnockDown(_playerBall);
-         }
-      }
-
-      private void CheckGhostAttackStarts(float dt)
-      {
-         if (!enableGhostSlideAttacks || _playerBall == null || _playerBall.IsSlipping || dt <= 0f)
-            return;
-
-         Vector3 playerCenter = _playerRigidbody != null ? _playerRigidbody.position : _playerBall.transform.position;
-         float probability = 1f - Mathf.Exp(-Mathf.Max(0f, ghostSlideAttackChancePerSecond) * dt);
-         foreach (GhostRunnerActor ghost in _ghosts)
-         {
-            if (ghost == null || ghost.HasCrossedFinishTrigger || !IsInSlideContact(ghost.transform.position, playerCenter, ghostSlideHitRadius))
-               continue;
-            if (UnityEngine.Random.value > probability)
-               continue;
-
-            ghost.TryStartSlideAttack(ghostSlideAttackDuration, ghostSlideAttackCooldown);
-         }
-      }
-
-      private void CheckGhostSlidePairs()
-      {
-         for (int i = 0; i < _ghosts.Count; i++)
-         {
-            GhostRunnerActor a = _ghosts[i];
-            if (a == null || a.HasCrossedFinishTrigger || a.Player == null || a.Player.IsPaused)
-               continue;
-
-            for (int j = i + 1; j < _ghosts.Count; j++)
-            {
-               GhostRunnerActor b = _ghosts[j];
-               if (b == null || b.HasCrossedFinishTrigger || b.Player == null || b.Player.IsPaused)
-                  continue;
-               if (!a.IsSliding && !b.IsSliding)
-                  continue;
-               if (!IsInSlideContact(a.transform.position, b.transform.position, ghostPairSlideHitRadius))
-                  continue;
-
-               // Для пары фантомов равные скорости разыгрываются один раз случайно на это столкновение.
-               bool aWinsTie = UnityEngine.Random.value < 0.5f;
-               SlideMeleeResult result = SlideMeleeRules.Resolve(a.IsSliding, a.PlanarSpeed,
-                  b.IsSliding, b.PlanarSpeed, aWinsTie);
-               if (result == SlideMeleeResult.AttackerWins)
-                  b.TryTriggerSlideKnockDown(a.transform.position, a.IsSliding, a.PlanarSpeed, aWinsTie);
-               else if (result == SlideMeleeResult.VictimWins)
-                  a.TryTriggerSlideKnockDown(b.transform.position, b.IsSliding, b.PlanarSpeed, !aWinsTie);
-            }
-         }
-      }
-
-      private void CheckGhostSlidesAgainstPlayer()
-      {
-         if (_playerBall == null || _playerBall.IsSlipping)
-            return;
-
-         Vector3 playerCenter = _playerRigidbody != null ? _playerRigidbody.position : _playerBall.transform.position;
-         foreach (GhostRunnerActor ghost in _ghosts)
-         {
-            if (_playerBall.IsSlipping)
-               break;
-            if (ghost == null || !ghost.IsSliding || !ghost.CanContactPlayer || ghost.HasCrossedFinishTrigger)
-               continue;
-            if (!IsInSlideContact(ghost.transform.position, playerCenter, ghostSlideHitRadius))
-               continue;
-
-            Vector3 playerVelocity = _playerRigidbody != null ? _playerRigidbody.linearVelocity : Vector3.zero;
-            float playerSpeed = SlideMeleeRules.PlanarSpeed(playerVelocity);
-            // Случай source=фантом: false на ничьей означает победу victim=Хары.
-            if (SlideMeleeRules.Resolve(true, ghost.PlanarSpeed, _playerBall.IsSliding, playerSpeed, false)
-                != SlideMeleeResult.AttackerWins)
-               continue;
-
-            _playerBall.TriggerSlip();
-            ghost.NotifyPlayerSlideContact(ghostSlideAttackCooldown);
-            Debug.Log($"[SlideHit] Подкат фантома {ghost.DisplayName} сбил Хару " +
-                      $"(скорости {ghost.PlanarSpeed:F1} против {playerSpeed:F1} м/с).");
-         }
-      }
-
-      private static bool IsInSlideContact(Vector3 a, Vector3 b, float radius)
-      {
-         Vector3 d = a - b;
-         float r = Mathf.Max(0.5f, radius);
-         return d.x * d.x + d.z * d.z <= r * r && Mathf.Abs(d.y) <= 2.6f;
       }
 
       private void ResetFinishLineTracking()
@@ -673,8 +567,9 @@ namespace TwinWings.App.Race
 
       private void OnRaceFinished(RaceFinishResult result)
       {
-         if (result.RewardRings > 0)
-            Wallet.Add(result.RewardRings);
+         // В основной игре сюда инжектятся общий MetaProgressAggregate и SaveLoadService.
+         // На изолированном полигоне остаётся локальный кошелёк и работа без записи файла.
+         new RaceRewardService(Wallet, SaveLoad).GrantAndSave(result);
 
          Debug.Log($"[RaceSession] ФИНИШ! Место {result.Place} из {result.TotalRacers}, время {result.RaceTime:F2} с, " +
                    $"колечек на трассе {result.TrackRings}, награда +{result.RewardRings} колечек (баланс {Wallet.Balance}). " +
@@ -772,6 +667,9 @@ namespace TwinWings.App.Race
          if (_exiting || Scenario == null || Scenario.Phase != RacePhase.Idle)
             return;
 
+         // Шоу высадки выставляет слот-поворот и позицию корпуса: гарантируем чистую стоячую позу перед отсчётом.
+         PlacePlayerAtStart();
+
          // Камеру передаёт только директор. Отсчёт начнётся ПОСЛЕ того, как камера реально долетит до Хары.
          AttachAndCountdownAsync().Forget();
       }
@@ -831,68 +729,24 @@ namespace TwinWings.App.Race
          }
       }
 
-      private void ApplyGhostPressureOnPlayer(float dt)
+      private GhostInteractionSettings BuildGhostInteractionSettings()
       {
-         // В жёстком режиме (ghostBodiesIgnorePlayerPhysics=false) давление уже передаёт PhysX — дважды не добавляем.
-         if (!ghostBodiesIgnorePlayerPhysics || _playerRigidbody == null || dt <= 0f || ghostPushOnPlayerPerSecond <= 0f)
-            return;
-
-         Vector3 playerCenter = _playerRigidbody.position;
-         float radius = Mathf.Max(0.5f, ghostContactRadius);
-         Vector3 accumulatedPush = Vector3.zero;
-         foreach (GhostRunnerActor ghost in _ghosts)
+         return new GhostInteractionSettings
          {
-            if (ghost == null || ghost.Player == null || ghost.Player.IsPaused || ghost.HasCrossedFinishTrigger)
-               continue;
-
-            Vector3 direction = playerCenter - ghost.transform.position;
-            direction.y = 0f;
-            float distance = direction.magnitude;
-            if (distance >= radius)
-               continue;
-
-            if (distance < 0.05f)
-               direction = (ghost.RacerId % 2 == 0 ? Vector3.right : Vector3.left);
-            direction.Normalize();
-            float overlap = 1f - Mathf.Clamp01(distance / radius);
-            accumulatedPush += direction * (overlap * ghostPushOnPlayerPerSecond * dt);
-         }
-
-         float maxDelta = Mathf.Max(0f, maxCrowdPushOnPlayerPerSecond) * dt;
-         if (maxDelta > 0f && accumulatedPush.sqrMagnitude > maxDelta * maxDelta)
-            accumulatedPush = accumulatedPush.normalized * maxDelta;
-
-         Vector3 velocity = _playerRigidbody.linearVelocity;
-         _playerRigidbody.linearVelocity = new Vector3(
-            velocity.x + accumulatedPush.x, velocity.y, velocity.z + accumulatedPush.z);
-      }
-
-      private void ApplyPlayerProximityPush(float dt)
-      {
-         if (_playerRigidbody == null || dt <= 0f || playerPushStrengthPerSecond <= 0f)
-            return;
-
-         Vector3 playerCenter = _playerRigidbody.position;
-         float radius = Mathf.Max(0.5f, playerPushRadius);
-         foreach (GhostRunnerActor ghost in _ghosts)
-         {
-            if (ghost == null || ghost.Player == null || ghost.Player.IsPaused || ghost.HasCrossedFinishTrigger)
-               continue;
-
-            Vector3 away = ghost.transform.position - playerCenter;
-            away.y = 0f;
-            float distance = away.magnitude;
-            if (distance >= radius)
-               continue;
-
-            if (distance < 0.05f)
-               away = -ghost.transform.forward;
-            away.y = 0f;
-            away.Normalize();
-
-            float strength = 1f - Mathf.Clamp01(distance / radius);
-            ghost.Push(away * (playerPushStrengthPerSecond * strength * dt));
-         }
+            ghostBodiesIgnorePlayerPhysics = ghostBodiesIgnorePlayerPhysics,
+            playerPushRadius = playerPushRadius,
+            playerPushStrengthPerSecond = playerPushStrengthPerSecond,
+            ghostPushOnPlayerPerSecond = ghostPushOnPlayerPerSecond,
+            maxCrowdPushOnPlayerPerSecond = maxCrowdPushOnPlayerPerSecond,
+            ghostContactRadius = ghostContactRadius,
+            enableGhostSlideAttacks = enableGhostSlideAttacks,
+            ghostSlideAttackChancePerSecond = ghostSlideAttackChancePerSecond,
+            ghostSlideAttackDuration = ghostSlideAttackDuration,
+            ghostSlideAttackCooldown = ghostSlideAttackCooldown,
+            ghostSlideHitRadius = ghostSlideHitRadius,
+            ghostPairSlideHitRadius = ghostPairSlideHitRadius,
+            playerSlideHitRadius = playerSlideHitRadius,
+         };
       }
 
       private string trackGridInfo()
@@ -1004,14 +858,36 @@ namespace TwinWings.App.Race
          if (_playerAvatar == null)
             return;
 
-         _playerAvatar.transform.SetPositionAndRotation(_slotPosition, _slotRotation);
+         Vector3 startForward = Vector3.ProjectOnPlane(_slotRotation * Vector3.forward, Vector3.up);
+         startForward = startForward.sqrMagnitude > 0.0001f ? startForward.normalized : Vector3.forward;
+         Quaternion startRotation = Quaternion.LookRotation(startForward, Vector3.up);
+
+         PausePlayerPreStartDrive();
+
+         // Сбрасываем внутренний курс, подкат/полёт/прыжок, физику и накопленный ввод,
+         // пока контроллер и роутер выключены и не успеют отработать старые команды.
+         if (_playerBall != null)
+            _playerBall.ResetMotionForStart(startForward);
+         if (_playerInputRouter != null)
+            _playerInputRouter.ResetMotionIntent(startForward);
+
+         foreach (global::Core.Character.Animation.AvatarAnimationBridge bridge in
+                  _playerAvatar.GetComponentsInChildren<global::Core.Character.Animation.AvatarAnimationBridge>(true))
+         {
+            if (bridge != null)
+               bridge.ResetToIdleForStart();
+         }
+
+         _playerAvatar.transform.SetPositionAndRotation(_slotPosition, startRotation);
          if (_playerRigidbody != null)
          {
             _playerRigidbody.position = _slotPosition;
-            _playerRigidbody.rotation = _slotRotation;
+            _playerRigidbody.rotation = startRotation;
             _playerRigidbody.linearVelocity = Vector3.zero;
             _playerRigidbody.angularVelocity = Vector3.zero;
          }
+         if (_playerBall != null && _playerRigidbody == null)
+            _playerBall.transform.SetPositionAndRotation(_slotPosition, startRotation);
          Physics.SyncTransforms();
       }
 

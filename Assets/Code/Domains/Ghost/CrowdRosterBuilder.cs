@@ -39,7 +39,8 @@ namespace TwinWings.Domains.Ghost
                      continue;
                   if (r.recordedSpawnSlotIndex != slotIndex || r.trackId != track.trackId)
                      continue;
-                  if (r.trackVersion != track.trackVersion || r.landscapeVersion != track.landscapeVersion)
+                  if (r.trackVersion != track.trackVersion || r.landscapeVersion != track.landscapeVersion ||
+                      r.raceType != track.raceType)
                      continue;
                   if (r.duration <= 0f || r.frames == null || r.frames.Count < 2)
                      continue;

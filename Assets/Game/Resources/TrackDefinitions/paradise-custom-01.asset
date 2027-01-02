@@ -111,23 +111,23 @@ MonoBehaviour:
     rotation: {x: 0, y: 0, z: 0, w: 1}
   checkpoints:
   - order: 1
-    position: {x: 0.60999966, y: -0.046074677, z: 80.7}
-    rotation: {x: 0, y: 0, z: 0, w: 1}
+    position: {x: 0.8099997, y: -0.046074677, z: 78.100006}
+    rotation: {x: 0, y: 0.7071068, z: -0, w: 0.7071068}
     radius: 5
     baseHeightOffset: 5
   - order: 2
-    position: {x: -4.79, y: -0.046078492, z: 9.5}
-    rotation: {x: 0, y: 0, z: 0, w: 1}
+    position: {x: -0.07000017, y: 1.2678711, z: 17.400002}
+    rotation: {x: 0, y: -0.9999479, z: 0, w: 0.010210007}
     radius: 5
     baseHeightOffset: 5
   - order: 3
     position: {x: 57.010002, y: -17.48595, z: 66.3}
-    rotation: {x: 0, y: 0, z: 0, w: 1}
+    rotation: {x: 0, y: 0.33709523, z: -0, w: 0.9414706}
     radius: 5
     baseHeightOffset: 5
   - order: 4
-    position: {x: 74.27, y: -21.0158, z: 119.3}
-    rotation: {x: 0, y: 0, z: 0, w: 1}
+    position: {x: 73.21, y: -21.0158, z: 119.3}
+    rotation: {x: 0, y: 0.13078578, z: -0, w: 0.9914107}
     radius: 5
     baseHeightOffset: 5
   ringPoints:

@@ -96,7 +96,8 @@ namespace TwinWings.Domains.Ghost
             GhostTrackRecord r = records[i];
             if (r == null || r.recordedSpawnSlotIndex != slotIndex)
                continue;
-            if (r.trackId != track.trackId || r.trackVersion != track.trackVersion || r.landscapeVersion != track.landscapeVersion)
+            if (r.trackId != track.trackId || r.trackVersion != track.trackVersion ||
+                r.landscapeVersion != track.landscapeVersion || r.raceType != track.raceType)
                continue;
             if (r.duration <= 0f || r.frames == null || r.frames.Count < 2)
                continue;

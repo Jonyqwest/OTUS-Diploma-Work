@@ -279,6 +279,64 @@ namespace Core.Character.Animation
             }
         }
 
+        /// <summary>
+        /// Возвращает аниматор в чистое стоячее состояние (Locomotion, скорость 0)
+        /// без активных триггеров подката, прыжка, скольжения или захвата края.
+        /// </summary>
+        public void ResetToIdleForStart()
+        {
+            Speed = 0f;
+            VerticalSpeed = 0f;
+            IsGrounded = true;
+            IsFlying = false;
+            _planarVelocity = Vector2.zero;
+            _gaitBlend = Vector2.zero;
+            _crouchBlend = Vector2.zero;
+            _hasCrouchBlend = false;
+            _lean = 0f;
+            _bodyYaw = 0f;
+            _headYaw = 0f;
+            _playbackRate = 1f;
+            _wingFlapUntil = -1f;
+            _flyingUntil = -1f;
+            _divingUntil = -1f;
+            _crouchIdleUntil = 0f;
+            _previousLocomotionMode = AnimationLocomotionMode.Automatic;
+            _lastPosition = MotionTransform.position;
+
+            if (_animator == null)
+                return;
+
+            foreach (AnimatorControllerParameter parameter in _animator.parameters)
+            {
+                if (parameter.type == AnimatorControllerParameterType.Trigger)
+                    _animator.ResetTrigger(parameter.nameHash);
+            }
+
+            if (_hasSpeed) _animator.SetFloat(SpeedHash, 0f);
+            if (_hasMoveX) _animator.SetFloat(MoveXHash, 0f);
+            if (_hasMoveZ) _animator.SetFloat(MoveZHash, 0f);
+            if (_hasVerticalSpeed) _animator.SetFloat(VerticalSpeedHash, 0f);
+            _animator.SetFloat(CrouchXHash, 0f);
+            _animator.SetFloat(CrouchZHash, 0f);
+            if (_hasPlaybackRate) _animator.SetFloat(PlaybackRateHash, 1f);
+
+            if (_hasGrounded) _animator.SetBool(GroundedHash, true);
+            if (_hasFlying) _animator.SetBool(IsFlyingHash, false);
+            if (_hasFlightBraking) _animator.SetBool(FlightBrakingHash, false);
+            if (_hasDiving) _animator.SetBool(IsDivingHash, false);
+            if (_hasLedgeHanging) _animator.SetBool(IsLedgeHangingHash, false);
+            if (_hasLedgeClimbing) _animator.SetBool(IsLedgeClimbingHash, false);
+            if (_hasLedgeMove) _animator.SetFloat(LedgeMoveHash, 0f);
+            if (_hasLocomotionMode) _animator.SetInteger(LocomotionModeHash, (int)AnimationLocomotionMode.Automatic);
+            if (_hasJumpPhase) _animator.SetInteger(JumpPhaseHash, 0);
+            if (_hasJump) _animator.ResetTrigger(JumpHash);
+            if (_hasLand) _animator.ResetTrigger(LandHash);
+
+            _animator.Play("Locomotion", 0, 0f);
+            _animator.Update(0f);
+        }
+
         public void SetAnimator(Animator animator)
         {
             _animator = animator;

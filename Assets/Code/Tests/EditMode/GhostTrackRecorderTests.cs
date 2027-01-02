@@ -26,13 +26,14 @@ namespace TwinWings.Tests.EditMode
          recorder.Capture(0f, Vector3.zero, Quaternion.identity);
          GhostTrackRecord record = recorder.Complete(1f, Vector3.forward, Quaternion.identity);
 
-         Assert.That(record.schemaVersion, Is.EqualTo(3));
+         Assert.That(record.schemaVersion, Is.EqualTo(4));
          Assert.That(record.coordinateSpace, Is.EqualTo(GhostCoordinateSpace.World));
          Assert.That(record.sampleInterval, Is.EqualTo(0.05f).Within(0.0001f));
          Assert.That(record.sampleRateHz, Is.EqualTo(20f).Within(0.001f));
          Assert.That(record.recordedSpawnSlotIndex, Is.EqualTo(4));
          Assert.That(record.trackVersion, Is.EqualTo(3));
          Assert.That(record.landscapeVersion, Is.EqualTo(2));
+         Assert.That(record.raceType, Is.EqualTo(_track.raceType));
          Assert.That(record.recordId, Is.Not.Null.And.Not.Empty);
       }
 
@@ -93,6 +94,18 @@ namespace TwinWings.Tests.EditMode
          Assert.That(record.profile.bestTimeOnTrack, Is.EqualTo(1.234f).Within(0.0001f));
          Assert.That(recorder.IsRecording, Is.False);
          Assert.That(recorder.Complete(2f, Vector3.zero, Quaternion.identity), Is.Null);
+      }
+
+      [Test]
+      public void RecorderStoresSelectedRaceMode()
+      {
+         _track.raceType = TrackRaceType.FreeOrderCheckpoints;
+         var recorder = new GhostTrackRecorder();
+         recorder.Begin(_track, 0, null);
+
+         GhostTrackRecord record = recorder.Complete(1f, Vector3.forward, Quaternion.identity);
+
+         Assert.That(record.raceType, Is.EqualTo(TrackRaceType.FreeOrderCheckpoints));
       }
 
       [Test]

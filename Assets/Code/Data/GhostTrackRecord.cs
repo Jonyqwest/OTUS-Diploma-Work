@@ -52,7 +52,7 @@ namespace TwinWings.Data
    [Serializable]
    public sealed class GhostTrackRecord
    {
-      public int schemaVersion = 2;
+      public int schemaVersion = 4;
       public GhostCoordinateSpace coordinateSpace = GhostCoordinateSpace.World;
       // true: позиции записаны относительно мирового якоря слота (а не текущего центра аватара).
       public bool positionRelativeToSlot;
@@ -62,6 +62,8 @@ namespace TwinWings.Data
       public string trackId;
       public int trackVersion = 1;
       public int landscapeVersion = 1;
+      // В старых JSON отсутствующее значение равно OrderedCheckpoints: такие записи совместимы только с классикой.
+      public TrackRaceType raceType = TrackRaceType.OrderedCheckpoints;
       public int recordedSpawnSlotIndex;
       public float duration;
       // Официальное время пересечения финиша. duration — конец всей записи (включая выбегание). 0 — совпадает с duration (старые записи).

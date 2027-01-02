@@ -60,6 +60,18 @@ public class InputRouter : MonoBehaviour
             intent.Update(inputProvider.ReadIntent());
     }
 
+    /// <summary>
+    /// Сбрасывает накопленный импульс ввода (удержанный подкат, прыжок, рывок назад),
+    /// чтобы после переноса на старт персонаж не выполнял старое действие.
+    /// </summary>
+    public void ResetMotionIntent(Vector3 viewForward)
+    {
+        intent = new MovementIntent
+        {
+            viewDirection = viewForward
+        };
+    }
+
     private void FixedUpdate()
     {
         if (currentTarget != null)
